@@ -41,7 +41,7 @@ const error = Astro.url.searchParams.get('error');
 const countOf = (key: string) => all.filter((i) => columnOf(i.stage) === key).length;
 ---
 
-<MyLayout lang={lang} tab="" wide>
+<MyLayout lang={lang} tab="" wide={all.length > 0}>
   {all.length === 0 ? (
     <EmptyState
       title={t('my.tracker.empty.title')}

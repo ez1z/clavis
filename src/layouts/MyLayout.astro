@@ -11,7 +11,7 @@ import AppShell from './AppShell.astro';
 interface Props {
   lang: Lang;
   tab: '' | 'saved' | 'profile';
-  /** The tracker board needs the full width on desktop. */
+  /** The tracker board needs the full width on desktop (title and tabs stay put). */
   wide?: boolean;
   title?: string | undefined;
 }
@@ -27,19 +27,24 @@ const tabs = [
 <AppShell lang={lang} title={title ?? t('my.metaTitle')} noindex signedIn>
   <div class:list={['my', { wide }]}>
     <h1 class="page-title">{t('my.title')}</h1>
-    <SegmentedTabs label={t('my.tabs')} items={tabs} />
+    <SegmentedTabs label={t('my.tabs')} items={tabs} name="my-tabs" />
     <slot />
   </div>
 </AppShell>
 
 <style>
+  /* Title and tabs keep the same width on every tab; only the tracker board
+     (when it has items) uses the full width below them. */
   .my {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
+  }
+  .my > :global(*) {
+    width: 100%;
     max-width: 48rem;
   }
-  .my.wide {
+  .my.wide > :global(*:not(.page-title, .tabs)) {
     max-width: none;
   }
 </style>

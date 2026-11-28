@@ -159,27 +159,49 @@ export default function QuickQuestions(props: QuickQuestionsProps) {
         open={open}
         onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
       >
-        <summary class="button button-secondary">{quiz ? s.edit : s.start}</summary>
-        <form method="get" action={searchPath} class="form quiz-form" onSubmit={onSubmit}>
+        <summary class="button button-secondary">
+          <span>{quiz ? s.edit : s.start}</span>
+          <svg class="quiz-chevron" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path
+              d="M6 9l6 6 6-6"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </summary>
+        <form method="get" action={searchPath} class="quiz-form" onSubmit={onSubmit}>
           <input type="hidden" name="level" value="bachelor" />
-          <fieldset class="field">
-            <legend>{s.countries}</legend>
+          <fieldset class="quiz-q quiz-wide">
+            <legend class="quiz-label">
+              <span class="quiz-num" aria-hidden="true">
+                1
+              </span>
+              {s.countries}
+            </legend>
             <div class="quiz-countries">
               {props.countries.map((c) => (
-                <label class="choice" key={c.value}>
+                <label class="quiz-chip" key={c.value}>
                   <input
                     type="checkbox"
                     name="country"
                     value={c.value}
                     defaultChecked={quiz?.countries.includes(c.value) ?? false}
                   />
-                  {c.label}
+                  <span>{c.label}</span>
                 </label>
               ))}
             </div>
           </fieldset>
-          <div class="field">
-            <label for="quiz-field">{s.field}</label>
+          <div class="quiz-q">
+            <label class="quiz-label" for="quiz-field">
+              <span class="quiz-num" aria-hidden="true">
+                2
+              </span>
+              {s.field}
+            </label>
             <select id="quiz-field" class="input" name="field" defaultValue={quiz?.field ?? ''}>
               <option value="">{s.anyField}</option>
               {props.fields.map((f) => (
@@ -189,8 +211,13 @@ export default function QuickQuestions(props: QuickQuestionsProps) {
               ))}
             </select>
           </div>
-          <div class="field">
-            <label for="quiz-budget">{s.budget}</label>
+          <div class="quiz-q">
+            <label class="quiz-label" for="quiz-budget">
+              <span class="quiz-num" aria-hidden="true">
+                3
+              </span>
+              {s.budget}
+            </label>
             <select
               id="quiz-budget"
               class="input"
@@ -207,9 +234,14 @@ export default function QuickQuestions(props: QuickQuestionsProps) {
               ))}
             </select>
           </div>
-          <div class="quiz-english">
-            <div class="field">
-              <label for="quiz-english">{s.english}</label>
+          <div class="quiz-q quiz-wide">
+            <label class="quiz-label" for="quiz-english">
+              <span class="quiz-num" aria-hidden="true">
+                4
+              </span>
+              {s.english}
+            </label>
+            <div class="quiz-english">
               <select id="quiz-english" class="input" name="english" defaultValue={test}>
                 <option value="none">{s.englishNone}</option>
                 {props.tests.map((o) => (
@@ -218,21 +250,21 @@ export default function QuickQuestions(props: QuickQuestionsProps) {
                   </option>
                 ))}
               </select>
-            </div>
-            <div class="field">
-              <label for="quiz-score">{s.score}</label>
-              <input
-                id="quiz-score"
-                class="input"
-                type="text"
-                name="score"
-                inputMode="decimal"
-                maxLength={5}
-                defaultValue={quiz?.englishTest?.score ?? ''}
-              />
+              <div class="quiz-score">
+                <label for="quiz-score">{s.score}</label>
+                <input
+                  id="quiz-score"
+                  class="input"
+                  type="text"
+                  name="score"
+                  inputMode="decimal"
+                  maxLength={5}
+                  defaultValue={quiz?.englishTest?.score ?? ''}
+                />
+              </div>
             </div>
           </div>
-          <button type="submit" class="button">
+          <button type="submit" class="button quiz-submit">
             {s.show}
           </button>
         </form>

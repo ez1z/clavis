@@ -72,6 +72,7 @@
 
   /* Shape */
   --radius-input: 8px;
+  --radius-check: 5px;
   --radius-chip: 8px;
   --radius-button: 14px;
   --radius-card: 14px;
@@ -86,6 +87,11 @@
   --page-pad: var(--space-4);
   --page-pad-desktop: var(--space-6);
   --bottom-bar-height: 4rem;
+
+  /* Motion: page changes, the tab indicator, opening panels. */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 150ms;
+  --duration-medium: 250ms;
 }
 
 @media (prefers-color-scheme: dark) {
