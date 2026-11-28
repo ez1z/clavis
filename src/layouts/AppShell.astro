@@ -367,7 +367,10 @@ const year = new Date().getFullYear();
     justify-content: center;
     gap: var(--space-1);
     min-height: var(--bottom-bar-height);
+    min-width: var(--touch-target);
     padding-block: var(--space-2);
+    /* Room on both sides, so two neighbouring labels never run together. */
+    padding-inline: var(--space-1);
     border-radius: var(--radius-chip);
     color: var(--ink-muted);
     text-decoration: none;
@@ -378,13 +381,16 @@ const year = new Date().getFullYear();
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    width: 3rem;
+    /* Up to 48 px, but never wider than the tab: a short label ("My Clav") must
+       not make its tab wider than the label needs. */
+    width: min(3rem, 100%);
+    min-width: 1.5rem;
     height: 2rem;
     border-radius: var(--radius-badge);
   }
   .tab-label {
     max-width: 100%;
-    font-size: var(--text-label);
+    font-size: var(--text-tab);
     line-height: var(--leading-label);
     font-weight: var(--weight-semibold);
     /* Wrap only between words. */

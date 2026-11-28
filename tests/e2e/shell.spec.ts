@@ -123,6 +123,37 @@ test.describe('App shell layout', () => {
       expect(problems, `${lang} at ${width}px`).toEqual([]);
     }
   });
+
+  test('bottom bar labels never touch, from small to large phones', async ({ page }, testInfo) => {
+    test.skip(!isPhone(testInfo.project.name), 'The bottom bar is for phones only.');
+    // 320: iPhone SE (1st) and small Androids; 344: Galaxy Fold cover; 360–430: most phones.
+    for (const width of [320, 344, 360, 375, 390, 412, 430]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const lang of LANGS) {
+        await page.goto(`/${lang}`);
+        await page.evaluate(() => document.fonts.ready);
+        const result = await page.evaluate(() => {
+          const bar = document.querySelector<HTMLElement>('.bottom-bar ul');
+          const labels = [...document.querySelectorAll<HTMLElement>('.bottom-bar .tab-label')];
+          const boxes = labels.map((el) => el.getBoundingClientRect());
+          const gaps = boxes
+            .slice(1)
+            .map((box, i) => Math.round(box.left - (boxes[i]?.right ?? 0)));
+          return {
+            scrolls: bar ? bar.scrollWidth > bar.clientWidth : true,
+            smallestGap: Math.min(...gaps),
+            fontSize: parseFloat(getComputedStyle(labels[0] as Element).fontSize),
+          };
+        });
+        const where = `${lang} at ${width}px`;
+        expect(result.scrolls, `${where}: bar scrolls`).toBe(false);
+        // At least 6 px of space between two labels, so they read as separate words.
+        expect(result.smallestGap, `${where}: labels touch`).toBeGreaterThanOrEqual(6);
+        // Never smaller than native tab bars (iOS uses 10 px).
+        expect(result.fontSize, `${where}: label font`).toBeGreaterThanOrEqual(10);
+      }
+    }
+  });
 });
 
 test.describe('Language routing', () => {
