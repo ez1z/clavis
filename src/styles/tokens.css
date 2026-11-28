@@ -61,10 +61,6 @@
   --leading-small: 1.25rem; /* 20 */
   --text-label: 0.8125rem; /* 13 */
   --leading-label: 1rem; /* 16 */
-  /* Phone bottom bar labels: 13 px on large phones, down to 10 px (iOS tab bar size) on
-     320 px ones, so the five Turkmen labels fit whole with space between them. */
-  --text-tab: clamp(0.625rem, 4vw - 0.15rem, 0.8125rem);
-
   /* Space: 4 px base */
   --space-1: 0.25rem; /* 4 */
   --space-2: 0.5rem; /* 8 */

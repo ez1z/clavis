@@ -32,6 +32,17 @@ export function mainNav(page: Page, projectName: string) {
   return page.locator(isPhone(projectName) ? '.bottom-bar' : '.header-nav');
 }
 
+/** A main nav link by section: the bottom bar uses the short tab labels (nav.tab.*). */
+export function mainNavLink(
+  page: Page,
+  projectName: string,
+  lang: Lang,
+  section: 'universities' | 'scholarships' | 'discussions',
+) {
+  const key = isPhone(projectName) ? (`nav.tab.${section}` as const) : (`nav.${section}` as const);
+  return mainNav(page, projectName).getByRole('link', { name: msg(lang, key), exact: true });
+}
+
 export async function hasNoHorizontalOverflow(page: Page) {
   return page.evaluate(
     () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

@@ -148,10 +148,7 @@ const year = new Date().getFullYear();
             <span class="tab-icon">
               <Icon name={item.section} />
             </span>
-            {/* A hyphenated label ("Sorag-Jogap") stays on one line, never "Sorag- / Jogap". */}
-            <span class:list={['tab-label', { 'no-wrap': t(item.labelKey).includes('-') }]}>
-              {t(item.labelKey)}
-            </span>
+            <span class="tab-label">{t(item.tabKey)}</span>
           </a>
         </li>
       ))}
@@ -350,15 +347,17 @@ const year = new Date().getFullYear();
     padding: 0 var(--space-1);
     max-width: 40rem;
     list-style: none;
-    /* Only with very large system text: scroll the bar, never widen the page. */
+    /* Only with very large system text (or a window under 320 px): scroll the bar,
+       never widen the page, and don't show a scrollbar track under the tabs. */
     overflow-x: auto;
+    scrollbar-width: none;
   }
-  /* Each tab is as wide as its label and the spare space is shared out, so long
-     Turkmen and Russian words fit whole instead of five equal, too-narrow tabs.
-     The default min-width (the longest word) stops a tab shrinking mid-word;
-     two-word labels wrap at the space instead. */
+  /* Five equal tabs, the same on every phone. The short tab labels (nav.tab.*)
+     keep every word under ~54 px at 13 px, so they fit a 320 px screen; two-word
+     and hyphenated labels wrap ("Baş / sahypa", "Sorag- / Jogap"). The default
+     min-width (the longest word) only matters with very large system text. */
   .bottom-bar li {
-    flex: 1 1 auto;
+    flex: 1 1 0;
   }
   .bottom-bar a {
     display: flex;
@@ -370,7 +369,7 @@ const year = new Date().getFullYear();
     min-width: var(--touch-target);
     padding-block: var(--space-2);
     /* Room on both sides, so two neighbouring labels never run together. */
-    padding-inline: var(--space-1);
+    padding-inline: calc(var(--space-1) / 2);
     border-radius: var(--radius-chip);
     color: var(--ink-muted);
     text-decoration: none;
@@ -381,23 +380,17 @@ const year = new Date().getFullYear();
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    /* Up to 48 px, but never wider than the tab: a short label ("My Clav") must
-       not make its tab wider than the label needs. */
-    width: min(3rem, 100%);
-    min-width: 1.5rem;
+    width: 3rem;
     height: 2rem;
     border-radius: var(--radius-badge);
   }
   .tab-label {
     max-width: 100%;
-    font-size: var(--text-tab);
+    font-size: var(--text-label);
     line-height: var(--leading-label);
     font-weight: var(--weight-semibold);
-    /* Wrap only between words. */
+    /* Wrap only between words or after a hyphen. */
     overflow-wrap: normal;
-  }
-  .tab-label.no-wrap {
-    white-space: nowrap;
   }
   .bottom-bar a[aria-current='page'] {
     color: var(--ink);

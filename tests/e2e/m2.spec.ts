@@ -5,7 +5,7 @@
  */
 import { gzipSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
-import { fill, hasNoHorizontalOverflow, isPhone, literal, mainNav, msg } from './helpers';
+import { fill, hasNoHorizontalOverflow, isPhone, literal, mainNavLink, msg } from './helpers';
 
 // Computer Science (601): direct entry plus two pre-year routes.
 const PROGRAM = '/en/programs/demo-u6-computer-science';
@@ -195,9 +195,7 @@ test.describe('Compare', () => {
 test.describe('Find a scholarship', () => {
   test('browse, filter by coverage, open one and check eligibility', async ({ page }, testInfo) => {
     await page.goto('/en');
-    await mainNav(page, testInfo.project.name)
-      .getByRole('link', { name: msg('en', 'nav.scholarships') })
-      .click();
+    await mainNavLink(page, testInfo.project.name, 'en', 'scholarships').click();
     await expect(page).toHaveURL(/\/en\/scholarships$/);
     await expect(page.locator('#results-count')).toHaveText(/^\d+ scholarships?$/);
 

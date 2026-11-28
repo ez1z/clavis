@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { signInitData } from '../../src/lib/auth/telegram.ts';
 import { ownIpPerTest } from './account.ts';
-import { mainNav, msg } from './helpers.ts';
+import { mainNavLink, msg } from './helpers.ts';
 
 ownIpPerTest();
 
@@ -207,9 +207,7 @@ test('ready, expand, back button and Telegram’s colours', async ({ page }, inf
 
   // Telegram's back button goes back to the previous page (phones have no footer, so
   // go through the main navigation).
-  await mainNav(page, info.project.name)
-    .getByRole('link', { name: msg('en', 'nav.discussions') })
-    .click();
+  await mainNavLink(page, info.project.name, 'en', 'discussions').click();
   await expect(page).toHaveURL(/\/en\/discussions$/);
   await fromTelegram(page, 'back_button_pressed');
   await expect(page).toHaveURL(/\/en\/scholarships$/);

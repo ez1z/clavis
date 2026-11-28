@@ -25,13 +25,15 @@ test.describe('Home in every language and theme', () => {
         expect(colours.background).toBe(SURFACE[theme]);
         expect(colours.text).toBe(INK[theme]);
 
-        // The five tabs, translated, in the nav for this width.
+        // The five tabs, translated, in the nav for this width (short labels on phones).
         const nav = mainNav(page, testInfo.project.name);
         await expect(nav).toBeVisible();
+        const sections = ['universities', 'scholarships', 'discussions'];
+        const middle = isPhone(testInfo.project.name)
+          ? sections.map((s) => `nav.tab.${s}`)
+          : sections.map((s) => `nav.${s}`);
         await expect(nav.getByRole('link')).toHaveText(
-          ['nav.home', 'nav.universities', 'nav.scholarships', 'nav.discussions', 'nav.my'].map(
-            (key) => msg(lang, key),
-          ),
+          ['nav.home', ...middle, 'nav.my'].map((key) => msg(lang, key)),
         );
         await expect(nav.getByRole('link', { name: msg(lang, 'nav.home') })).toHaveAttribute(
           'aria-current',
@@ -104,12 +106,13 @@ test.describe('App shell layout', () => {
           }
           if (el.scrollWidth > el.clientWidth + 1) found.push(`${name}: text overflows`);
 
-          // No word may be split across two lines ("Universitie / s").
+          // No word may be split across two lines ("Universitie / s"); breaking
+          // after a hyphen ("Sorag- / Jogap") is fine.
           const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
           for (let node = walker.nextNode(); node; node = walker.nextNode()) {
             if (node.parentElement?.closest('.visually-hidden')) continue;
             const text = node.textContent ?? '';
-            for (const match of text.matchAll(/\S+/g)) {
+            for (const match of text.matchAll(/[^\s-]+/g)) {
               const range = document.createRange();
               range.setStart(node, match.index);
               range.setEnd(node, match.index + match[0].length);
@@ -124,7 +127,9 @@ test.describe('App shell layout', () => {
     }
   });
 
-  test('bottom bar labels never touch, from small to large phones', async ({ page }, testInfo) => {
+  test('bottom bar: five equal tabs, same text size, labels never touch', async ({
+    page,
+  }, testInfo) => {
     test.skip(!isPhone(testInfo.project.name), 'The bottom bar is for phones only.');
     // 320: iPhone SE (1st) and small Androids; 344: Galaxy Fold cover; 360–430: most phones.
     for (const width of [320, 344, 360, 375, 390, 412, 430]) {
@@ -139,18 +144,24 @@ test.describe('App shell layout', () => {
           const gaps = boxes
             .slice(1)
             .map((box, i) => Math.round(box.left - (boxes[i]?.right ?? 0)));
+          const tabs = [...document.querySelectorAll<HTMLElement>('.bottom-bar li')].map(
+            (li) => li.getBoundingClientRect().width,
+          );
           return {
             scrolls: bar ? bar.scrollWidth > bar.clientWidth : true,
             smallestGap: Math.min(...gaps),
-            fontSize: parseFloat(getComputedStyle(labels[0] as Element).fontSize),
+            tabSpread: Math.max(...tabs) - Math.min(...tabs),
+            fontSizes: [...new Set(labels.map((el) => getComputedStyle(el).fontSize))],
           };
         });
         const where = `${lang} at ${width}px`;
         expect(result.scrolls, `${where}: bar scrolls`).toBe(false);
+        // Every tab is the same width, in every language and on every phone.
+        expect(result.tabSpread, `${where}: tabs differ in width`).toBeLessThan(1);
         // At least 6 px of space between two labels, so they read as separate words.
         expect(result.smallestGap, `${where}: labels touch`).toBeGreaterThanOrEqual(6);
-        // Never smaller than native tab bars (iOS uses 10 px).
-        expect(result.fontSize, `${where}: label font`).toBeGreaterThanOrEqual(10);
+        // One text size everywhere: --text-label, 13 px.
+        expect(result.fontSizes, `${where}: label font`).toEqual(['13px']);
       }
     }
   });

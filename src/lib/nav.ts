@@ -6,17 +6,34 @@ export type NavSection = 'home' | 'universities' | 'scholarships' | 'discussions
 export interface NavItem {
   section: NavSection;
   labelKey: MessageKey;
+  /** The phone bottom bar's short label: five equal tabs leave about 54 px per word. */
+  tabKey: MessageKey;
   href: string;
 }
 
 /** The five main tabs: desktop header and phone bottom bar share this list. */
 export function navItems(lang: Lang): NavItem[] {
   return [
-    { section: 'home', labelKey: 'nav.home', href: `/${lang}` },
-    { section: 'universities', labelKey: 'nav.universities', href: `/${lang}/search` },
-    { section: 'scholarships', labelKey: 'nav.scholarships', href: `/${lang}/scholarships` },
-    { section: 'discussions', labelKey: 'nav.discussions', href: `/${lang}/discussions` },
-    { section: 'my', labelKey: 'nav.my', href: `/${lang}/my` },
+    { section: 'home', labelKey: 'nav.home', tabKey: 'nav.home', href: `/${lang}` },
+    {
+      section: 'universities',
+      labelKey: 'nav.universities',
+      tabKey: 'nav.tab.universities',
+      href: `/${lang}/search`,
+    },
+    {
+      section: 'scholarships',
+      labelKey: 'nav.scholarships',
+      tabKey: 'nav.tab.scholarships',
+      href: `/${lang}/scholarships`,
+    },
+    {
+      section: 'discussions',
+      labelKey: 'nav.discussions',
+      tabKey: 'nav.tab.discussions',
+      href: `/${lang}/discussions`,
+    },
+    { section: 'my', labelKey: 'nav.my', tabKey: 'nav.my', href: `/${lang}/my` },
   ];
 }
 
