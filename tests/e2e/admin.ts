@@ -17,6 +17,8 @@ export function script(...args: string[]): string {
       return execFileSync(process.execPath, args, {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
+        // A printed backup of the local database grows past Node's 1 MB default.
+        maxBuffer: 64 * 1024 * 1024,
       });
     } catch (error) {
       const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string };
