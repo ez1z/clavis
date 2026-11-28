@@ -128,6 +128,7 @@ const sortHidden = [...canonical].filter(([k]) => k !== PARAM.sort && k !== PARA
 
   <SegmentedTabs
     label={t('search.tabs')}
+    name="search-tabs"
     items={[
       { href: tabHref('programs'), label: t('search.tab.programs'), current: tab === 'programs' },
       {
@@ -211,8 +212,8 @@ const sortHidden = [...canonical].filter(([k]) => k !== PARAM.sort && k !== PARA
       {total === 0 && filterCount === 0 && !q ? (
         <EmptyState
           mark
-          title={t('search.soon.title')}
-          body={t('search.soon.body')}
+          title={t(tab === 'programs' ? 'search.soon.programs.title' : 'search.soon.title')}
+          body={t(tab === 'programs' ? 'search.soon.programs.body' : 'search.soon.body')}
           action={{ href: `/${lang}/discussions`, label: t('soon.ask') }}
           secondary={{ href: `/${lang}/how-we-check`, label: t('footer.howWeCheck') }}
         />
@@ -315,7 +316,7 @@ const sortHidden = [...canonical].filter(([k]) => k !== PARAM.sort && k !== PARA
     padding: 0 var(--space-3);
     border: 1px solid var(--ink-muted);
     border-radius: var(--radius-input);
-    background: var(--surface-raised);
+    background-color: var(--surface-raised);
   }
   .sort [hidden] {
     display: none;
@@ -340,7 +341,7 @@ const sortHidden = [...canonical].filter(([k]) => k !== PARAM.sort && k !== PARA
       display: none;
     }
     .layout {
-      grid-template-columns: minmax(260px, 300px) minmax(0, 1fr);
+      grid-template-columns: minmax(20rem, 22rem) minmax(0, 1fr);
       align-items: start;
       gap: var(--space-6);
     }

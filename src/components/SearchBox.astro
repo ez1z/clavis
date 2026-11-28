@@ -46,7 +46,24 @@ const t = getTranslations(lang);
     maxlength="100"
   />
   {tab === 'universities' && <input type="hidden" name="tab" value="universities" />}
-  <button type="submit">{t('searchBox.submit')}</button>
+  <button type="submit">
+    <svg
+      class="button-icon"
+      viewBox="0 0 24 24"
+      width="24"
+      height="24"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.25"
+      stroke-linecap="round"
+    >
+      <circle cx="11" cy="11" r="6.5"></circle>
+      <path d="M16 16l4.5 4.5"></path>
+    </svg>
+    <span class="button-label">{t('searchBox.submit')}</span>
+  </button>
 </form>
 
 <style>
@@ -75,6 +92,7 @@ const t = getTranslations(lang);
     flex: 1 1 auto;
     min-width: 0;
     border: 0;
+    text-overflow: ellipsis;
     background: transparent;
     font-size: var(--text-body);
   }
@@ -86,12 +104,43 @@ const t = getTranslations(lang);
     opacity: 1;
   }
   button {
+    display: inline-flex;
     flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
     padding-inline: var(--space-5);
     border: 0;
     background: var(--brand);
     color: var(--on-brand);
     font-weight: var(--weight-semibold);
     cursor: pointer;
+  }
+  .button-icon {
+    display: none;
+  }
+  /* Narrow phones: the field gets the room. The button keeps only its icon
+     (its name stays for screen readers) and the leading icon goes. */
+  @media (max-width: 30rem) {
+    .icon {
+      display: none;
+    }
+    input {
+      padding-inline-start: var(--space-4);
+    }
+    button {
+      width: 3.5rem;
+      padding-inline: 0;
+    }
+    .button-icon {
+      display: block;
+    }
+    .button-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 </style>
