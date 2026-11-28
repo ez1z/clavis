@@ -148,7 +148,10 @@ const year = new Date().getFullYear();
             <span class="tab-icon">
               <Icon name={item.section} />
             </span>
-            <span class="tab-label">{t(item.labelKey)}</span>
+            {/* A hyphenated label ("Sorag-Jogap") stays on one line, never "Sorag- / Jogap". */}
+            <span class:list={['tab-label', { 'no-wrap': t(item.labelKey).includes('-') }]}>
+              {t(item.labelKey)}
+            </span>
           </a>
         </li>
       ))}
@@ -217,20 +220,30 @@ const year = new Date().getFullYear();
     display: none;
   }
 
+  /* The page is a column: header, main (takes the spare height), footer. So
+     the footer sits at the bottom of the window even on a short page. */
+  :global(body) {
+    display: flex;
+    flex-direction: column;
+  }
+  .site-header,
+  .site-footer {
+    flex-shrink: 0;
+  }
+  /* Phones: no footer, only the bottom bar; main keeps clear of it. */
   main {
-    padding-block: var(--space-5) var(--space-6);
+    flex: 1 0 auto;
+    padding-block: var(--space-5)
+      calc(var(--bottom-bar-height) + env(safe-area-inset-bottom, 0px) + var(--space-6));
   }
 
-  /* Footer: a deep-green band (cream text and logo, like the app icon). Its
-     bottom padding keeps it clear of the fixed bottom bar on phones. */
+  /* Footer (desktop only): a deep-green band, cream text and logo, like the app icon. */
   .site-footer {
     --logo-ink: var(--footer-ink);
+    display: none;
     background: var(--footer-bg);
     color: var(--footer-ink);
-    padding-top: var(--space-6);
-    padding-bottom: calc(
-      var(--bottom-bar-height) + env(safe-area-inset-bottom, 0px) + var(--space-5)
-    );
+    padding-block: var(--space-6) var(--space-5);
   }
   .site-footer a {
     color: var(--footer-ink);
@@ -332,7 +345,7 @@ const year = new Date().getFullYear();
   }
   .bottom-bar ul {
     display: flex;
-    gap: var(--space-1);
+    gap: 0;
     margin: 0 auto;
     padding: 0 var(--space-1);
     max-width: 40rem;
@@ -376,6 +389,9 @@ const year = new Date().getFullYear();
     font-weight: var(--weight-semibold);
     /* Wrap only between words. */
     overflow-wrap: normal;
+  }
+  .tab-label.no-wrap {
+    white-space: nowrap;
   }
   .bottom-bar a[aria-current='page'] {
     color: var(--ink);
@@ -439,7 +455,7 @@ const year = new Date().getFullYear();
       padding-block: var(--space-6);
     }
     .site-footer {
-      padding-bottom: var(--space-5);
+      display: block;
     }
     .footer-grid {
       grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);

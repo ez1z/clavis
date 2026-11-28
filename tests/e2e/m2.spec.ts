@@ -50,7 +50,12 @@ test.describe('First visit', () => {
     await expect(page.getByRole('heading', { name: msg('tk', 'home.deadlines') })).toBeVisible({
       visible: !isPhone(testInfo.project.name),
     });
-    await expect(page.getByText(msg('tk', 'home.trust'))).toBeVisible();
+    // The trust line: Home's own list everywhere, and the footer's line on desktop
+    // (phones have no footer, only the bottom bar).
+    await expect(page.getByRole('list', { name: msg('tk', 'home.trust') })).toBeVisible();
+    await expect(page.getByText(msg('tk', 'home.trust'), { exact: true })).toBeVisible({
+      visible: !isPhone(testInfo.project.name),
+    });
     expect(await hasNoHorizontalOverflow(page)).toBe(true);
 
     // A country tile opens Search filtered to that country.
