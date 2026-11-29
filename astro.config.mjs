@@ -45,5 +45,12 @@ export default defineConfig({
   devToolbar: { enabled: false },
   // No Markdown code blocks; Shiki's inline styles wouldn't pass the CSP anyway.
   markdown: { syntaxHighlight: false },
-  vite: { define: { __BUILD_ID__: JSON.stringify(BUILD_ID) } },
+  vite: {
+    define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
+    // Page scripts load as small cached files instead of being inlined into every
+    // page. Module scripts never hold up first paint, but inlined they added their
+    // bytes (and a CSP hash each) to every HTML response, which pushed pages past
+    // the first 14 KB a phone gets in one round trip (SPEC: first content < 2 s).
+    build: { assetsInlineLimit: 0 },
+  },
 });
