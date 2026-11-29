@@ -4,6 +4,15 @@ import preact from '@astrojs/preact';
 import { defineConfig } from 'astro/config';
 import { META_DIRECTIVES, themeScriptHash } from './src/lib/security.ts';
 
+// Workers Builds (Cloudflare's builds from GitHub) sets WORKERS_CI=1. A build there is
+// always for the live Worker, so it takes wrangler.jsonc `env.production` whatever the
+// dashboard's build command is. Without this, `astro build` there used the local config
+// (placeholder D1 and KV ids, an R2 bucket that doesn't exist) and every deploy failed.
+// Locally and in GitHub Actions nothing changes.
+if (process.env.WORKERS_CI && !process.env.CLOUDFLARE_ENV) {
+  process.env.CLOUDFLARE_ENV = 'production';
+}
+
 // A new id per build, so cached HTML from an older deploy (with older CSS and asset
 // names) is never served after a deploy. See cacheKey in src/lib/cache.ts.
 const BUILD_ID = Date.now().toString(36);
