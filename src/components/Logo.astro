@@ -2,11 +2,13 @@
 /**
  * Clavis logo: a columned university building with a coral flag, standing on an
  * open book whose pages part around a winding road; plus the "Clavis" wordmark.
- * Paths are traced from the logo artwork (logo-paths.ts). Colours come from
- * tokens: the dark-green parts turn cream in dark theme (like the app icon on
- * green); the leaf-green pages and the coral flag never change.
+ * Paths are traced from the logo artwork (logo-paths.ts) and served once, cached,
+ * as /logo-symbols.svg; this draws them with <use>, so they cost each page a few
+ * bytes instead of about 2 KB. Colours come from tokens: the dark-green parts turn
+ * cream in dark theme (like the app icon on green); the leaf-green pages and the
+ * coral flag never change.
  */
-import { MARK, MARK_FLAG, MARK_INK, MARK_LEAF, WORD, WORD_PATH } from './logo-paths';
+import { MARK, WORD } from './logo-paths';
 
 interface Props {
   /** Hide the wordmark and show only the mark. */
@@ -31,18 +33,12 @@ const viewBox = `0 0 ${width.toFixed(1)} ${MARK.h}`;
   aria-hidden="true"
   focusable="false"
 >
-  <g fill-rule="evenodd">
-    <path class="leaf" d={MARK_LEAF}></path>
-    <path class="ink" d={MARK_INK}></path>
-    <path class="flag" d={MARK_FLAG}></path>
-  </g>
+  <use href="/logo-symbols.svg#mark"></use>
   {!markOnly && (
-    <path
-      class="ink"
-      fill-rule="evenodd"
+    <use
+      href="/logo-symbols.svg#word"
       transform={`translate(${(MARK.w + gap).toFixed(1)} ${wordY.toFixed(1)}) scale(${wordScale.toFixed(4)})`}
-      d={WORD_PATH}
-    />
+    ></use>
   )}
 </svg>
 
@@ -58,15 +54,6 @@ const viewBox = `0 0 ${width.toFixed(1)} ${MARK.h}`;
   }
   .logo-large {
     height: 3.5rem;
-  }
-  .ink {
-    fill: var(--logo-ink);
-  }
-  .leaf {
-    fill: var(--logo-leaf);
-  }
-  .flag {
-    fill: var(--logo-flag);
   }
   @media (min-width: 1024px) {
     .logo-header {
