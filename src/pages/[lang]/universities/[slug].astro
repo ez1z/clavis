@@ -142,7 +142,7 @@ const allPrograms = page ? [...page.bachelors, ...page.preYears] : [];
           {costNote && <span class="note">{costNote}</span>}
           {overCap && (
             <span class="cap">
-              <CapFlag lang={lang} some={overCap === 'some'} />
+              <CapFlag lang={lang} some={overCap === 'some'} hint />
             </span>
           )}
         </Fact>

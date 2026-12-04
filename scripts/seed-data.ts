@@ -766,7 +766,7 @@ export function buildDemoData(today: string): DemoData {
     topics: topicRows,
     settings: [
       // Demo value; admins set the real rate and date in M7.
-      { key: 'usd_tmt_rate', value: '3.5' },
+      { key: 'usd_tmt_rate', value: '3.51' },
       { key: 'usd_tmt_rate_date', value: today },
     ],
     // Demo value, matching the GBP programs above.
