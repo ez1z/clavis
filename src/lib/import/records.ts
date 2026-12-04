@@ -132,7 +132,21 @@ export const programRecord = z
       .max(1000000)
       .nullable()
       .optional()
-      .describe('Leave out or null when not confirmed. Never an estimate.'),
+      .describe(
+        'Leave out or null when not confirmed. Never an estimate. With tuition_amount and ' +
+          'tuition_currency it can be left out: it is worked out from the rate in Clavis.',
+      ),
+    tuition_amount: z
+      .int()
+      .min(0)
+      .max(1000000000)
+      .optional()
+      .describe('Yearly tuition as the university states it, in tuition_currency.'),
+    tuition_currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .optional()
+      .describe('ISO 4217 code of the currency the university charges in, e.g. "MYR" or "USD".'),
     intakes: z.array(z.int().min(1).max(12)).max(12).default([]).describe('Start months, 1–12.'),
     application_deadline: date.nullable().optional(),
     pre_year_required: z
