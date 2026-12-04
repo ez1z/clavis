@@ -1,19 +1,24 @@
 ---
 /**
- * /admin/settings: the USD → TMT rate used to show manat next to dollars,
- * with the date it was checked (shown on the site with the amount). Empty
- * rate: the site stops showing manat amounts.
+ * /admin/settings
+ * - The USD → TMT rate used to show manat next to dollars, with the date it was
+ *   checked (shown on the site with the amount). Empty rate: the site stops
+ *   showing manat amounts.
+ * - Tuition currency rates (units for 1 USD). Saving one converts every program
+ *   priced in that currency to USD again, so search and the $12,000 flag match.
  */
-import { eq, inArray } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import { env } from 'cloudflare:workers';
 import { getTranslations, type MessageKey } from '../../i18n';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { afterAdminWrite } from '../../lib/admin/after-save';
 import { auditInsert } from '../../lib/admin/audit';
+import { programsInCurrency, setRateStatements } from '../../lib/admin/currency-rates';
 import { isDate, optionalNumber, text } from '../../lib/admin/form';
 import { requireAdmin } from '../../lib/admin/guard';
 import { runBatch } from '../../lib/admin/record-type';
-import { settings } from '../../lib/db/schema';
+import { currencyRates, settings } from '../../lib/db/schema';
+import { isCurrencyCode } from '../../lib/format';
 import { getDb, today } from '../../lib/server';
 
 export const prerender = false;
@@ -25,55 +30,139 @@ const t = getTranslations(lang);
 const db = getDb();
 const KEYS = ['usd_tmt_rate', 'usd_tmt_rate_date'] as const;
 
-const rows = await db
-  .select()
-  .from(settings)
-  .where(inArray(settings.key, [...KEYS]));
+type ErrorField = 'rate' | 'date' | 'code' | 'form';
+type Errors = Partial<Record<ErrorField, { key: MessageKey; params?: Record<string, string> }>>;
+
+const [rows, rates] = await Promise.all([
+  db
+    .select()
+    .from(settings)
+    .where(inArray(settings.key, [...KEYS])),
+  db.select().from(currencyRates).orderBy(asc(currencyRates.code)),
+]);
 const stored = Object.fromEntries(rows.map((r) => [r.key, r.value]));
 let rate = stored['usd_tmt_rate'] ?? '';
 let date = stored['usd_tmt_rate_date'] ?? today();
-const errors: Partial<Record<'rate' | 'date' | 'form', MessageKey>> = {};
+/** Which form the errors belong to: 'tmt', 'new' or a currency code. */
+let errorsFor: string | null = null;
+const errors: Errors = {};
+let newCode = '';
+let newRate = '';
+let newDate = today();
 
 if (Astro.request.method === 'POST') {
   const limit = await env.WRITE_LIMITER.limit({ key: `write:${adminId}` });
   const form = await Astro.request.formData();
-  rate = text(form, 'rate');
-  date = text(form, 'date');
-  const value = optionalNumber(rate, 0.0001, 1_000_000);
-  if (!limit.success) errors.form = 'admin.error.rate';
-  if (value === undefined) errors.rate = 'admin.error.number';
-  if (value !== null && value !== undefined && !isDate(date)) errors.date = 'admin.error.date';
-  if (Object.keys(errors).length === 0 && value !== undefined) {
-    const next = value === null ? null : String(value);
-    const diff = {
-      usd_tmt_rate: [stored['usd_tmt_rate'] ?? null, next],
-      usd_tmt_rate_date: [stored['usd_tmt_rate_date'] ?? null, next === null ? null : date],
-    };
-    const upsert = (key: string, v: string) =>
-      db
-        .insert(settings)
-        .values({ key, value: v })
-        .onConflictDoUpdate({ target: settings.key, set: { value: v } });
-    await runBatch(db, [
-      ...(next === null
-        ? KEYS.map((key) => db.delete(settings).where(eq(settings.key, key)))
-        : [upsert('usd_tmt_rate', next), upsert('usd_tmt_rate_date', date)]),
-      auditInsert(db, {
-        adminId,
-        action: 'settings',
-        entityType: 'settings',
-        entityId: 'usd_tmt_rate',
-        diff,
-      }),
-    ]);
-    await afterAdminWrite(db, env.KV, { catalogue: false });
-    return Astro.redirect('/admin/settings?saved=1', 303);
+  const action = text(form, 'action') || 'tmt';
+  if (!limit.success) errors.form = { key: 'admin.error.rate' };
+
+  if (action === 'tmt') {
+    errorsFor = 'tmt';
+    rate = text(form, 'rate');
+    date = text(form, 'date');
+    const value = optionalNumber(rate, 0.0001, 1_000_000);
+    if (value === undefined) errors.rate = { key: 'admin.error.number' };
+    if (value !== null && value !== undefined && !isDate(date))
+      errors.date = { key: 'admin.error.date' };
+    if (Object.keys(errors).length === 0 && value !== undefined) {
+      const next = value === null ? null : String(value);
+      const diff = {
+        usd_tmt_rate: [stored['usd_tmt_rate'] ?? null, next],
+        usd_tmt_rate_date: [stored['usd_tmt_rate_date'] ?? null, next === null ? null : date],
+      };
+      const upsert = (key: string, v: string) =>
+        db
+          .insert(settings)
+          .values({ key, value: v })
+          .onConflictDoUpdate({ target: settings.key, set: { value: v } });
+      await runBatch(db, [
+        ...(next === null
+          ? KEYS.map((key) => db.delete(settings).where(eq(settings.key, key)))
+          : [upsert('usd_tmt_rate', next), upsert('usd_tmt_rate_date', date)]),
+        auditInsert(db, {
+          adminId,
+          action: 'settings',
+          entityType: 'settings',
+          entityId: 'usd_tmt_rate',
+          diff,
+        }),
+      ]);
+      await afterAdminWrite(db, env.KV, { catalogue: false });
+      return Astro.redirect('/admin/settings?saved=1', 303);
+    }
+  } else if (action === 'rate') {
+    const code = text(form, 'code').toUpperCase();
+    const isNew = !rates.some((r) => r.code === code);
+    errorsFor = isNew ? 'new' : code;
+    newCode = code;
+    newRate = text(form, 'per_usd');
+    newDate = text(form, 'rate_date');
+    const perUsd = optionalNumber(newRate, 0.000001, 1_000_000_000);
+    if (!isCurrencyCode(code) || code === 'USD' || code === 'TMT')
+      errors.code = { key: 'admin.error.currency' };
+    if (perUsd === null || perUsd === undefined) errors.rate = { key: 'admin.error.number' };
+    if (!isDate(newDate)) errors.date = { key: 'admin.error.date' };
+    if (Object.keys(errors).length === 0 && perUsd !== null && perUsd !== undefined) {
+      const before = rates.find((r) => r.code === code) ?? null;
+      await runBatch(db, [
+        ...setRateStatements(db, code, perUsd, newDate),
+        auditInsert(db, {
+          adminId,
+          action: 'settings',
+          entityType: 'currency_rate',
+          entityId: code,
+          diff: {
+            per_usd: [before?.perUsd ?? null, perUsd],
+            rate_date: [before?.rateDate ?? null, newDate],
+          },
+        }),
+      ]);
+      // Program USD amounts changed: refresh cached pages (the search text is unchanged).
+      await afterAdminWrite(db, env.KV, { catalogue: false });
+      return Astro.redirect('/admin/settings?saved=1', 303);
+    }
+  } else if (action === 'remove-rate') {
+    const code = text(form, 'code').toUpperCase();
+    errorsFor = code;
+    const before = rates.find((r) => r.code === code);
+    if (!before) errors.form = { key: 'admin.error.action' };
+    else if ((await programsInCurrency(db, code)) > 0)
+      errors.form = { key: 'admin.settings.rateInUse', params: { currency: code } };
+    if (Object.keys(errors).length === 0 && before) {
+      await runBatch(db, [
+        db.delete(currencyRates).where(eq(currencyRates.code, code)),
+        auditInsert(db, {
+          adminId,
+          action: 'settings',
+          entityType: 'currency_rate',
+          entityId: code,
+          diff: {
+            per_usd: [before.perUsd, null],
+            rate_date: [before.rateDate, null],
+          },
+        }),
+      ]);
+      await afterAdminWrite(db, env.KV, { catalogue: false });
+      return Astro.redirect('/admin/settings?saved=1', 303);
+    }
   }
 }
 const saved = Astro.url.searchParams.get('saved') === '1' && Astro.request.method === 'GET';
-const describe = (name: 'rate' | 'date', hint: boolean) =>
-  [hint ? `${name}-hint` : null, errors[name] ? `${name}-error` : null].filter(Boolean).join(' ') ||
-  undefined;
+const errorsOf = (formKey: string): Errors => (errorsFor === formKey ? errors : {});
+const describe = (prefix: string, name: ErrorField, hint: boolean) =>
+  [
+    hint ? `${prefix}${name}-hint` : null,
+    errorsOf(formKeyOf(prefix))[name] ? `${prefix}${name}-error` : null,
+  ]
+    .filter(Boolean)
+    .join(' ') || undefined;
+/** Field id prefix → form key: '' is the manat form, 'new-' the add form, 'MYR-' a rate. */
+function formKeyOf(prefix: string): string {
+  if (prefix === '') return 'tmt';
+  return prefix.slice(0, -1);
+}
+const tmtErrors = errorsOf('tmt');
+const newErrors = errorsOf('new');
 ---
 
 <AdminLayout lang={lang} title={t('admin.settings.title')} section="/admin/settings">
@@ -85,10 +174,11 @@ const describe = (name: 'rate' | 'date', hint: boolean) =>
   )}
   {errors.form && (
     <p class="form-error" role="alert">
-      {t(errors.form)}
+      {t(errors.form.key, errors.form.params)}
     </p>
   )}
   <form method="post" class="form settings" novalidate>
+    <input type="hidden" name="action" value="tmt" />
     <h2 class="section-title">{t('admin.settings.rateTitle')}</h2>
     <div class="field">
       <label for="rate">{t('admin.settings.rate')}</label>
@@ -98,15 +188,15 @@ const describe = (name: 'rate' | 'date', hint: boolean) =>
         name="rate"
         inputmode="decimal"
         value={rate}
-        aria-invalid={errors.rate ? 'true' : undefined}
-        aria-describedby={describe('rate', true)}
+        aria-invalid={tmtErrors.rate ? 'true' : undefined}
+        aria-describedby={describe('', 'rate', true)}
       />
       <p id="rate-hint" class="muted-note">
         {t('admin.settings.rateHint')}
       </p>
-      {errors.rate && (
+      {tmtErrors.rate && (
         <p id="rate-error" class="form-error">
-          {t(errors.rate)}
+          {t(tmtErrors.rate.key)}
         </p>
       )}
     </div>
@@ -118,12 +208,12 @@ const describe = (name: 'rate' | 'date', hint: boolean) =>
         type="date"
         name="date"
         value={date}
-        aria-invalid={errors.date ? 'true' : undefined}
-        aria-describedby={describe('date', false)}
+        aria-invalid={tmtErrors.date ? 'true' : undefined}
+        aria-describedby={describe('', 'date', false)}
       />
-      {errors.date && (
+      {tmtErrors.date && (
         <p id="date-error" class="form-error">
-          {t(errors.date)}
+          {t(tmtErrors.date.key)}
         </p>
       )}
     </div>
@@ -131,10 +221,161 @@ const describe = (name: 'rate' | 'date', hint: boolean) =>
       {t('admin.save')}
     </button>
   </form>
+
+  <section class="settings rates" aria-labelledby="rates-title">
+    <h2 class="section-title" id="rates-title">
+      {t('admin.settings.currenciesTitle')}
+    </h2>
+    <p class="muted-note">{t('admin.settings.currenciesHint')}</p>
+    {rates.length === 0 && <p>{t('admin.settings.noRates')}</p>}
+    {rates.map((r) => {
+      const e = errorsOf(r.code);
+      const p = `${r.code}-`;
+      return (
+        <div class="rate-row">
+          <form method="post" class="form" novalidate>
+            <input type="hidden" name="action" value="rate" />
+            <input type="hidden" name="code" value={r.code} />
+            <fieldset>
+              <legend>{r.code}</legend>
+              <div class="field">
+                <label for={`${p}rate`}>{t('admin.settings.perUsd', { currency: r.code })}</label>
+                <input
+                  id={`${p}rate`}
+                  class="input"
+                  name="per_usd"
+                  inputmode="decimal"
+                  value={errorsFor === r.code ? newRate : String(r.perUsd)}
+                  aria-invalid={e.rate ? 'true' : undefined}
+                  aria-describedby={describe(p, 'rate', false)}
+                />
+                {e.rate && (
+                  <p id={`${p}rate-error`} class="form-error">
+                    {t(e.rate.key)}
+                  </p>
+                )}
+              </div>
+              <div class="field">
+                <label for={`${p}date`}>{t('admin.settings.date')}</label>
+                <input
+                  id={`${p}date`}
+                  class="input"
+                  type="date"
+                  name="rate_date"
+                  value={errorsFor === r.code ? newDate : r.rateDate}
+                  aria-invalid={e.date ? 'true' : undefined}
+                  aria-describedby={describe(p, 'date', false)}
+                />
+                {e.date && (
+                  <p id={`${p}date-error`} class="form-error">
+                    {t(e.date.key)}
+                  </p>
+                )}
+              </div>
+              <button class="button" type="submit">
+                {t('admin.save')}
+              </button>
+            </fieldset>
+          </form>
+          <form method="post" class="remove">
+            <input type="hidden" name="action" value="remove-rate" />
+            <input type="hidden" name="code" value={r.code} />
+            <button class="button button-secondary" type="submit">
+              {t('admin.settings.removeRate', { currency: r.code })}
+            </button>
+          </form>
+        </div>
+      );
+    })}
+
+    <form method="post" class="form" novalidate>
+      <input type="hidden" name="action" value="rate" />
+      <fieldset>
+        <legend>{t('admin.settings.addCurrency')}</legend>
+        <div class="field">
+          <label for="new-code">{t('admin.field.tuitionCurrency')}</label>
+          <input
+            id="new-code"
+            class="input"
+            name="code"
+            maxlength="3"
+            autocapitalize="characters"
+            placeholder="MYR"
+            value={newCode && errorsFor === 'new' ? newCode : ''}
+            aria-invalid={newErrors.code ? 'true' : undefined}
+            aria-describedby={describe('new-', 'code', false)}
+          />
+          {newErrors.code && (
+            <p id="new-code-error" class="form-error">
+              {t(newErrors.code.key)}
+            </p>
+          )}
+        </div>
+        <div class="field">
+          <label for="new-rate">{t('admin.settings.perUsdNew')}</label>
+          <input
+            id="new-rate"
+            class="input"
+            name="per_usd"
+            inputmode="decimal"
+            value={errorsFor === 'new' ? newRate : ''}
+            aria-invalid={newErrors.rate ? 'true' : undefined}
+            aria-describedby={describe('new-', 'rate', false)}
+          />
+          {newErrors.rate && (
+            <p id="new-rate-error" class="form-error">
+              {t(newErrors.rate.key)}
+            </p>
+          )}
+        </div>
+        <div class="field">
+          <label for="new-date">{t('admin.settings.date')}</label>
+          <input
+            id="new-date"
+            class="input"
+            type="date"
+            name="rate_date"
+            value={newDate}
+            aria-invalid={newErrors.date ? 'true' : undefined}
+            aria-describedby={describe('new-', 'date', false)}
+          />
+          {newErrors.date && (
+            <p id="new-date-error" class="form-error">
+              {t(newErrors.date.key)}
+            </p>
+          )}
+        </div>
+        <button class="button" type="submit">
+          {t('admin.settings.addRate')}
+        </button>
+      </fieldset>
+    </form>
+  </section>
 </AdminLayout>
 
 <style>
   .settings {
     max-width: 32rem;
+  }
+  .rates {
+    display: grid;
+    gap: var(--space-5);
+    margin-top: var(--space-6);
+  }
+  .rate-row {
+    display: grid;
+    gap: var(--space-2);
+  }
+  fieldset {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+  }
+  legend {
+    padding-inline: var(--space-1);
+    font-weight: var(--weight-semibold);
   }
 </style>
