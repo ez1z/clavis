@@ -1,4 +1,5 @@
 ---
+import CapFlag from '../../components/CapFlag.astro';
 import EmptyState from '../../components/EmptyState.astro';
 import MinistryBadge from '../../components/MinistryBadge.astro';
 import Text from '../../components/Text.astro';
@@ -8,7 +9,14 @@ import { getComparePage, getUsdTmtRate, type CompareColumn } from '../../lib/db/
 import { daysBetween } from '../../lib/dates';
 import { formatDate, formatMonth, formatNumber, languageName, nextIntake } from '../../lib/format';
 import { compareKey, parseCompareIds, serializeCompareIds } from '../../lib/search/filters';
-import { deadlineText, levelLabel, moneyText, rateNote, yearsText } from '../../lib/view';
+import {
+  deadlineText,
+  levelLabel,
+  rateNote,
+  tuitionText,
+  yearsText,
+  type TuitionFacts,
+} from '../../lib/view';
 import { getDb, today } from '../../lib/server';
 
 // Compare is per visitor and never cached (lib/cache.ts).
@@ -34,15 +42,15 @@ const removeHref = (key: string) => {
   return query ? `/${lang}/compare?${query}` : `/${lang}/compare`;
 };
 
-const money = (usd: number | null) => {
-  if (usd === null) return { main: t('common.costNotConfirmed'), note: null };
-  const m = moneyText(t, lang, usd, rate);
-  return { main: t('common.perYear', { amount: m.usd }), note: m.tmt };
+const money = (p: TuitionFacts) => {
+  const m = tuitionText(t, lang, p, rate);
+  if (!m) return { main: t('common.costNotConfirmed'), note: null };
+  return { main: t('common.perYear', { amount: m.main }), note: m.note, overCap: m.overCap };
 };
 
 interface Row {
   label: string;
-  cell: (c: CompareColumn) => { main: string; note?: string | null };
+  cell: (c: CompareColumn) => { main: string; note?: string | null; overCap?: boolean };
 }
 const rows: Row[] = [
   {
@@ -58,10 +66,9 @@ const rows: Row[] = [
   },
   {
     label: t('compare.row.preYearTuition'),
-    cell: (c) =>
-      c.preYear ? money(c.preYear.tuitionPerYearUsd) : { main: t('compare.noPreYear') },
+    cell: (c) => (c.preYear ? money(c.preYear) : { main: t('compare.noPreYear') }),
   },
-  { label: t('compare.row.tuition'), cell: (c) => money(c.bachelor.tuitionPerYearUsd) },
+  { label: t('compare.row.tuition'), cell: (c) => money(c.bachelor) },
   {
     label: t('compare.row.taughtIn'),
     cell: (c) => ({ main: languageName(lang, c.bachelor.languageOfStudy) }),
@@ -196,6 +203,11 @@ const rows: Row[] = [
                   <td>
                     {value.main}
                     {value.note && <span class="note">{value.note}</span>}
+                    {value.overCap && (
+                      <span class="cap">
+                        <CapFlag lang={lang} />
+                      </span>
+                    )}
                   </td>
                 );
               })}
@@ -258,6 +270,10 @@ const rows: Row[] = [
     font-weight: var(--weight-semibold);
   }
   .provider,
+  .cap {
+    display: block;
+    margin-top: var(--space-2);
+  }
   .note {
     display: block;
     color: var(--ink-muted);
