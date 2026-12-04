@@ -1,10 +1,17 @@
 /**
  * Programs in /admin: bachelor's, foundation and language years. Tuition left
  * empty means "Cost not confirmed" (never an estimate); requirements pre-fill
- * students' tracker tasks.
+ * students' tracker tasks. Tuition in its official currency sets the USD amount
+ * from the rate in /admin/settings, so search and the $12,000 flag stay in USD.
  */
 import { and, asc, eq, like, lt, or, type SQL } from 'drizzle-orm';
-import { pathwayColleges, programs, savedItems, universities } from '../../db/schema.ts';
+import {
+  currencyRates,
+  pathwayColleges,
+  programs,
+  savedItems,
+  universities,
+} from '../../db/schema.ts';
 import type { ProgramRequirements } from '../../db/schema.ts';
 import {
   DOCUMENTS,
@@ -13,7 +20,7 @@ import {
   TRI_STATES,
   type DocumentCode,
 } from '../../db/values.ts';
-import { formatMonth } from '../../format.ts';
+import { formatMonth, isCurrencyCode, tuitionToUsd } from '../../format.ts';
 import { getTranslations } from '../../../i18n/index.ts';
 import { auditInsert, diffOf } from '../audit.ts';
 import { providerOptions } from '../choices.ts';
@@ -126,6 +133,8 @@ export const programsAdmin: RecordType = {
       field: '',
       language_of_study: 'en',
       duration_years: '',
+      tuition_amount: '',
+      tuition_currency: '',
       tuition_per_year_usd: '',
       intakes: [],
       application_deadline: '',
@@ -151,6 +160,8 @@ export const programsAdmin: RecordType = {
       field: p.field ?? '',
       language_of_study: p.languageOfStudy,
       duration_years: String(p.durationYears),
+      tuition_amount: p.tuitionAmount === null ? '' : String(p.tuitionAmount),
+      tuition_currency: p.tuitionCurrency ?? '',
       tuition_per_year_usd: p.tuitionPerYearUsd === null ? '' : String(p.tuitionPerYearUsd),
       intakes: p.intakes.map(String),
       application_deadline: p.applicationDeadline ?? '',
@@ -223,6 +234,21 @@ export const programsAdmin: RecordType = {
       {
         legend: 'admin.section.costAndDates',
         fields: [
+          {
+            kind: 'number',
+            name: 'tuition_amount',
+            label: 'admin.field.tuitionAmount',
+            step: '1',
+            min: 0,
+          },
+          {
+            kind: 'text',
+            name: 'tuition_currency',
+            label: 'admin.field.tuitionCurrency',
+            hint: 'admin.hint.tuitionCurrency',
+            maxLength: 3,
+            placeholder: 'MYR',
+          },
           {
             kind: 'number',
             name: 'tuition_per_year_usd',
@@ -303,6 +329,8 @@ export const programsAdmin: RecordType = {
       field: text(form, 'field'),
       language_of_study: text(form, 'language_of_study').toLowerCase(),
       duration_years: text(form, 'duration_years'),
+      tuition_amount: text(form, 'tuition_amount'),
+      tuition_currency: text(form, 'tuition_currency').toUpperCase(),
       tuition_per_year_usd: text(form, 'tuition_per_year_usd'),
       intakes: list(form, 'intakes'),
       application_deadline: text(form, 'application_deadline'),
@@ -341,6 +369,15 @@ export const programsAdmin: RecordType = {
       errors['duration_years'] = { key: 'admin.error.number' };
     const tuition = optionalInt(v.tuition_per_year_usd, 0, 1_000_000);
     if (tuition === undefined) errors['tuition_per_year_usd'] = { key: 'admin.error.number' };
+    const amount = optionalInt(v.tuition_amount, 0, 1_000_000_000);
+    if (amount === undefined) errors['tuition_amount'] = { key: 'admin.error.number' };
+    if (v.tuition_currency && !isCurrencyCode(v.tuition_currency))
+      errors['tuition_currency'] = { key: 'admin.error.currency' };
+    if ((amount === null) !== (v.tuition_currency === '')) {
+      errors[amount === null ? 'tuition_amount' : 'tuition_currency'] = {
+        key: 'admin.error.tuitionPair',
+      };
+    }
     const intakes = v.intakes.map(Number);
     if (intakes.some((m) => !Number.isInteger(m) || m < 1 || m > 12))
       errors['intakes'] = { key: 'admin.error.choice' };
@@ -362,6 +399,26 @@ export const programsAdmin: RecordType = {
       values,
       errors,
       async save(db, adminId, id, before) {
+        // With an official amount, USD comes from it (the same number for USD).
+        let usd = tuition ?? null;
+        const currency = amount !== null && amount !== undefined ? v.tuition_currency : null;
+        if (currency !== null && amount !== null && amount !== undefined) {
+          const [rate] =
+            currency === 'USD'
+              ? []
+              : await db
+                  .select({ perUsd: currencyRates.perUsd })
+                  .from(currencyRates)
+                  .where(eq(currencyRates.code, currency))
+                  .limit(1);
+          usd = tuitionToUsd(amount, currency, rate?.perUsd);
+          if (usd === null) {
+            return {
+              ok: false,
+              errors: { tuition_currency: { key: 'admin.error.noRate', params: { currency } } },
+            };
+          }
+        }
         const recordId = id ?? (await nextId(db, programs));
         const isUniversity = provider?.[1] === 'university';
         const providerId = Number(provider?.[2]);
@@ -375,7 +432,9 @@ export const programsAdmin: RecordType = {
           field: (v.field || null) as (typeof FIELDS)[number] | null,
           languageOfStudy: v.language_of_study,
           durationYears: duration ?? 0,
-          tuitionPerYearUsd: tuition ?? null,
+          tuitionPerYearUsd: usd,
+          tuitionAmount: currency === null ? null : (amount ?? null),
+          tuitionCurrency: currency,
           intakes: [...new Set(intakes)].sort((a, b) => a - b),
           requirements: { ieltsMin: ielts ?? null, otherTests, documents },
           applicationDeadline: v.application_deadline || null,

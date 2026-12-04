@@ -22,6 +22,7 @@ import {
   queueCounts,
   reportedPosts,
 } from '../../src/lib/admin/queues.ts';
+import { programsInCurrency, setRateStatements } from '../../src/lib/admin/currency-rates.ts';
 import { RECORD_TYPES } from '../../src/lib/admin/types/index.ts';
 import { parseOtherTests } from '../../src/lib/admin/types/programs.ts';
 import {
@@ -209,6 +210,82 @@ describe('record forms', () => {
 
     const audit = await listAudit(db.db, { entityType: 'program', entityId: String(saved.id) });
     expect(audit[0]).toMatchObject({ action: 'create', adminId: ADMIN });
+  });
+
+  it('tuition in its official currency sets USD from the rate; both or neither', async () => {
+    const pair = programs_.parse(
+      form({ ...base, slug: 'tuition-pair', tuition_amount: '5000' }),
+      TODAY,
+    );
+    expect(pair.errors['tuition_currency']?.key).toBe('admin.error.tuitionPair');
+    const code = programs_.parse(
+      form({ ...base, slug: 'tuition-code', tuition_amount: '5000', tuition_currency: 'pounds' }),
+      TODAY,
+    );
+    expect(code.errors['tuition_currency']?.key).toBe('admin.error.currency');
+
+    const noRate = programs_.parse(
+      form({ ...base, slug: 'tuition-myr', tuition_amount: '47000', tuition_currency: 'myr' }),
+      TODAY,
+    );
+    expect(noRate.errors).toEqual({});
+    expect(await noRate.save(db.db, ADMIN, null, null)).toEqual({
+      ok: false,
+      errors: { tuition_currency: { key: 'admin.error.noRate', params: { currency: 'MYR' } } },
+    });
+
+    // Seed: GBP at 0.8 per USD. A USD typed by hand gives way to the converted amount.
+    const gbp = programs_.parse(
+      form({
+        ...base,
+        slug: 'tuition-gbp',
+        tuition_amount: '12000',
+        tuition_currency: 'gbp',
+        tuition_per_year_usd: '1',
+      }),
+      TODAY,
+    );
+    const saved = await gbp.save(db.db, ADMIN, null, null);
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) return;
+    const [row] = await db.db.select().from(programs).where(eq(programs.id, saved.id));
+    expect(row).toMatchObject({
+      tuitionAmount: 12000,
+      tuitionCurrency: 'GBP',
+      tuitionPerYearUsd: 15000,
+    });
+    expect(await programs_.load(db.db, saved.id)).toMatchObject({
+      tuition_amount: '12000',
+      tuition_currency: 'GBP',
+      tuition_per_year_usd: '15000',
+    });
+
+    const usd = programs_.parse(
+      form({ ...base, slug: 'tuition-usd', tuition_amount: '9000', tuition_currency: 'USD' }),
+      TODAY,
+    );
+    const usdSaved = await usd.save(db.db, ADMIN, null, null);
+    expect(usdSaved.ok).toBe(true);
+    if (!usdSaved.ok) return;
+    const [usdRow] = await db.db.select().from(programs).where(eq(programs.id, usdSaved.id));
+    expect(usdRow?.tuitionPerYearUsd).toBe(9000);
+  });
+
+  it('a new rate converts every program in that currency again', async () => {
+    const before = await db.db.select().from(programs).where(eq(programs.tuitionCurrency, 'GBP'));
+    expect(before.length).toBeGreaterThan(0);
+    expect(await programsInCurrency(db.db, 'GBP')).toBe(before.length);
+    const [first, second] = setRateStatements(db.db, 'GBP', 0.75, TODAY);
+    await db.db.batch([first, second]);
+    const after = await db.db.select().from(programs).where(eq(programs.tuitionCurrency, 'GBP'));
+    for (const p of after)
+      expect(p.tuitionPerYearUsd).toBe(Math.round((p.tuitionAmount ?? 0) / 0.75));
+    // Programs in other currencies, or with USD only, keep their amount.
+    const [p101] = await db.db.select().from(programs).where(eq(programs.id, 101));
+    expect(p101?.tuitionPerYearUsd).toBe(6000);
+    const [p102] = await db.db.select().from(programs).where(eq(programs.id, 102));
+    expect(p102?.tuitionPerYearUsd).toBe(7000);
+    await db.db.batch(setRateStatements(db.db, 'GBP', 0.8, TODAY));
   });
 
   it('refuses a taken slug and a bad pathway, with form errors', async () => {

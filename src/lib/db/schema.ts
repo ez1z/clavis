@@ -167,8 +167,21 @@ export const programs = sqliteTable(
     /** ISO 639-1 code of the teaching language, e.g. 'en'. */
     languageOfStudy: text('language_of_study').notNull(),
     durationYears: real('duration_years').notNull(),
-    /** Null = "Cost not confirmed". Never an estimate. */
+    /**
+     * Null = "Cost not confirmed". Never an estimate. When the program has an
+     * official amount in another currency, this is that amount converted at the
+     * rate in `currency_rates` (kept in step when the rate changes), so search,
+     * sort and the $12,000 flag keep working in one currency.
+     */
     tuitionPerYearUsd: integer('tuition_per_year_usd'),
+    /**
+     * Yearly tuition as the university states it, in `tuition_currency`.
+     * Both null when only a USD amount is known. Set together or not at all
+     * (checked on save; not a CHECK, so adding it doesn't rebuild the table).
+     */
+    tuitionAmount: integer('tuition_amount'),
+    /** ISO 4217 code of the official tuition currency, e.g. 'MYR', 'TRY', 'USD'. */
+    tuitionCurrency: text('tuition_currency'),
     /** Start months, 1–12, e.g. [9, 2]. */
     intakes: text('intakes', { mode: 'json' })
       .$type<number[]>()
@@ -711,6 +724,29 @@ export const mistakeReports = sqliteTable(
   (t) => [
     index('mistake_reports_status_idx').on(t.status, t.createdAt),
     check('mistake_reports_status', oneOf(t.status, MISTAKE_STATUSES)),
+  ],
+);
+
+/**
+ * How many units of a currency one US dollar buys, and the day it was checked.
+ * Used to turn official tuition amounts into USD. Manat is kept in `settings`
+ * (usd_tmt_rate), because it is shown beside every dollar amount.
+ */
+export const currencyRates = sqliteTable(
+  'currency_rates',
+  {
+    /** ISO 4217 code, e.g. 'MYR'. Never 'USD'. */
+    code: text('code').primaryKey(),
+    perUsd: real('per_usd').notNull(),
+    /** `YYYY-MM-DD` the rate was checked. */
+    rateDate: text('rate_date').notNull(),
+  },
+  (t) => [
+    check(
+      'currency_rates_code',
+      sql`length(${t.code}) = 3 and ${t.code} = upper(${t.code}) and ${t.code} <> 'USD'`,
+    ),
+    check('currency_rates_per_usd', sql`${t.perUsd} > 0`),
   ],
 );
 

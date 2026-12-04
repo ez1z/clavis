@@ -1,6 +1,7 @@
 /**
  * Numbers, money and dates for the page language, through Intl.
- * Costs show USD with TMT beside it, using the rate and its date from `settings`.
+ * Costs show the official currency when it isn't USD, then USD and TMT, using
+ * the rates and their dates from `currency_rates` and `settings`.
  */
 import type { Lang } from '../i18n/config.ts';
 import { tkCurrency, tkDate, tkLanguage, tkMonth, tkNumber } from './tk-intl.ts';
@@ -18,12 +19,51 @@ export function formatNumber(lang: Lang, value: number): string {
 }
 
 export function formatUsd(lang: Lang, usd: number): string {
-  if (lang === 'tk') return tkCurrency(usd, 'USD');
-  return new Intl.NumberFormat(lang, {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format(usd);
+  return formatMoney(lang, usd, 'USD');
+}
+
+/** A whole amount in any ISO 4217 currency, e.g. "MYR 45,000"; the code alone if Intl can't. */
+export function formatMoney(lang: Lang, amount: number, currency: string): string {
+  if (lang === 'tk') return tkCurrency(amount, currency);
+  try {
+    return new Intl.NumberFormat(lang, {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  } catch {
+    return `${formatNumber(lang, Math.round(amount))} ${currency}`;
+  }
+}
+
+/**
+ * Yearly tuition above this many US dollars gets a flag: the yearly tuition cap
+ * students from Turkmenistan face. Such programs are still listed (some students
+ * can pay more, or have a scholarship); the flag only says so.
+ */
+export const TUITION_CAP_USD = 12_000;
+
+export function overTuitionCap(usd: number | null | undefined): boolean {
+  return typeof usd === 'number' && usd > TUITION_CAP_USD;
+}
+
+/** An ISO 4217 code: three capital letters. */
+export function isCurrencyCode(value: string): boolean {
+  return /^[A-Z]{3}$/.test(value);
+}
+
+/**
+ * USD for an official tuition amount: the same number for USD, else the amount
+ * divided by units per dollar, in whole dollars. Null without a valid rate.
+ */
+export function tuitionToUsd(
+  amount: number,
+  currency: string,
+  perUsd: number | null | undefined,
+): number | null {
+  if (currency === 'USD') return Math.round(amount);
+  if (typeof perUsd !== 'number' || !Number.isFinite(perUsd) || perUsd <= 0) return null;
+  return Math.round(amount / perUsd);
 }
 
 /** TMT for a USD amount, rounded to whole manat. Null without a valid rate. */
@@ -33,12 +73,7 @@ export function usdToTmt(usd: number, rate: UsdTmtRate | null): number | null {
 }
 
 export function formatTmt(lang: Lang, tmt: number): string {
-  if (lang === 'tk') return tkCurrency(tmt, 'TMT');
-  return new Intl.NumberFormat(lang, {
-    style: 'currency',
-    currency: 'TMT',
-    maximumFractionDigits: 0,
-  }).format(tmt);
+  return formatMoney(lang, tmt, 'TMT');
 }
 
 /** `YYYY-MM-DD` as a date in the page language, e.g. "20 dek 2026". */

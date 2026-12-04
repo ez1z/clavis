@@ -353,7 +353,7 @@
             "maximum": 8
           },
           "tuition_per_year_usd": {
-            "description": "Leave out or null when not confirmed. Never an estimate.",
+            "description": "Leave out or null when not confirmed. Never an estimate. With tuition_amount and tuition_currency it can be left out: it is worked out from the rate in Clavis.",
             "anyOf": [
               {
                 "type": "integer",
@@ -364,6 +364,17 @@
                 "type": "null"
               }
             ]
+          },
+          "tuition_amount": {
+            "description": "Yearly tuition as the university states it, in tuition_currency.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "tuition_currency": {
+            "description": "ISO 4217 code of the currency the university charges in, e.g. \"MYR\" or \"USD\".",
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
           },
           "intakes": {
             "default": [],

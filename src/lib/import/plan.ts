@@ -244,6 +244,9 @@ export function planImport(
       );
     }
     if (p.level === 'language' && p.field) problem(`${at}.field`, 'language years have no field');
+    if ((p.tuition_amount === undefined) !== (p.tuition_currency === undefined)) {
+      problem(at, 'give both "tuition_amount" and "tuition_currency", or neither');
+    }
   });
   const pairs = new Set<string>();
   const pathways = data.pathways.filter((p, i) => {
@@ -361,6 +364,18 @@ function collegeSql(c: CollegeRecord, today: string): string[] {
   ];
 }
 
+/**
+ * USD tuition: the official amount when it is in USD, else the amount at the
+ * rate in currency_rates (NULL, "Cost not confirmed", when there is no rate),
+ * else the USD amount given.
+ */
+function tuitionUsdSql(p: ProgramRecord): string {
+  const { tuition_amount: amount, tuition_currency: currency } = p;
+  if (amount === undefined || currency === undefined) return v(p.tuition_per_year_usd ?? null);
+  if (currency === 'USD') return v(amount);
+  return `(SELECT CAST(round(${v(amount)} / per_usd) AS INTEGER) FROM currency_rates WHERE code = ${v(currency)})`;
+}
+
 function programSql(p: ProgramRecord, today: string): string[] {
   const requirements = {
     ieltsMin: p.requirements?.ielts_min ?? null,
@@ -381,7 +396,9 @@ function programSql(p: ProgramRecord, today: string): string[] {
       field: v(p.field ?? null),
       language_of_study: v(p.language_of_study),
       duration_years: v(p.duration_years),
-      tuition_per_year_usd: v(p.tuition_per_year_usd ?? null),
+      tuition_per_year_usd: tuitionUsdSql(p),
+      tuition_amount: v(p.tuition_amount ?? null),
+      tuition_currency: v(p.tuition_currency ?? null),
       intakes: v(JSON.stringify([...new Set(p.intakes)].sort((a, b) => a - b))),
       requirements: v(JSON.stringify(requirements)),
       application_deadline: v(p.application_deadline ?? null),

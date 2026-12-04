@@ -6,9 +6,11 @@ import type { Lang, MessageKey, Translate } from '../i18n';
 import type { Field, MinistryStatus, ProgramLevel, TriState } from './db/values.ts';
 import {
   formatDate,
+  formatMoney,
   formatNumber,
   formatTmt,
   formatUsd,
+  overTuitionCap,
   usdToTmt,
   type UsdTmtRate,
 } from './format.ts';
@@ -67,6 +69,70 @@ export function moneyText(
     usd: formatUsd(lang, usd),
     tmt: tmt === null ? null : t('money.tmt', { amount: formatTmt(lang, tmt) }),
   };
+}
+
+/** The tuition columns of a program row. */
+export interface TuitionFacts {
+  tuitionPerYearUsd: number | null;
+  tuitionAmount?: number | null;
+  tuitionCurrency?: string | null;
+}
+
+export interface TuitionText {
+  /** The official amount: in its own currency, else USD. */
+  main: string;
+  /** "about $9,574 · about 33,605 TMT" (or just TMT when main is USD); null when there is nothing to add. */
+  note: string | null;
+  /** Over the $12,000 a year cap (by the USD amount). */
+  overCap: boolean;
+}
+
+/** Tuition in the official currency, then USD and TMT. Null = "Cost not confirmed". */
+export function tuitionText(
+  t: Translate,
+  lang: Lang,
+  p: TuitionFacts,
+  rate: UsdTmtRate | null,
+): TuitionText | null {
+  const usd = p.tuitionPerYearUsd;
+  const overCap = overTuitionCap(usd);
+  const local =
+    p.tuitionAmount !== null &&
+    p.tuitionAmount !== undefined &&
+    p.tuitionCurrency &&
+    p.tuitionCurrency !== 'USD'
+      ? { amount: p.tuitionAmount, currency: p.tuitionCurrency }
+      : null;
+  if (local) {
+    const notes: string[] = [];
+    if (usd !== null) {
+      notes.push(t('money.about', { amount: formatUsd(lang, usd) }));
+      const tmt = usdToTmt(usd, rate);
+      if (tmt !== null) notes.push(t('money.tmt', { amount: formatTmt(lang, tmt) }));
+    }
+    return {
+      main: formatMoney(lang, local.amount, local.currency),
+      note: notes.length > 0 ? notes.join(' · ') : null,
+      overCap,
+    };
+  }
+  if (usd === null) return null;
+  const money = moneyText(t, lang, usd, rate);
+  return { main: money.usd, note: money.tmt, overCap };
+}
+
+/** "MYR at 4.7 per US dollar, rate of 1 Dec 2026." for a program's official currency. */
+export function currencyRateNote(
+  t: Translate,
+  lang: Lang,
+  rate: { code: string; perUsd: number; rateDate: string } | null,
+): string | null {
+  if (!rate) return null;
+  return t('money.currencyRateNote', {
+    currency: rate.code,
+    rate: formatNumber(lang, rate.perUsd),
+    date: formatDate(lang, rate.rateDate),
+  });
 }
 
 export function rateNote(t: Translate, lang: Lang, rate: UsdTmtRate | null): string | null {

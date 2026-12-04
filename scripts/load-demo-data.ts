@@ -11,6 +11,7 @@ import type { Db } from '../src/lib/db/client.ts';
 import { rebuildSearchIndex } from '../src/lib/db/search-index.ts';
 import {
   countries,
+  currencyRates,
   pathwayColleges,
   pathways,
   programs,
@@ -73,6 +74,18 @@ export async function loadDemoData(db: Db, data: DemoData): Promise<Record<strin
         .insert(settings)
         .values(rows)
         .onConflictDoUpdate({ target: settings.key, set: { value: sql`excluded.value` } }),
+    );
+  }
+
+  for (const rows of chunks(data.currencyRates, currencyRates)) {
+    statements.push(
+      db
+        .insert(currencyRates)
+        .values(rows)
+        .onConflictDoUpdate({
+          target: currencyRates.code,
+          set: { perUsd: sql`excluded.per_usd`, rateDate: sql`excluded.rate_date` },
+        }),
     );
   }
 

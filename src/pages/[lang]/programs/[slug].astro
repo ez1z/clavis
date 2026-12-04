@@ -2,6 +2,7 @@
 import ThreadList from '../../../components/ThreadList.astro';
 import { threadsTagged } from '../../../lib/discussions';
 import Breadcrumb from '../../../components/Breadcrumb.astro';
+import CapFlag from '../../../components/CapFlag.astro';
 import CompareToggle from '../../../components/CompareToggle.astro';
 import DetailLayout from '../../../components/DetailLayout.astro';
 import Fact from '../../../components/Fact.astro';
@@ -16,10 +17,17 @@ import Track from '../../../components/Track.astro';
 import Text from '../../../components/Text.astro';
 import { getTranslations, isLang } from '../../../i18n';
 import AppShell from '../../../layouts/AppShell.astro';
-import { getUsdTmtRate } from '../../../lib/db/catalog';
+import { getCurrencyRate, getUsdTmtRate } from '../../../lib/db/catalog';
 import { getProgramWithPathways, type PathOption } from '../../../lib/db/queries';
 import { formatMonth, languageName, nextIntake } from '../../../lib/format';
-import { deadlineText, levelLabel, moneyText, rateNote, yearsText } from '../../../lib/view';
+import {
+  currencyRateNote,
+  deadlineText,
+  levelLabel,
+  rateNote,
+  tuitionText,
+  yearsText,
+} from '../../../lib/view';
 import { daysBetween } from '../../../lib/dates';
 import { getDb, today } from '../../../lib/server';
 
@@ -45,8 +53,15 @@ const provider = p?.provider;
 const providerHref =
   provider &&
   `/${lang}/${provider.type === 'university' ? 'universities' : 'colleges'}/${provider.slug}`;
-const money =
-  p && p.tuitionPerYearUsd !== null ? moneyText(t, lang, p.tuitionPerYearUsd, rate) : null;
+const money = p ? tuitionText(t, lang, p, rate) : null;
+const localRate =
+  p && p.tuitionAmount !== null && p.tuitionPerYearUsd !== null
+    ? await getCurrencyRate(db, p.tuitionCurrency)
+    : null;
+const rateNotes = [
+  localRate ? currencyRateNote(t, lang, localRate) : null,
+  money?.note && rate ? rateNote(t, lang, rate) : null,
+].filter(Boolean);
 const intake = p ? nextIntake(p.intakes, now) : null;
 const shortest = page?.paths[0]?.totalYears ?? null;
 const isBachelor = p?.level === 'bachelor';
@@ -83,6 +98,7 @@ const pathLabel = (path: PathOption) => {
           {provider.ministryStatus && (
             <MinistryBadge lang={lang} status={provider.ministryStatus} />
           )}
+          {money?.overCap && <CapFlag lang={lang} />}
         </div>
         <h1 class="page-title">
           <Text value={p.name} lang={lang} />
@@ -105,8 +121,14 @@ const pathLabel = (path: PathOption) => {
         reportHref={`/${lang}/report?type=program&id=${p.id}`}
       >
         <Fact term={t('summary.duration')}>{yearsText(t, p.durationYears)}</Fact>
-        <Fact term={t('summary.tuition')} note={money?.tmt}>
-          {money ? t('common.perYear', { amount: money.usd }) : t('common.costNotConfirmed')}
+        <Fact term={t('summary.tuition')}>
+          {money ? t('common.perYear', { amount: money.main }) : t('common.costNotConfirmed')}
+          {money?.note && <span class="note">{money.note}</span>}
+          {money?.overCap && (
+            <span class="cap">
+              <CapFlag lang={lang} hint />
+            </span>
+          )}
         </Fact>
         <Fact term={t('summary.taughtIn')}>{languageName(lang, p.languageOfStudy)}</Fact>
         <Fact term={t('summary.nextIntake')}>
@@ -124,11 +146,11 @@ const pathLabel = (path: PathOption) => {
         </Fact>
         {page.paths.length === 0 && <Track slot="actions" lang={lang} type="program" id={p.id} />}
         <Save slot="actions" lang={lang} type="program" id={p.id} />
-        {money?.tmt && (
+        {rateNotes.map((note) => (
           <p slot="actions" class="muted-note">
-            {rateNote(t, lang, rate)}
+            {note}
           </p>
-        )}
+        ))}
       </SummaryBox>
 
       <section aria-labelledby="path-title" class="card path-card">
@@ -268,6 +290,10 @@ const pathLabel = (path: PathOption) => {
 )}
 
 <style>
+  .cap {
+    display: block;
+    margin-top: var(--space-2);
+  }
   .head {
     display: grid;
     gap: var(--space-2);

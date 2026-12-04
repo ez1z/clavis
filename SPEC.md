@@ -33,7 +33,7 @@ One Astro project deployed as one Cloudflare Worker. Use the current stable vers
 | Cache | Workers Cache API + KV for hot lists | Refresh on admin save |
 | Auth | Better Auth with the Drizzle adapter on D1 | Telegram login, email one-time code, Google |
 | Email | Cloudflare Email or Resend (open decision) | Sign-in codes and deadline reminders only |
-| Scheduled jobs | Worker Cron Triggers | Reminders, backups, later Google Drive sync |
+| Scheduled jobs | Worker Cron Triggers | Reminders, official exchange rates, backups, later Google Drive sync |
 | Tests | Vitest (units), Playwright (key flows, phone + desktop) | Run in CI and before each milestone stop |
 | Local dev | `wrangler dev` / `astro dev` with local D1 | Seed script for demo data |
 
@@ -74,7 +74,7 @@ Programs sit at the centre: a university or a pathway college offers programs, a
 | `countries` | `code`, `popular_rank` | Names come from `translations` |
 | `universities` | `id`, `slug`, `name`, `country_code`, `city`, `type`, `website`, `logo_key`, `ministry_status` (approved / not_listed / unchecked), `ministry_basis`, `ranking_qs`, `ranking_the`, `ranking_arwu`, `ranking_moscow`, `last_checked`, `source_url`, `published` | `ministry_basis` names the ranking and position that qualify it |
 | `pathway_colleges` | `id`, `slug`, `name`, `country_code`, `city`, `website`, `last_checked`, `source_url`, `published` | Partner universities come through pathways |
-| `programs` | `id`, `slug`, `provider_type` (university / college), `university_id`, `college_id`, `level` (bachelor / foundation / language), `name`, `field`, `language_of_study`, `duration_years`, `tuition_per_year_usd` (nullable), `intakes` (JSON), `requirements` (JSON: ielts_min, other tests, documents), `application_deadline` (nullable), `last_checked`, `source_url`, `published` | Exactly one of `university_id` / `college_id` |
+| `programs` | `id`, `slug`, `provider_type` (university / college), `university_id`, `college_id`, `level` (bachelor / foundation / language), `name`, `field`, `language_of_study`, `duration_years`, `tuition_per_year_usd` (nullable), `tuition_amount` + `tuition_currency` (nullable, official amount and ISO 4217 code), `intakes` (JSON), `requirements` (JSON: ielts_min, other tests, documents), `application_deadline` (nullable), `last_checked`, `source_url`, `published` | Exactly one of `university_id` / `college_id` |
 | `pathways` | `id`, `from_program_id`, `to_program_id`, `entry_guaranteed` | `from` must be foundation or language, `to` must be bachelor; total years = sum of both durations, computed in queries |
 | `scholarships` | `id`, `slug`, `name`, `provider`, `country_code`, `coverage` (full / partial), `covers` (JSON), `covers_pre_year` (yes / no / unknown), `amount_text`, `deadline` (nullable), `rolling`, `open_to_turkmen` (yes / no / unknown), `eligibility` (JSON checklist), `how_to_apply`, `last_checked`, `source_url`, `published` | Bachelor's-level only |
 | `scholarship_programs` | `scholarship_id`, `program_id` | Many to many |
@@ -95,6 +95,7 @@ Programs sit at the centre: a university or a pathway college offers programs, a
 | `user_badges` | `user_id`, `type` (studies_here / team), `university_id`, `verified_by`, `verified_at` | Admin-verified only |
 | `mistake_reports` | `id`, `entity_type`, `entity_id`, `message`, `status`, `created_at` | From "Report a mistake" |
 | `settings` | `key`, `value` | e.g. `usd_tmt_rate`, `usd_tmt_rate_date` |
+| `currency_rates` | `code`, `per_usd`, `rate_date` | Units of a tuition currency for 1 USD; saving one recomputes `tuition_per_year_usd` for programs in that currency |
 | `audit_log` | `id`, `admin_id`, `action`, `entity_type`, `entity_id`, `diff`, `created_at` | Every admin write |
 
 **Indexes (at minimum):** `programs(level, university_id)`, `programs(field)`, `programs(published, level)`, `universities(country_code, ministry_status)`, `scholarships(deadline)`, `threads(topic_slug, last_activity_at)`, `saved_items(user_id)`, `tracker_items(user_id)`. Every search query must use an index; no full-table scans on public pages.
@@ -241,7 +242,7 @@ Admins edit everything in `/admin`, and changes show on the site within seconds,
 - A record can only be published with a `source_url`; saving sets `last_checked` to today unless changed by hand. Records older than 12 months are flagged.
 - Ministry status editor: status, basis (which ranking and position), and the four ranking columns.
 - Queues: mistake reports, reported posts, "Studies here" badge requests.
-- Settings: USD to TMT rate and its date. Audit log of every admin write.
+- Settings: USD to TMT rate and its date; tuition currency rates (units per USD) and their dates. Audit log of every admin write.
 - Logo and photo upload to R2 (resized to 128 px logos and 1200 px photos, WebP).
 
 **Data import (scripts, run by hand)**
@@ -258,6 +259,8 @@ Admins edit everything in `/admin`, and changes show on the site within seconds,
 - Search result lists also cache for 60 seconds per query. Account pages, share pages and admin are never cached.
 - Keep D1 use well under the free plan's daily limits: indexed queries only, cached pages, and no per-request counting queries on public pages.
 
+**Exchange rates:** a daily cron (09:30 Asia/Ashgabat) reads the Central Bank of Turkmenistan's rate table and updates `usd_tmt_rate` and the `currency_rates` already in use. A rate is kept as set in admin when the bank doesn't list the currency, the table is older, or the rate moved more than 20%. Admin settings can run it at once.
+
 **Backups:** a nightly cron exports D1 to R2 (`backups/YYYY-MM-DD.sql`), keeping the last 30.
 
 ## Languages, accessibility, performance, security
@@ -268,7 +271,7 @@ These rules apply to every milestone; a milestone isn't done if it breaks one.
 
 - UI strings live in `src/i18n/{tk,ru,en}.json` with the same keys; a test fails if any key is missing in one file.
 - Record text comes from `translations`; if a language is missing, show English with a small "Not translated yet" label.
-- Dates and numbers use `Intl` for the page language. Costs show USD, with TMT beside it using the rate and date from `settings`.
+- Dates and numbers use `Intl` for the page language. Tuition shows the official currency when it isn't USD, then USD and TMT, using the rates and dates from `currency_rates` and `settings`. Tuition over $12,000 a year (the cap students from Turkmenistan face) carries a text flag; such programs are still listed.
 - Layouts must survive labels about 30% longer than English (Russian and Turkmen); no fixed-width buttons.
 - Each page sets `<html lang>` and `hreflang` alternates for the three languages.
 

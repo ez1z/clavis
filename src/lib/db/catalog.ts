@@ -47,6 +47,7 @@ import {
 } from './queries.ts';
 import {
   countries,
+  currencyRates,
   mistakeReports,
   pathwayColleges,
   programs,
@@ -663,6 +664,20 @@ export async function getStudyLanguages(db: Db): Promise<string[]> {
 // ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
+
+export interface CurrencyRate {
+  code: string;
+  /** Units of the currency for 1 USD. */
+  perUsd: number;
+  rateDate: string;
+}
+
+/** The rate used for a program's official currency; null for USD or none set. */
+export async function getCurrencyRate(db: Db, code: string | null): Promise<CurrencyRate | null> {
+  if (!code || code === 'USD') return null;
+  const [row] = await db.select().from(currencyRates).where(eq(currencyRates.code, code)).limit(1);
+  return row ?? null;
+}
 
 export async function getUsdTmtRate(db: Db): Promise<UsdTmtRate | null> {
   const rows = await db

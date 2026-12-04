@@ -3,7 +3,8 @@ import { getTranslations, type Lang } from '../i18n';
 import type { ProgramCard } from '../lib/db/queries';
 import type { UsdTmtRate } from '../lib/format';
 import { languageName } from '../lib/format';
-import { levelLabel, moneyText, yearsText } from '../lib/view';
+import { levelLabel, tuitionText, yearsText } from '../lib/view';
+import CapFlag from './CapFlag.astro';
 import CompareToggle from './CompareToggle.astro';
 import Fact from './Fact.astro';
 import MinistryBadge from './MinistryBadge.astro';
@@ -19,7 +20,7 @@ interface Props {
 const { lang, program: p, rate, headingLevel = 'h3' } = Astro.props;
 const t = getTranslations(lang);
 const Heading = headingLevel;
-const money = p.tuitionPerYearUsd === null ? null : moneyText(t, lang, p.tuitionPerYearUsd, rate);
+const money = tuitionText(t, lang, p, rate);
 
 let pathNote: string | null = null;
 if (p.level === 'bachelor') {
@@ -40,6 +41,7 @@ if (p.level === 'bachelor') {
   <div class="badges">
     <span class="badge badge-plain">{levelLabel(t, p.level)}</span>
     {p.provider.ministryStatus && <MinistryBadge lang={lang} status={p.provider.ministryStatus} />}
+    {money?.overCap && <CapFlag lang={lang} />}
   </div>
   <Heading class="card-title">
     <a href={`/${lang}/programs/${p.slug}`}>
@@ -51,8 +53,8 @@ if (p.level === 'bachelor') {
     <Text value={p.provider.countryName} lang={lang} label={false} />
   </p>
   <dl class="facts">
-    <Fact term={t('summary.tuition')} note={money?.tmt}>
-      {money ? t('common.perYear', { amount: money.usd }) : t('common.costNotConfirmed')}
+    <Fact term={t('summary.tuition')} note={money?.note}>
+      {money ? t('common.perYear', { amount: money.main }) : t('common.costNotConfirmed')}
     </Fact>
     <Fact term={t('summary.duration')} note={pathNote}>
       {yearsText(t, p.durationYears)}

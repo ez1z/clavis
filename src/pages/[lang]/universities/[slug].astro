@@ -1,5 +1,6 @@
 ---
 import Breadcrumb from '../../../components/Breadcrumb.astro';
+import CapFlag from '../../../components/CapFlag.astro';
 import DetailLayout from '../../../components/DetailLayout.astro';
 import Fact from '../../../components/Fact.astro';
 import MinistryBadge from '../../../components/MinistryBadge.astro';
@@ -18,7 +19,7 @@ import { UNIVERSITY_TABS, universityTab } from '../../../lib/cache';
 import { getUniversityPage, getUsdTmtRate } from '../../../lib/db/catalog';
 import { daysBetween } from '../../../lib/dates';
 import { threadsTagged } from '../../../lib/discussions';
-import { formatNumber } from '../../../lib/format';
+import { formatNumber, overTuitionCap } from '../../../lib/format';
 import { deadlineText, moneyText, rateNote } from '../../../lib/view';
 import { filesBucket, getDb, today } from '../../../lib/server';
 
@@ -57,6 +58,13 @@ if (s && s.tuitionMinUsd !== null && s.tuitionMaxUsd !== null) {
   cost = s.tuitionMinUsd === s.tuitionMaxUsd ? min.usd : `${min.usd} – ${max.usd}`;
   if (min.tmt) costNote = s.tuitionMinUsd === s.tuitionMaxUsd ? min.tmt : `${min.tmt} – ${max.tmt}`;
 }
+/** 'all': every bachelor's with a known cost is over $12,000 a year; 'some': at least one is. */
+const overCap =
+  s && overTuitionCap(s.tuitionMinUsd)
+    ? 'all'
+    : s && overTuitionCap(s.tuitionMaxUsd)
+      ? 'some'
+      : null;
 const rankings = u
   ? (
       [
@@ -129,8 +137,14 @@ const allPrograms = page ? [...page.bachelors, ...page.preYears] : [];
             </p>
           )}
         </div>
-        <Fact term={t('summary.cost')} note={costNote}>
+        <Fact term={t('summary.cost')}>
           {cost ?? t('common.costNotConfirmed')}
+          {costNote && <span class="note">{costNote}</span>}
+          {overCap && (
+            <span class="cap">
+              <CapFlag lang={lang} some={overCap === 'some'} hint />
+            </span>
+          )}
         </Fact>
         <Fact term={t('summary.nextDeadline')}>
           {s.nextDeadline === null
@@ -333,6 +347,10 @@ const allPrograms = page ? [...page.bachelors, ...page.preYears] : [];
 )}
 
 <style>
+  .cap {
+    display: block;
+    margin-top: var(--space-2);
+  }
   .head {
     display: grid;
     gap: var(--space-3);

@@ -5,7 +5,8 @@ import type { LocalText } from '../lib/db/queries';
 import type { ProgramLevel } from '../lib/db/values';
 import type { UsdTmtRate } from '../lib/format';
 import { languageName } from '../lib/format';
-import { levelLabel, moneyText, yearsText } from '../lib/view';
+import { levelLabel, tuitionText, yearsText } from '../lib/view';
+import CapFlag from './CapFlag.astro';
 import Text from './Text.astro';
 
 /** A program as a list row (University, College and Scholarship pages). */
@@ -17,6 +18,8 @@ interface Props {
     name: LocalText;
     durationYears: number;
     tuitionPerYearUsd: number | null;
+    tuitionAmount?: number | null;
+    tuitionCurrency?: string | null;
     languageOfStudy: string;
     shortestTotalYears?: number | null;
     leadsTo?: PathTarget[];
@@ -28,7 +31,7 @@ interface Props {
 }
 const { lang, program: p, context, extra, rate } = Astro.props;
 const t = getTranslations(lang);
-const money = p.tuitionPerYearUsd === null ? null : moneyText(t, lang, p.tuitionPerYearUsd, rate);
+const money = tuitionText(t, lang, p, rate);
 ---
 
 <li class="row">
@@ -66,8 +69,9 @@ const money = p.tuitionPerYearUsd === null ? null : moneyText(t, lang, p.tuition
     )}
   </div>
   <p class="cost">
-    {money ? t('common.perYear', { amount: money.usd }) : t('common.costNotConfirmed')}
-    {money?.tmt && <span class="text-small text-muted">{money.tmt}</span>}
+    {money ? t('common.perYear', { amount: money.main }) : t('common.costNotConfirmed')}
+    {money?.note && <span class="text-small text-muted">{money.note}</span>}
+    {money?.overCap && <CapFlag lang={lang} />}
   </p>
 </li>
 
@@ -103,6 +107,7 @@ const money = p.tuitionPerYearUsd === null ? null : moneyText(t, lang, p.tuition
     display: flex;
     flex-direction: column;
     align-items: flex-end;
+    gap: var(--space-1);
     font-weight: var(--weight-semibold);
     text-align: end;
   }

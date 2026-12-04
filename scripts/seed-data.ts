@@ -12,11 +12,14 @@
  *   universities and at colleges; some programs unpublished or at an unpublished university.
  * - 13 pathways with total years from 4 to 7.
  * - 5 scholarships: open, rolling, closed, unpublished; linked to programs or whole universities.
+ * - Tuition: mostly USD only; two GB programs in GBP and one in USD as the official
+ *   currency, with a demo GBP rate; several GB bachelor's over the $12,000 a year cap.
  */
 import { addDays } from '../src/lib/dates.ts';
 import { COUNTRIES, TOPIC_NAMES } from '../src/lib/reference-data.ts';
 import type {
   countries,
+  currencyRates,
   pathwayColleges,
   pathways,
   ProgramRequirements,
@@ -46,6 +49,7 @@ export interface DemoData {
   translations: TranslationRow[];
   topics: Row<typeof topics>[];
   settings: Row<typeof settings>[];
+  currencyRates: Row<typeof currencyRates>[];
 }
 
 const source = (path: string) => `https://example.com/demo/${path}`;
@@ -229,6 +233,9 @@ export function buildDemoData(today: string): DemoData {
       languageOfStudy: 'en',
       durationYears: 4,
       tuitionPerYearUsd: 6000,
+      // Official currency USD: shown as USD, same as a USD-only amount.
+      tuitionAmount: 6000,
+      tuitionCurrency: 'USD',
       applicationDeadline: day(60),
       intakes: [9],
       requirements: requirements(6),
@@ -434,7 +441,10 @@ export function buildDemoData(today: string): DemoData {
       field: 'engineering',
       languageOfStudy: 'en',
       durationYears: 3,
+      // GBP 24,000 at the demo rate of 0.8 GBP per USD.
       tuitionPerYearUsd: 30000,
+      tuitionAmount: 24000,
+      tuitionCurrency: 'GBP',
       applicationDeadline: day(100),
       intakes: [9],
       requirements: requirements(6.5, {
@@ -449,6 +459,8 @@ export function buildDemoData(today: string): DemoData {
       languageOfStudy: 'en',
       durationYears: 3,
       tuitionPerYearUsd: 28000,
+      tuitionAmount: 22400,
+      tuitionCurrency: 'GBP',
       applicationDeadline: day(100),
       intakes: [9],
       requirements: requirements(7, {
@@ -754,8 +766,10 @@ export function buildDemoData(today: string): DemoData {
     topics: topicRows,
     settings: [
       // Demo value; admins set the real rate and date in M7.
-      { key: 'usd_tmt_rate', value: '3.5' },
+      { key: 'usd_tmt_rate', value: '3.51' },
       { key: 'usd_tmt_rate_date', value: today },
     ],
+    // Demo value, matching the GBP programs above.
+    currencyRates: [{ code: 'GBP', perUsd: 0.8, rateDate: today }],
   };
 }

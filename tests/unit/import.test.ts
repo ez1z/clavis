@@ -136,6 +136,71 @@ describe('planImport', () => {
     expect(row).toEqual({ pre_year_required: null, field: null });
   });
 
+  it('takes tuition in its official currency and works out USD from the rate in Clavis', async () => {
+    const program = (slug: string, extra: Record<string, unknown>) => ({
+      slug,
+      name: { en: slug },
+      university: 'demo-university-1',
+      level: 'foundation',
+      language_of_study: 'en',
+      duration_years: 1,
+      ...extra,
+    });
+    const half = planImport(
+      minimal({ programs: [program('tuition-half', { tuition_amount: 100 })] }),
+      await loadImportTarget(t.d1),
+      { today: TODAY },
+    );
+    expect(half.report.problems.map((p) => p.message)).toEqual([
+      'give both "tuition_amount" and "tuition_currency", or neither',
+    ]);
+
+    const plan = planImport(
+      minimal({
+        programs: [
+          // Seed: GBP at 0.8 per USD; no MYR rate.
+          program('tuition-gbp', { tuition_amount: 16000, tuition_currency: 'GBP' }),
+          program('tuition-myr', { tuition_amount: 47000, tuition_currency: 'MYR' }),
+          program('tuition-usd', {
+            tuition_amount: 9000,
+            tuition_currency: 'USD',
+            tuition_per_year_usd: 1,
+          }),
+        ],
+      }),
+      await loadImportTarget(t.d1),
+      { today: TODAY },
+    );
+    expect(plan.report.problems).toEqual([]);
+    await run(plan.statements);
+    const rows = await t.d1
+      .prepare(
+        `SELECT slug, tuition_amount, tuition_currency, tuition_per_year_usd FROM programs
+         WHERE slug LIKE 'tuition-%' ORDER BY slug`,
+      )
+      .all();
+    expect(rows.results).toEqual([
+      {
+        slug: 'tuition-gbp',
+        tuition_amount: 16000,
+        tuition_currency: 'GBP',
+        tuition_per_year_usd: 20000,
+      },
+      {
+        slug: 'tuition-myr',
+        tuition_amount: 47000,
+        tuition_currency: 'MYR',
+        tuition_per_year_usd: null,
+      },
+      {
+        slug: 'tuition-usd',
+        tuition_amount: 9000,
+        tuition_currency: 'USD',
+        tuition_per_year_usd: 9000,
+      },
+    ]);
+  });
+
   it('reports every problem and writes nothing', async () => {
     const plan = planImport(
       minimal({
