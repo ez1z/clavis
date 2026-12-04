@@ -62,6 +62,8 @@ describe('migrations', () => {
         'user_badges',
         'mistake_reports',
         'settings',
+        // Tuition currency rates (migration 0010).
+        'currency_rates',
         'audit_log',
         // FTS5 search indexes (migrations 0002, 0006); their shadow tables are filtered out above.
         'program_search',
@@ -71,7 +73,7 @@ describe('migrations', () => {
     );
   });
 
-  test('programs have the columns from the spec, plus pre_year_required', async () => {
+  test('programs have the columns from the spec, plus pre_year_required and official tuition', async () => {
     const columns = (
       await rows<{ name: string }>(`select name from pragma_table_info('programs')`)
     ).map((c) => c.name);
@@ -88,6 +90,8 @@ describe('migrations', () => {
         'language_of_study',
         'duration_years',
         'tuition_per_year_usd',
+        'tuition_amount',
+        'tuition_currency',
         'intakes',
         'requirements',
         'application_deadline',

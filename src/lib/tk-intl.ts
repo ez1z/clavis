@@ -71,8 +71,9 @@ export function tkNumber(value: number, maximumFractionDigits = 2): string {
     .replace('.', ',');
 }
 
-export function tkCurrency(value: number, currency: 'USD' | 'TMT'): string {
-  return `${tkNumber(value, 0)}${NBSP}${currency === 'USD' ? 'US$' : 'TMT'}`;
+/** "6 000 US$", "45 000 MYR": whole units, the ISO code after the number. */
+export function tkCurrency(value: number, currency: string): string {
+  return `${tkNumber(value, 0)}${NBSP}${currency === 'USD' ? 'US$' : currency}`;
 }
 
 /** "27 ýan 2027" for `YYYY-MM-DD`. */

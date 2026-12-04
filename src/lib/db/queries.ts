@@ -93,6 +93,9 @@ export interface ProgramSummary {
   languageOfStudy: string;
   durationYears: number;
   tuitionPerYearUsd: number | null;
+  /** Official yearly tuition in `tuitionCurrency`; both null when only USD is known. */
+  tuitionAmount: number | null;
+  tuitionCurrency: string | null;
   applicationDeadline: string | null;
   intakes: number[];
   /** Bachelor's only; null for pre-year programs. */
@@ -235,6 +238,8 @@ export const PROGRAM_KEYS = [
   'languageOfStudy',
   'durationYears',
   'tuitionPerYearUsd',
+  'tuitionAmount',
+  'tuitionCurrency',
   'applicationDeadline',
   'intakes',
   'preYearRequired',
@@ -555,6 +560,8 @@ export function toSummary(
     languageOfStudy: row.languageOfStudy,
     durationYears: row.durationYears,
     tuitionPerYearUsd: row.tuitionPerYearUsd,
+    tuitionAmount: row.tuitionAmount,
+    tuitionCurrency: row.tuitionCurrency,
     applicationDeadline: row.applicationDeadline,
     intakes: row.intakes,
     preYearRequired: row.preYearRequired,

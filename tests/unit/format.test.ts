@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { listText } from '../../src/lib/view.ts';
+import { getTranslations } from '../../src/i18n/index.ts';
+import { listText, tuitionText } from '../../src/lib/view.ts';
 import {
   formatDate,
+  formatMoney,
+  isCurrencyCode,
+  overTuitionCap,
+  tuitionToUsd,
   formatMonth,
   formatNumber,
   formatTmt,
@@ -24,6 +29,64 @@ describe('money', () => {
     expect(usdToTmt(1000, { rate: 0, date: '2026-11-01' })).toBeNull();
     expect(usdToTmt(1000, { rate: Number.NaN, date: '2026-11-01' })).toBeNull();
     expect(formatTmt('en', 19500)).toContain('19,500');
+  });
+});
+
+describe('tuition in its official currency', () => {
+  const t = getTranslations('en');
+  const rate = { rate: 3.5, date: '2026-11-29' };
+
+  test('any currency, whole units', () => {
+    expect(formatMoney('en', 45000, 'MYR')).toMatch(/^MYR\s45,000$/);
+    expect(formatMoney('tk', 45000, 'MYR')).toBe(
+      `45${String.fromCharCode(0xa0)}000${String.fromCharCode(0xa0)}MYR`,
+    );
+    expect(isCurrencyCode('MYR')).toBe(true);
+    expect(isCurrencyCode('myr')).toBe(false);
+    expect(isCurrencyCode('RM')).toBe(false);
+  });
+
+  test('converts to USD only with a rate; USD stays as it is', () => {
+    expect(tuitionToUsd(45000, 'MYR', 4.5)).toBe(10000);
+    expect(tuitionToUsd(9000, 'USD', null)).toBe(9000);
+    expect(tuitionToUsd(45000, 'MYR', null)).toBeNull();
+    expect(tuitionToUsd(45000, 'MYR', 0)).toBeNull();
+  });
+
+  test('flags more than $12,000 a year, not exactly $12,000', () => {
+    expect(overTuitionCap(12001)).toBe(true);
+    expect(overTuitionCap(12000)).toBe(false);
+    expect(overTuitionCap(null)).toBe(false);
+  });
+
+  test('official amount first, then USD and TMT', () => {
+    expect(
+      tuitionText(
+        t,
+        'en',
+        { tuitionPerYearUsd: 10000, tuitionAmount: 45000, tuitionCurrency: 'MYR' },
+        rate,
+      ),
+    ).toEqual({
+      main: expect.stringMatching(/^MYR\s45,000$/),
+      note: expect.stringMatching(/^about \$10,000 · about TMT\s35,000$/),
+      overCap: false,
+    });
+    expect(tuitionText(t, 'en', { tuitionPerYearUsd: 13000 }, rate)).toEqual({
+      main: '$13,000',
+      note: expect.stringMatching(/^about TMT\s45,500$/),
+      overCap: true,
+    });
+    // Official currency USD reads like a USD-only amount.
+    expect(
+      tuitionText(
+        t,
+        'en',
+        { tuitionPerYearUsd: 9000, tuitionAmount: 9000, tuitionCurrency: 'USD' },
+        null,
+      ),
+    ).toEqual({ main: '$9,000', note: null, overCap: false });
+    expect(tuitionText(t, 'en', { tuitionPerYearUsd: null }, rate)).toBeNull();
   });
 });
 
