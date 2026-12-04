@@ -3,11 +3,13 @@
  * Ashgabat is UTC+5 with no daylight saving.
  *
  * - 04:00 (09:00 Ashgabat): deadline reminders, by the Telegram bot (or email, when set up).
+ * - 04:30 (09:30 Ashgabat): official exchange rates from the Central Bank of Turkmenistan.
  * - 23:00 (04:00 Ashgabat, the quietest hour): D1 backup to R2, when R2 is set up.
  */
 import { emailEnabled, getMailer, getTelegramSender, siteUrl } from './auth/server.ts';
 import { BACKUP_CRON, runBackup } from './backup.ts';
 import { createDb } from './db/client.ts';
+import { RATES_CRON, updateOfficialRates } from './official-rates.ts';
 import { runReminders } from './reminders.ts';
 import { today } from './server.ts';
 
@@ -26,6 +28,14 @@ export async function runScheduled(cron: string, env: Env): Promise<void> {
     console.info(
       `[clavis reminders] sent ${run.sent}, failed ${run.failed}, skipped ${run.skipped}`,
     );
+  }
+  if (cron === RATES_CRON) {
+    const run = await updateOfficialRates(createDb(env.DB), env.KV, today());
+    const kept = run.kept.map((k) => `${k.code} (${k.reason})`).join(', ') || 'none';
+    const line = run.ok
+      ? `[clavis rates] ${run.date}: updated ${run.updated.join(', ') || 'none'}; kept ${kept}`
+      : `[clavis rates] not updated: ${run.error}`;
+    (run.ok ? console.info : console.warn)(line);
   }
   if (cron === BACKUP_CRON) {
     // No R2 bucket in production for now (server.ts filesBucket): D1 Time Travel only.

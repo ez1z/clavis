@@ -33,7 +33,7 @@ One Astro project deployed as one Cloudflare Worker. Use the current stable vers
 | Cache | Workers Cache API + KV for hot lists | Refresh on admin save |
 | Auth | Better Auth with the Drizzle adapter on D1 | Telegram login, email one-time code, Google |
 | Email | Cloudflare Email or Resend (open decision) | Sign-in codes and deadline reminders only |
-| Scheduled jobs | Worker Cron Triggers | Reminders, backups, later Google Drive sync |
+| Scheduled jobs | Worker Cron Triggers | Reminders, official exchange rates, backups, later Google Drive sync |
 | Tests | Vitest (units), Playwright (key flows, phone + desktop) | Run in CI and before each milestone stop |
 | Local dev | `wrangler dev` / `astro dev` with local D1 | Seed script for demo data |
 
@@ -258,6 +258,8 @@ Admins edit everything in `/admin`, and changes show on the site within seconds,
 - Every admin save increments `data_version`, so all cached pages refresh on their next view. No manual purging.
 - Search result lists also cache for 60 seconds per query. Account pages, share pages and admin are never cached.
 - Keep D1 use well under the free plan's daily limits: indexed queries only, cached pages, and no per-request counting queries on public pages.
+
+**Exchange rates:** a daily cron (09:30 Asia/Ashgabat) reads the Central Bank of Turkmenistan's rate table and updates `usd_tmt_rate` and the `currency_rates` already in use. A rate is kept as set in admin when the bank doesn't list the currency, the table is older, or the rate moved more than 20%. Admin settings can run it at once.
 
 **Backups:** a nightly cron exports D1 to R2 (`backups/YYYY-MM-DD.sql`), keeping the last 30.
 

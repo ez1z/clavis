@@ -143,7 +143,7 @@
   "common.inCountry": "{city}, {country}",
   "money.tmt": "takmynan {amount}",
   "money.about": "takmynan {amount}",
-  "money.rateNote": "Manatda: resmi nyrh boýunça 1 ABŞ dollary {rate} manat, {date} senesindäki nyrh.",
+  "money.rateNote": "Manatda: Türkmenistanyň Merkezi bankynyň nyrhy boýunça 1 ABŞ dollary {rate} manat, {date} senesindäki nyrh.",
   "money.currencyRateNote": "Dollarda: 1 ABŞ dollary {rate} {currency}, {date} senesindäki nyrh.",
   "money.overCap": "Ýyllyk {amount} çäkden ýokary",
   "money.overCapHint": "Resmi manat nyrhy bilen ýylda diňe {amount} tölenip bilner. Mundan artyk möçberiň nyrhy üýtgäp biler, şonuň üçin tölemezden öň nyrhy anyklaň. Köp töläp bilýänler ýa-da grant alýanlar üçin bu hünär görkezilýär.",
@@ -822,7 +822,7 @@
   "admin.settings.title": "Sazlamalar",
   "admin.settings.rateTitle": "Dollaryň manada bolan resmi nyrhy",
   "admin.settings.rate": "1 ABŞ dollary üçin manat",
-  "admin.settings.rateHint": "Resmi nyrhy ýazyň (2026-njy ýylyň dekabrynda 3,51). Saýt dollar möçberleriniň ýanynda şu nyrh we onuň senesi bilen manady görkezýär. Diňe dollary görkezmek üçin boş goýuň.",
+  "admin.settings.rateHint": "Her gün Türkmenistanyň Merkezi bankyndan doldurylýar. Diňe bu işlemese, şu ýerde üýtgediň. Saýt dollar möçberleriniň ýanynda şu nyrh we onuň senesi bilen manady görkezýär.",
   "admin.settings.date": "Nyrhyň barlanan senesi",
   "admin.settings.currenciesTitle": "Okuw tölegi üçin walýuta nyrhlary",
   "admin.settings.currenciesHint": "1 ABŞ dollaryna her walýutadan näçe berilýär. Nyrhy ýatda saklanyňyzda, şol walýutadaky ähli hünärleriň dollardaky bahasy täzeden hasaplanýar.",
@@ -859,5 +859,11 @@
   "scholarships.soon.body": "Her stipendiýany çeşmesi we möhleti bilen goşýarys. Ýakyn wagtda gaýdyp geliň ýa-da Sorag-Jogapda sorag beriň.",
   "soon.ask": "Sorag-Jogapda sora",
   "notFound.home": "Baş sahypa geç",
-  "admin.short": "Dolandyryş"
+  "admin.short": "Dolandyryş",
+  "admin.settings.officialTitle": "Resmi nyrhlar",
+  "admin.settings.officialHint": "Her gün Aşgabat wagty bilen 09:30-da manat nyrhy we aşakdaky walýuta nyrhlary Türkmenistanyň Merkezi bankyndan (cbt.tm) alynýar. Bankda ýok walýuta ýa-da soňky gezekden 20%-den köp üýtgän nyrh şu ýerde ýazylyşy ýaly galýar.",
+  "admin.settings.officialNow": "Merkezi bankdan häzir täzele",
+  "admin.settings.officialDone": "{codes} täzelendi, {date} senesindäki nyrhlar.",
+  "admin.settings.officialKept": "Şu ýerde ýazylyşy ýaly galdy: {codes}.",
+  "admin.settings.officialFailed": "Merkezi bankyň nyrhlaryny okap bolmady ({reason}). Şu ýerde ýazylan nyrhlar galýar."
 }

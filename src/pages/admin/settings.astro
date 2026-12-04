@@ -6,6 +6,9 @@
  *   showing manat amounts.
  * - Tuition currency rates (units for 1 USD). Saving one converts every program
  *   priced in that currency to USD again, so search and the $12,000 flag match.
+ * - Both are filled in every day from the Central Bank of Turkmenistan
+ *   (lib/official-rates.ts); "Update now" runs that at once. Values set here
+ *   stay whenever the bank's table can't be used.
  */
 import { asc, eq, inArray } from 'drizzle-orm';
 import { env } from 'cloudflare:workers';
@@ -18,7 +21,8 @@ import { isDate, optionalNumber, text } from '../../lib/admin/form';
 import { requireAdmin } from '../../lib/admin/guard';
 import { runBatch } from '../../lib/admin/record-type';
 import { currencyRates, settings } from '../../lib/db/schema';
-import { isCurrencyCode } from '../../lib/format';
+import { formatDate, isCurrencyCode } from '../../lib/format';
+import { updateOfficialRates, type RatesRun } from '../../lib/official-rates';
 import { getDb, today } from '../../lib/server';
 
 export const prerender = false;
@@ -49,6 +53,8 @@ const errors: Errors = {};
 let newCode = '';
 let newRate = '';
 let newDate = today();
+/** The result of "Update now", shown once. */
+let official: RatesRun | null = null;
 
 if (Astro.request.method === 'POST') {
   const limit = await env.WRITE_LIMITER.limit({ key: `write:${adminId}` });
@@ -120,6 +126,22 @@ if (Astro.request.method === 'POST') {
       // Program USD amounts changed: refresh cached pages (the search text is unchanged).
       await afterAdminWrite(db, env.KV, { catalogue: false });
       return Astro.redirect('/admin/settings?saved=1', 303);
+    }
+  } else if (action === 'official') {
+    errorsFor = 'official';
+    if (!errors.form) {
+      official = await updateOfficialRates(db, env.KV, today());
+      if (official.ok && official.updated.length > 0) {
+        await runBatch(db, [
+          auditInsert(db, {
+            adminId,
+            action: 'settings',
+            entityType: 'currency_rate',
+            entityId: 'official',
+            diff: { updated: [null, official.updated.join(', ')], date: [null, official.date] },
+          }),
+        ]);
+      }
     }
   } else if (action === 'remove-rate') {
     const code = text(form, 'code').toUpperCase();
@@ -221,6 +243,40 @@ const newErrors = errorsOf('new');
       {t('admin.save')}
     </button>
   </form>
+
+  <section class="settings official" aria-labelledby="official-title">
+    <h2 class="section-title" id="official-title">
+      {t('admin.settings.officialTitle')}
+    </h2>
+    <p class="muted-note">{t('admin.settings.officialHint')}</p>
+    {official && (
+      <div class={official.ok ? 'notice notice-success' : 'form-error'} role="status">
+        {official.ok ? (
+          <p>
+            {t('admin.settings.officialDone', {
+              codes: official.updated.join(', ') || '—',
+              date: formatDate(lang, official.date ?? today()),
+            })}
+          </p>
+        ) : (
+          <p>{t('admin.settings.officialFailed', { reason: official.error ?? '' })}</p>
+        )}
+        {official.kept.length > 0 && (
+          <p>
+            {t('admin.settings.officialKept', {
+              codes: official.kept.map((k) => `${k.code} (${k.reason})`).join(', '),
+            })}
+          </p>
+        )}
+      </div>
+    )}
+    <form method="post">
+      <input type="hidden" name="action" value="official" />
+      <button class="button button-secondary" type="submit">
+        {t('admin.settings.officialNow')}
+      </button>
+    </form>
+  </section>
 
   <section class="settings rates" aria-labelledby="rates-title">
     <h2 class="section-title" id="rates-title">
@@ -356,6 +412,11 @@ const newErrors = errorsOf('new');
 <style>
   .settings {
     max-width: 32rem;
+  }
+  .official {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
   }
   .rates {
     display: grid;
