@@ -106,6 +106,11 @@ describe('query plans use indexes', () => {
     },
   );
 
+  test("Home's upcoming scholarship deadlines", async () => {
+    const filters = parseScholarshipFilters(new URLSearchParams());
+    expect(await fullScans(scholarshipSearchQuery(t.db, filters, TODAY, 4, true))).toEqual([]);
+  });
+
   test('countries for Home and the Country filter', async () => {
     expect(await fullScans(countriesQuery(t.db))).toEqual([]);
   });

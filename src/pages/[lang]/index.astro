@@ -37,6 +37,8 @@ const [countries, deadlines, threads] = await Promise.all([
     lang,
     today: today(),
     pageSize: 4,
+    // Only fixed deadlines still ahead; rolling or unconfirmed ones aren't "coming up".
+    upcomingOnly: true,
   }),
   latestThreads(db, lang, 5),
 ]);
@@ -138,38 +140,38 @@ const quizCountries = countries
     </ul>
   </section>
 
-  {(deadlines.items.length > 0 || threads.length > 0) && (
-    <div class="duo">
-      {deadlines.items.length > 0 && (
-        <section class="block deadlines" aria-labelledby="deadlines-title">
-          <div class="block-head">
-            <h2 id="deadlines-title" class="section-title">
-              {t('home.deadlines')}
-            </h2>
-            <a href={`/${lang}/scholarships`}>{t('home.allScholarships')}</a>
-          </div>
-          <ul class="grid">
-            {deadlines.items.map((scholarship) => (
-              <li>
-                <ScholarshipCard lang={lang} scholarship={scholarship} />
-              </li>
-            ))}
-          </ul>
-        </section>
+  <div class="duo">
+    <section class="block deadlines" aria-labelledby="deadlines-title">
+      <div class="block-head">
+        <h2 id="deadlines-title" class="section-title">
+          {t('home.deadlines')}
+        </h2>
+        <a href={`/${lang}/scholarships`}>{t('home.allScholarships')}</a>
+      </div>
+      {deadlines.items.length > 0 ? (
+        <ul class="grid">
+          {deadlines.items.map((scholarship) => (
+            <li>
+              <ScholarshipCard lang={lang} scholarship={scholarship} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="empty">{t('home.deadlines.none')}</p>
       )}
-      {threads.length > 0 && (
-        <section class="block latest" aria-labelledby="latest-title">
-          <div class="block-head">
-            <h2 id="latest-title" class="section-title">
-              {t('discussions.latest')}
-            </h2>
-            <a href={`/${lang}/discussions`}>{t('discussions.all')}</a>
-          </div>
-          <ThreadList lang={lang} threads={threads} />
-        </section>
-      )}
-    </div>
-  )}
+    </section>
+    {threads.length > 0 && (
+      <section class="block latest" aria-labelledby="latest-title">
+        <div class="block-head">
+          <h2 id="latest-title" class="section-title">
+            {t('discussions.latest')}
+          </h2>
+          <a href={`/${lang}/discussions`}>{t('discussions.all')}</a>
+        </div>
+        <ThreadList lang={lang} threads={threads} />
+      </section>
+    )}
+  </div>
 
   <ul class="trust" aria-label={t('home.trust')}>
     <li>
@@ -308,6 +310,9 @@ const quizCountries = countries
   }
   .grid > li {
     display: grid;
+  }
+  .empty {
+    color: var(--ink-muted);
   }
   /* SPEC: deadlines and New in Discussions sit side by side on desktop; phones keep a short Home. */
   .duo {

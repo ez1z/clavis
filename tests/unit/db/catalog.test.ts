@@ -174,6 +174,15 @@ describe('searchScholarships', () => {
     expect(await ids('turkmen=1')).toEqual([2, 1]);
     expect(await ids('turkmen=1&closed=1')).toEqual([2, 1, 4]);
   });
+
+  test("Home's upcoming deadlines: fixed deadlines still ahead only", async () => {
+    const page = await searchScholarships(t.db, parseScholarshipFilters(new URLSearchParams()), {
+      ...opts,
+      upcomingOnly: true,
+    });
+    // 3 is rolling, 4 is closed: neither is a deadline coming up.
+    expect(page.items.map((s) => s.id)).toEqual([2, 1]);
+  });
 });
 
 describe('getComparePage', () => {
