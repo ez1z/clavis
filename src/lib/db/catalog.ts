@@ -479,6 +479,8 @@ export function scholarshipSearchQuery(
   f: ScholarshipFilters,
   today: string,
   pageSize = PAGE_SIZE,
+  /** Only scholarships with a fixed deadline still ahead (Home's "Deadlines coming up"). */
+  upcomingOnly = false,
 ) {
   const s = scholarships;
   const upcoming = and(eq(s.rolling, false), isNotNull(s.deadline), gte(s.deadline, today));
@@ -494,7 +496,7 @@ export function scholarshipSearchQuery(
     .where(
       all(
         eq(s.published, true),
-        f.includeClosed ? undefined : open,
+        upcomingOnly ? upcoming : f.includeClosed ? undefined : open,
         f.countries.length > 0 ? inArray(s.countryCode, f.countries) : undefined,
         f.coverages.length > 0 ? inArray(s.coverage, f.coverages) : undefined,
         f.coversPreYear ? eq(s.coversPreYear, 'yes') : undefined,
@@ -514,9 +516,14 @@ export function scholarshipSearchQuery(
 export async function searchScholarships(
   db: Db,
   f: ScholarshipFilters,
-  { lang, today, pageSize = PAGE_SIZE }: SearchOptions,
+  {
+    lang,
+    today,
+    pageSize = PAGE_SIZE,
+    upcomingOnly = false,
+  }: SearchOptions & { upcomingOnly?: boolean },
 ): Promise<SearchPage<ScholarshipCard>> {
-  const rows = await scholarshipSearchQuery(db, f, today, pageSize);
+  const rows = await scholarshipSearchQuery(db, f, today, pageSize, upcomingOnly);
   const texts = await loadTexts(
     db,
     lang,
