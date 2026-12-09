@@ -109,7 +109,10 @@ test.describe('Find a program', () => {
 
     // Every record shows Last checked and Source.
     await expect(page.getByText(/^Last checked /).first()).toBeVisible();
-    await expect(page.getByRole('link', { name: msg('en', 'common.source') })).toBeVisible();
+    // The record's own Source sits in its side box; the cost card has its own.
+    await expect(
+      page.getByRole('complementary').getByRole('link', { name: msg('en', 'common.source') }),
+    ).toBeVisible();
 
     // The Ministry badge explains itself.
     await page.locator('.ministry-badge').first().click();

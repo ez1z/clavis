@@ -46,6 +46,7 @@ import {
   type UniversityCard,
 } from './queries.ts';
 import {
+  cityCosts,
   countries,
   currencyRates,
   mistakeReports,
@@ -722,6 +723,114 @@ export async function getCurrencyRate(db: Db, code: string | null): Promise<Curr
   if (!code || code === 'USD') return null;
   const [row] = await db.select().from(currencyRates).where(eq(currencyRates.code, code)).limit(1);
   return row ?? null;
+}
+
+export interface VisaFees {
+  amount: number;
+  currency: string;
+  /** What the amount covers and leaves out; null when there is no note. */
+  note: LocalText | null;
+  lastChecked: string;
+  sourceUrl: string;
+  /** Rate for `currency`; null for USD or when none is set. */
+  rate: CurrencyRate | null;
+}
+
+/** A country's first-year visa and permit fees; null when not confirmed. */
+export async function getVisaFees(db: Db, lang: Lang, code: string): Promise<VisaFees | null> {
+  const [row] = await db.select().from(countries).where(eq(countries.code, code)).limit(1);
+  if (
+    !row ||
+    row.visaFeeAmount === null ||
+    !row.visaFeeCurrency ||
+    !row.visaFeeLastChecked ||
+    !row.visaFeeSourceUrl
+  )
+    return null;
+  const [texts, rate] = await Promise.all([
+    loadTexts(db, lang, { country: [code] }, ['visa_fee_note']),
+    getCurrencyRate(db, row.visaFeeCurrency),
+  ]);
+  return {
+    amount: row.visaFeeAmount,
+    currency: row.visaFeeCurrency,
+    note: texts.get('country', code, 'visa_fee_note', row.visaFeeNote),
+    lastChecked: row.visaFeeLastChecked,
+    sourceUrl: row.visaFeeSourceUrl,
+    rate,
+  };
+}
+
+export interface LivingCost {
+  /** Whole units of `currency` a month; `max` null without a range. */
+  min: number;
+  max: number | null;
+  currency: string;
+  /** `university`: its own figure; `city`: an estimate for an international student in that city. */
+  kind: 'university' | 'city';
+  city: string;
+  lastChecked: string;
+  sourceUrl: string;
+  /** Rate for `currency`; null for USD or when none is set. */
+  rate: CurrencyRate | null;
+}
+
+/**
+ * Monthly living costs for a provider: the university's own published figure,
+ * else the estimate for its city, else null (not confirmed). Colleges publish
+ * none here, so they use the city estimate.
+ */
+export async function getLivingCost(
+  db: Db,
+  provider: Pick<ProviderSummary, 'type' | 'id' | 'countryCode' | 'city'>,
+): Promise<LivingCost | null> {
+  let found: Omit<LivingCost, 'rate'> | null = null;
+  if (provider.type === 'university') {
+    const [own] = await db
+      .select({
+        min: universities.livingCostMonthMin,
+        max: universities.livingCostMonthMax,
+        currency: universities.livingCostCurrency,
+        lastChecked: universities.livingCostLastChecked,
+        sourceUrl: universities.livingCostSourceUrl,
+      })
+      .from(universities)
+      .where(eq(universities.id, provider.id))
+      .limit(1);
+    if (own && own.min !== null && own.currency && own.lastChecked && own.sourceUrl) {
+      found = {
+        min: own.min,
+        max: own.max,
+        currency: own.currency,
+        lastChecked: own.lastChecked,
+        sourceUrl: own.sourceUrl,
+        kind: 'university',
+        city: provider.city,
+      };
+    }
+  }
+  if (!found) {
+    const [city] = await db
+      .select()
+      .from(cityCosts)
+      .where(
+        and(eq(cityCosts.countryCode, provider.countryCode), eq(cityCosts.city, provider.city)),
+      )
+      .limit(1);
+    if (city) {
+      found = {
+        min: city.livingCostMonthMin,
+        max: city.livingCostMonthMax,
+        currency: city.currency,
+        lastChecked: city.lastChecked,
+        sourceUrl: city.sourceUrl,
+        kind: 'city',
+        city: city.city,
+      };
+    }
+  }
+  if (!found) return null;
+  return { ...found, rate: await getCurrencyRate(db, found.currency) };
 }
 
 export async function getUsdTmtRate(db: Db): Promise<UsdTmtRate | null> {

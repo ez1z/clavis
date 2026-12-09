@@ -9,6 +9,7 @@ import { MINISTRY_STATUSES, UNIVERSITY_TYPES } from '../../db/values.ts';
 import { auditInsert, diffOf } from '../audit.ts';
 import { countryOptions } from '../choices.ts';
 import { PUBLIC_IMAGE_KEY } from '../images.ts';
+import { readLivingCost } from '../living-costs.ts';
 import {
   checkPublicRecord,
   flag,
@@ -101,6 +102,11 @@ export const universitiesAdmin: RecordType = {
       ranking_the: '',
       ranking_arwu: '',
       ranking_moscow: '',
+      living_cost_month_min: '',
+      living_cost_month_max: '',
+      living_cost_currency: '',
+      living_cost_last_checked: '',
+      living_cost_source_url: '',
       source_url: '',
       last_checked: today,
       published: false,
@@ -126,6 +132,11 @@ export const universitiesAdmin: RecordType = {
       ranking_the: intText(u.rankingThe),
       ranking_arwu: intText(u.rankingArwu),
       ranking_moscow: intText(u.rankingMoscow),
+      living_cost_month_min: intText(u.livingCostMonthMin),
+      living_cost_month_max: intText(u.livingCostMonthMax),
+      living_cost_currency: u.livingCostCurrency ?? '',
+      living_cost_last_checked: u.livingCostLastChecked ?? '',
+      living_cost_source_url: u.livingCostSourceUrl ?? '',
       source_url: u.sourceUrl ?? '',
       last_checked: u.lastChecked,
       published: u.published,
@@ -189,6 +200,35 @@ export const universitiesAdmin: RecordType = {
         ],
       },
       {
+        legend: 'admin.section.livingCost',
+        fields: [
+          {
+            kind: 'number',
+            name: 'living_cost_month_min',
+            label: 'admin.field.livingCostMin',
+            hint: 'admin.hint.livingCost',
+            step: '1',
+            min: 0,
+          },
+          {
+            kind: 'number',
+            name: 'living_cost_month_max',
+            label: 'admin.field.livingCostMax',
+            step: '1',
+            min: 0,
+          },
+          {
+            kind: 'text',
+            name: 'living_cost_currency',
+            label: 'admin.countries.currency',
+            maxLength: 3,
+            placeholder: 'MYR',
+          },
+          { kind: 'date', name: 'living_cost_last_checked', label: 'admin.field.lastChecked' },
+          { kind: 'url', name: 'living_cost_source_url', label: 'admin.field.sourceUrl' },
+        ],
+      },
+      {
         legend: 'admin.section.record',
         fields: [
           {
@@ -225,8 +265,15 @@ export const universitiesAdmin: RecordType = {
       last_checked: lastCheckedOnSave(form, today),
       published: flag(form, 'published'),
     };
+    const living = {
+      living_cost_month_min: text(form, 'living_cost_month_min'),
+      living_cost_month_max: text(form, 'living_cost_month_max'),
+      living_cost_currency: text(form, 'living_cost_currency').toUpperCase(),
+      living_cost_last_checked: text(form, 'living_cost_last_checked') || today,
+      living_cost_source_url: text(form, 'living_cost_source_url'),
+    };
     const rankingText = Object.fromEntries(RANKINGS.map(([n]) => [n, text(form, n)]));
-    const values: FormValues = { name, ...v, ...rankingText };
+    const values: FormValues = { name, ...v, ...rankingText, ...living };
     const errors: FormErrors = {};
     checkPublicRecord(
       {
@@ -260,6 +307,27 @@ export const universitiesAdmin: RecordType = {
     if (v.ministry_status === 'approved' && !v.ministry_basis) {
       errors['ministry_basis'] = { key: 'admin.error.basisNeeded' };
     }
+    const livingCost = readLivingCost(
+      {
+        min: living.living_cost_month_min,
+        max: living.living_cost_month_max,
+        currency: living.living_cost_currency,
+        lastChecked: living.living_cost_last_checked,
+        sourceUrl: living.living_cost_source_url,
+      },
+      today,
+    );
+    const LIVING_FIELDS = {
+      min: 'living_cost_month_min',
+      max: 'living_cost_month_max',
+      currency: 'living_cost_currency',
+      lastChecked: 'living_cost_last_checked',
+      sourceUrl: 'living_cost_source_url',
+    } as const;
+    for (const [key, message] of Object.entries(livingCost.errors)) {
+      errors[LIVING_FIELDS[key as keyof typeof LIVING_FIELDS]] = { key: message };
+    }
+    const lc = livingCost.row;
 
     return {
       values,
@@ -281,6 +349,11 @@ export const universitiesAdmin: RecordType = {
           rankingThe: rankings['ranking_the'] ?? null,
           rankingArwu: rankings['ranking_arwu'] ?? null,
           rankingMoscow: rankings['ranking_moscow'] ?? null,
+          livingCostMonthMin: lc?.min ?? null,
+          livingCostMonthMax: lc?.max ?? null,
+          livingCostCurrency: lc?.currency ?? null,
+          livingCostLastChecked: lc?.lastChecked ?? null,
+          livingCostSourceUrl: lc?.sourceUrl ?? null,
           sourceUrl: v.source_url || null,
           lastChecked: v.last_checked,
           published: v.published,

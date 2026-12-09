@@ -1,0 +1,245 @@
+---
+/**
+ * /admin/countries — each country's first-year visa and permit fees for a
+ * student: amount and currency, a note on what it covers (en, tk, ru), Last
+ * checked and Source. An empty amount clears them ("Not confirmed" on the site).
+ */
+import { asc } from 'drizzle-orm';
+import { env } from 'cloudflare:workers';
+import { getTranslations, LANG_NAMES } from '../../i18n';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { afterAdminWrite } from '../../lib/admin/after-save';
+import { auditInsert } from '../../lib/admin/audit';
+import { text } from '../../lib/admin/form';
+import { requireAdmin } from '../../lib/admin/guard';
+import { runBatch } from '../../lib/admin/record-type';
+import { readTexts } from '../../lib/admin/texts';
+import {
+  readVisaFeeForm,
+  visaFeeStatements,
+  type VisaFeeErrors,
+  type VisaFeeValues,
+} from '../../lib/admin/visa-fees';
+import { loadTexts } from '../../lib/db/queries';
+import { countries } from '../../lib/db/schema';
+import { getDb, today } from '../../lib/server';
+
+export const prerender = false;
+
+const admin = await requireAdmin(Astro.request, Astro.response.headers);
+if (admin instanceof Response) return admin;
+const { lang, adminId } = admin;
+const t = getTranslations(lang);
+const db = getDb();
+
+const rows = await db.select().from(countries).orderBy(asc(countries.code));
+let errorsFor: string | null = null;
+let errors: VisaFeeErrors = {};
+let posted: VisaFeeValues | null = null;
+let formError = false;
+
+if (Astro.request.method === 'POST') {
+  const limit = await env.WRITE_LIMITER.limit({ key: `write:${adminId}` });
+  const form = await Astro.request.formData();
+  const code = text(form, 'code');
+  const before = rows.find((r) => r.code === code);
+  errorsFor = code;
+  if (!limit.success || !before) formError = true;
+  const read = readVisaFeeForm(form, today());
+  posted = read.values;
+  errors = read.errors;
+  if (!formError && before && Object.keys(errors).length === 0) {
+    await runBatch(db, [
+      ...visaFeeStatements(db, code, read.row, read.values.note),
+      auditInsert(db, {
+        adminId,
+        action: 'update',
+        entityType: 'country',
+        entityId: code,
+        diff: {
+          visa_fee_amount: [before.visaFeeAmount, read.row.amount],
+          visa_fee_currency: [before.visaFeeCurrency, read.row.currency],
+          visa_fee_note: [before.visaFeeNote, read.row.note],
+          visa_fee_last_checked: [before.visaFeeLastChecked, read.row.lastChecked],
+          visa_fee_source_url: [before.visaFeeSourceUrl, read.row.sourceUrl],
+        },
+      }),
+    ]);
+    await afterAdminWrite(db, env.KV, { catalogue: false });
+    return Astro.redirect(`/admin/countries?saved=${encodeURIComponent(code)}#${code}`, 303);
+  }
+}
+
+const names = await loadTexts(db, lang, { country: rows.map((r) => r.code) }, ['name']);
+const notes = await Promise.all(
+  rows.map((r) => readTexts(db, 'country', r.code, ['visa_fee_note'])),
+);
+const saved = Astro.request.method === 'GET' ? Astro.url.searchParams.get('saved') : null;
+const valuesOf = (r: (typeof rows)[number], i: number): VisaFeeValues => {
+  if (posted && errorsFor === r.code) return posted;
+  const note = notes[i]?.['visa_fee_note'] ?? { tk: '', ru: '' };
+  return {
+    amount: r.visaFeeAmount === null ? '' : String(r.visaFeeAmount),
+    currency: r.visaFeeCurrency ?? '',
+    note: { en: r.visaFeeNote ?? '', ...note },
+    lastChecked: r.visaFeeLastChecked ?? today(),
+    sourceUrl: r.visaFeeSourceUrl ?? '',
+  };
+};
+const LANG_COLUMNS = ['en', 'tk', 'ru'] as const;
+---
+
+<AdminLayout lang={lang} title={t('admin.countries.title')} section="/admin/countries">
+  <h1 class="page-title">{t('admin.countries.title')}</h1>
+  <p class="muted-note countries">{t('admin.countries.hint')}</p>
+  {formError && (
+    <p class="form-error" role="alert">
+      {t('admin.error.action')}
+    </p>
+  )}
+  <div class="countries list">
+    {rows.map((r, i) => {
+      const v = valuesOf(r, i);
+      const e = errorsFor === r.code ? errors : {};
+      const p = `${r.code}-`;
+      const describe = (name: keyof VisaFeeValues) => (e[name] ? `${p}${name}-error` : undefined);
+      return (
+        <form method="post" class="form" id={r.code} novalidate>
+          <input type="hidden" name="code" value={r.code} />
+          <fieldset>
+            <legend>
+              {names.name('country', r.code, r.code).text} ({r.code})
+            </legend>
+            {saved === r.code && (
+              <p class="notice notice-success" role="status">
+                {t('admin.saved')}
+              </p>
+            )}
+            <div class="pair">
+              <div class="field">
+                <label for={`${p}amount`}>{t('admin.countries.amount')}</label>
+                <input
+                  id={`${p}amount`}
+                  class="input"
+                  name="amount"
+                  inputmode="numeric"
+                  value={v.amount}
+                  aria-invalid={e.amount ? 'true' : undefined}
+                  aria-describedby={describe('amount')}
+                />
+                {e.amount && (
+                  <p id={`${p}amount-error`} class="form-error">
+                    {t(e.amount)}
+                  </p>
+                )}
+              </div>
+              <div class="field">
+                <label for={`${p}currency`}>{t('admin.countries.currency')}</label>
+                <input
+                  id={`${p}currency`}
+                  class="input"
+                  name="currency"
+                  maxlength="3"
+                  autocapitalize="characters"
+                  value={v.currency}
+                  aria-invalid={e.currency ? 'true' : undefined}
+                  aria-describedby={describe('currency')}
+                />
+                {e.currency && (
+                  <p id={`${p}currency-error`} class="form-error">
+                    {t(e.currency)}
+                  </p>
+                )}
+              </div>
+            </div>
+            <fieldset class="field">
+              <legend>{t('admin.countries.note')}</legend>
+              {LANG_COLUMNS.map((code) => (
+                <div class="field">
+                  <label for={`${p}note_${code}`}>{LANG_NAMES[code]}</label>
+                  <textarea
+                    id={`${p}note_${code}`}
+                    class="input"
+                    name={`note_${code}`}
+                    rows="3"
+                    lang={code}
+                  >
+                    {v.note[code]}
+                  </textarea>
+                </div>
+              ))}
+            </fieldset>
+            <div class="field">
+              <label for={`${p}lastChecked`}>{t('admin.field.lastChecked')}</label>
+              <input
+                id={`${p}lastChecked`}
+                class="input"
+                type="date"
+                name="last_checked"
+                value={v.lastChecked}
+                aria-invalid={e.lastChecked ? 'true' : undefined}
+                aria-describedby={describe('lastChecked')}
+              />
+              {e.lastChecked && (
+                <p id={`${p}lastChecked-error`} class="form-error">
+                  {t(e.lastChecked)}
+                </p>
+              )}
+            </div>
+            <div class="field">
+              <label for={`${p}sourceUrl`}>{t('admin.field.sourceUrl')}</label>
+              <input
+                id={`${p}sourceUrl`}
+                class="input"
+                type="url"
+                name="source_url"
+                value={v.sourceUrl}
+                aria-invalid={e.sourceUrl ? 'true' : undefined}
+                aria-describedby={describe('sourceUrl')}
+              />
+              {e.sourceUrl && (
+                <p id={`${p}sourceUrl-error`} class="form-error">
+                  {t(e.sourceUrl)}
+                </p>
+              )}
+            </div>
+            <button class="button" type="submit">
+              {t('admin.save')}
+            </button>
+          </fieldset>
+        </form>
+      );
+    })}
+  </div>
+</AdminLayout>
+
+<style>
+  .countries {
+    max-width: 40rem;
+  }
+  .list {
+    display: grid;
+    gap: var(--space-5);
+    margin-top: var(--space-5);
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: var(--space-4);
+  }
+  fieldset {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+  }
+  fieldset fieldset {
+    padding: var(--space-3);
+  }
+  legend {
+    padding-inline: var(--space-1);
+    font-weight: var(--weight-semibold);
+  }
+</style>

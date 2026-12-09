@@ -20,7 +20,7 @@ import {
   parseUniversityFilters,
 } from '../../../src/lib/search/filters.ts';
 import { savedCheckQuery, savedListQuery } from '../../../src/lib/account.ts';
-import { matchFilters, parseMatchQuery } from '../../../src/lib/matches.ts';
+import { matchFilters, matchWhere, parseMatchQuery } from '../../../src/lib/matches.ts';
 import { sql } from 'drizzle-orm';
 import { programs } from '../../../src/lib/db/schema.ts';
 import { createTestDb, TODAY, type TestDb } from './test-db.ts';
@@ -134,6 +134,12 @@ describe('query plans use indexes', () => {
       6,
       sql`(${required} is null or ${required} <= 6)`,
     );
+    expect(await fullScans(query)).toEqual([]);
+  });
+
+  test('Matches for you (with the first-year budget)', async () => {
+    const q = parseMatchQuery(new URLSearchParams('country=TR&max_tuition=10000&ielts=6'));
+    const query = programSearchQuery(t.db, matchFilters(q), TODAY, 6, matchWhere(q));
     expect(await fullScans(query)).toEqual([]);
   });
 

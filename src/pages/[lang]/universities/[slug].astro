@@ -1,6 +1,7 @@
 ---
 import Breadcrumb from '../../../components/Breadcrumb.astro';
 import CapFlag from '../../../components/CapFlag.astro';
+import FullCost from '../../../components/FullCost.astro';
 import DetailLayout from '../../../components/DetailLayout.astro';
 import Fact from '../../../components/Fact.astro';
 import MinistryBadge from '../../../components/MinistryBadge.astro';
@@ -16,11 +17,17 @@ import ThreadList from '../../../components/ThreadList.astro';
 import { getTranslations, isLang, type MessageKey } from '../../../i18n';
 import AppShell from '../../../layouts/AppShell.astro';
 import { UNIVERSITY_TABS, universityTab } from '../../../lib/cache';
-import { getUniversityPage, getUsdTmtRate } from '../../../lib/db/catalog';
+import {
+  getLivingCost,
+  getUniversityPage,
+  getUsdTmtRate,
+  getVisaFees,
+} from '../../../lib/db/catalog';
+import { fullCost, livingLine, visaLine } from '../../../lib/costs';
 import { daysBetween } from '../../../lib/dates';
 import { threadsTagged } from '../../../lib/discussions';
 import { formatNumber, overTuitionCap } from '../../../lib/format';
-import { deadlineText, moneyText, rateNote } from '../../../lib/view';
+import { deadlineText, livingCostDetail, moneyText, rateNote } from '../../../lib/view';
 import { filesBucket, getDb, today } from '../../../lib/server';
 
 export const prerender = false;
@@ -43,6 +50,25 @@ const threads =
     : [];
 
 const u = page?.university;
+const [visa, living] =
+  u && tab === 'costs'
+    ? await Promise.all([
+        getVisaFees(db, lang, u.countryCode),
+        getLivingCost(db, {
+          type: 'university',
+          id: u.id,
+          countryCode: u.countryCode,
+          city: u.city,
+        }),
+      ])
+    : [null, null];
+const extras = fullCost([livingLine(living), visaLine(visa)]);
+const livingSource = living && {
+  note: null,
+  detail: livingCostDetail(t, lang, living),
+  lastChecked: living.lastChecked,
+  sourceUrl: living.sourceUrl,
+};
 /** Pictures live in R2; with file storage off (lib/server.ts filesBucket) none are shown. */
 const filesOn = filesBucket() !== null;
 const s = page?.summary;
@@ -296,6 +322,16 @@ const allPrograms = page ? [...page.bachelors, ...page.preYears] : [];
                     />
                   ))}
                 </ul>
+                <FullCost
+                  lang={lang}
+                  cost={extras}
+                  rate={rate}
+                  sources={{
+                    ...(visa ? { visa } : {}),
+                    ...(livingSource ? { living: livingSource } : {}),
+                  }}
+                  extrasOnly
+                />
                 {rate && <p class="muted-note">{rateNote(t, lang, rate)}</p>}
               </>
             ))}

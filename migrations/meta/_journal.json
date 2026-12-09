@@ -78,6 +78,20 @@
       "when": 1796373204852,
       "tag": "0010_tuition_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796800084623,
+      "tag": "0011_visa_fees",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796825100739,
+      "tag": "0012_living_costs",
+      "breakpoints": true
     }
   ]
 }

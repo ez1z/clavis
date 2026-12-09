@@ -1,0 +1,151 @@
+---
+import { getTranslations, type Lang, type MessageKey } from '../i18n';
+import type { CostAmount, FullCost } from '../lib/costs';
+import {
+  formatDate,
+  formatMoney,
+  formatTmt,
+  formatUsd,
+  overTuitionCap,
+  usdToTmt,
+  type UsdTmtRate,
+} from '../lib/format';
+import type { LocalText } from '../lib/db/queries';
+import CapFlag from './CapFlag.astro';
+import Text from './Text.astro';
+
+/**
+ * The full cost of the first year: tuition, living costs and visa and permit
+ * fees, each in its own currency with USD and TMT, then the total. A part that
+ * isn't confirmed shows as such and is left out of the total, never guessed.
+ */
+export interface CostSource {
+  note: LocalText | null;
+  /** Plain line on where the figure comes from, e.g. "Estimate for an international student in Izmir". */
+  detail?: string | null;
+  lastChecked: string;
+  sourceUrl: string;
+}
+
+interface Props {
+  lang: Lang;
+  cost: FullCost;
+  rate: UsdTmtRate | null;
+  /** Where a part's figure comes from (tuition uses the program's own). */
+  sources: Partial<Record<'living' | 'visa', CostSource>>;
+  /** Without tuition (a university's Costs tab): another title and no total. */
+  extrasOnly?: boolean;
+}
+const { lang, cost, rate, sources, extrasOnly = false } = Astro.props;
+const t = getTranslations(lang);
+
+const range = (low: string, high: string | null) => (high && high !== low ? `${low}–${high}` : low);
+const money = (amount: number, max: number | null | undefined, currency: string) =>
+  range(
+    formatMoney(lang, amount, currency),
+    typeof max === 'number' ? formatMoney(lang, max, currency) : null,
+  );
+const extra = (local: CostAmount | null, usd: number | null, usdMax: number | null) => {
+  const parts: string[] = [];
+  if (usd !== null && local && local.currency !== 'USD')
+    parts.push(
+      t('money.about', {
+        amount: range(formatUsd(lang, usd), usdMax === null ? null : formatUsd(lang, usdMax)),
+      }),
+    );
+  const tmt = usd === null ? null : usdToTmt(usd, rate);
+  const tmtMax = usdMax === null ? null : usdToTmt(usdMax, rate);
+  if (tmt !== null)
+    parts.push(
+      t('money.tmt', {
+        amount: range(formatTmt(lang, tmt), tmtMax === null ? null : formatTmt(lang, tmtMax)),
+      }),
+    );
+  return parts.length > 0 ? parts.join(' · ') : null;
+};
+const main = (local: CostAmount | null, usd: number | null, usdMax: number | null) =>
+  local
+    ? money(local.amount, local.max, local.currency)
+    : usd === null
+      ? null
+      : range(formatUsd(lang, usd), usdMax === null ? null : formatUsd(lang, usdMax));
+
+const total = cost.local
+  ? money(cost.local.amount, cost.local.max, cost.local.currency)
+  : range(formatUsd(lang, cost.knownUsd), formatUsd(lang, cost.knownUsdMax));
+const totalNote = extra(cost.local, cost.knownUsd, cost.knownUsdMax);
+const missingNames = cost.missing.map((part) => t(`cost.part.${part}` as MessageKey)).join(', ');
+---
+
+<section aria-labelledby="full-cost-title" class="card full-cost">
+  <h2 id="full-cost-title" class="section-title">
+    {t(extrasOnly ? 'cost.extrasTitle' : 'cost.title')}
+  </h2>
+  <dl class="facts">
+    {cost.lines.map((line) => {
+      const value = main(line.local, line.usd, line.usdMax);
+      const note = extra(line.local, line.usd, line.usdMax);
+      const source = line.part === 'tuition' ? undefined : sources[line.part];
+      return (
+        <div>
+          <dt>{t(`cost.part.${line.part}` as MessageKey)}</dt>
+          <dd>
+            {value ?? t('common.notConfirmed')}
+            {value && note && <span class="note">{note}</span>}
+            {value && line.usd === null && <span class="note">{t('cost.noRate')}</span>}
+            {source?.detail && <span class="note">{source.detail}</span>}
+            {source?.note && (
+              <span class="note">
+                <Text value={source.note} lang={lang} />
+              </span>
+            )}
+            {source && (
+              <span class="note">
+                {t('common.lastChecked', { date: formatDate(lang, source.lastChecked) })}
+                {' · '}
+                <a href={source.sourceUrl} rel="noopener noreferrer" target="_blank">
+                  {t('common.source')}
+                </a>
+              </span>
+            )}
+          </dd>
+        </div>
+      );
+    })}
+    {!extrasOnly && (
+      <div class="total">
+        <dt>{t(cost.complete ? 'cost.total' : 'cost.totalKnown')}</dt>
+        <dd>
+          {cost.knownUsd === 0 && !cost.local ? t('common.costNotConfirmed') : total}
+          {cost.knownUsd > 0 && totalNote && <span class="note">{totalNote}</span>}
+          {!cost.complete && <span class="note">{t('cost.missing', { parts: missingNames })}</span>}
+          {overTuitionCap(cost.knownUsdMax) && (
+            <span class="cap">
+              <CapFlag lang={lang} hint />
+            </span>
+          )}
+        </dd>
+      </div>
+    )}
+  </dl>
+  <p class="muted-note">{t('cost.firstYearNote')}</p>
+</section>
+
+<style>
+  .full-cost {
+    gap: var(--space-3);
+    padding: var(--space-5);
+  }
+  .total dt,
+  .total dd {
+    font-weight: var(--weight-semibold);
+  }
+  .note {
+    display: block;
+    font-weight: var(--weight-regular);
+  }
+  .cap {
+    display: block;
+    margin-top: var(--space-2);
+  }
+</style>

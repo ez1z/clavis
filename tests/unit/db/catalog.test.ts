@@ -9,6 +9,7 @@ import {
   getComparePage,
   getCountries,
   getCountriesWithPrograms,
+  getLivingCost,
   getUniversityPage,
   searchScholarships,
 } from '../../../src/lib/db/catalog.ts';
@@ -136,6 +137,33 @@ describe('getUniversityPage', () => {
     expect(page?.bachelors).toEqual([]);
     expect(page?.university.name).toEqual({ text: 'Täze uniwersitet', fallback: false });
     expect(page?.university.countryName.fallback).toBe(false);
+  });
+});
+
+describe('getLivingCost', () => {
+  const at = (type: 'university' | 'college', id: number, countryCode: string, city: string) =>
+    getLivingCost(t.db, { type, id, countryCode, city });
+
+  test("the university's own figure first, else its city's estimate, else not confirmed", async () => {
+    expect(await at('university', 1, 'TR', 'Istanbul')).toMatchObject({
+      kind: 'university',
+      min: 500,
+      max: 700,
+      currency: 'USD',
+      rate: null,
+    });
+    expect(await at('university', 2, 'TR', 'Ankara')).toMatchObject({
+      kind: 'city',
+      min: 400,
+      max: null,
+    });
+    expect(await at('university', 3, 'TR', 'Izmir')).toBeNull();
+  });
+
+  test('a college uses its city estimate, with the rate for its currency', async () => {
+    const cost = await at('college', 2, 'HU', 'Budapest');
+    expect(cost).toMatchObject({ kind: 'city', min: 700, max: 900, currency: 'EUR' });
+    expect(cost?.rate?.perUsd).toBe(0.9);
   });
 });
 

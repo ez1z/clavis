@@ -10,6 +10,7 @@ import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../src/lib/db/client.ts';
 import { rebuildSearchIndex } from '../src/lib/db/search-index.ts';
 import {
+  cityCosts,
   countries,
   currencyRates,
   pathwayColleges,
@@ -46,6 +47,7 @@ export async function loadDemoData(db: Db, data: DemoData): Promise<Record<strin
     db.delete(scholarships),
     db.delete(universities),
     db.delete(pathwayColleges),
+    db.delete(cityCosts),
     db.delete(translations).where(inArray(translations.entityType, ENTITY_TYPES)),
   ];
 
@@ -56,7 +58,14 @@ export async function loadDemoData(db: Db, data: DemoData): Promise<Record<strin
         .values(rows)
         .onConflictDoUpdate({
           target: countries.code,
-          set: { popularRank: sql`excluded.popular_rank` },
+          set: {
+            popularRank: sql`excluded.popular_rank`,
+            visaFeeAmount: sql`excluded.visa_fee_amount`,
+            visaFeeCurrency: sql`excluded.visa_fee_currency`,
+            visaFeeNote: sql`excluded.visa_fee_note`,
+            visaFeeLastChecked: sql`excluded.visa_fee_last_checked`,
+            visaFeeSourceUrl: sql`excluded.visa_fee_source_url`,
+          },
         }),
     );
   }
@@ -98,6 +107,7 @@ export async function loadDemoData(db: Db, data: DemoData): Promise<Record<strin
     [scholarshipPrograms, data.scholarshipPrograms],
     [scholarshipUniversities, data.scholarshipUniversities],
     [translations, data.translations],
+    [cityCosts, data.cityCosts],
   ] as const;
   for (const [table, rows] of inserts) {
     for (const part of chunks<(typeof rows)[number]>([...rows], table)) {
