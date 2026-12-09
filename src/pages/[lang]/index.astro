@@ -17,7 +17,7 @@ import { BUDGETS } from '../../lib/matches';
 // The matches arrive as HTML from /[lang]/matches; importing the list here puts
 // its card styles on Home.
 import '../../components/MatchesList.astro';
-import { getCountries, searchScholarships } from '../../lib/db/catalog';
+import { getCountries, getCountriesWithPrograms, searchScholarships } from '../../lib/db/catalog';
 import { getDb, today } from '../../lib/server';
 import { parseScholarshipFilters } from '../../lib/search/filters';
 
@@ -31,8 +31,9 @@ if (!isLang(lang)) {
 const t = getTranslations(lang);
 const db = getDb();
 
-const [countries, deadlines, threads] = await Promise.all([
+const [countries, withPrograms, deadlines, threads] = await Promise.all([
   getCountries(db, lang),
+  getCountriesWithPrograms(db),
   searchScholarships(db, parseScholarshipFilters(new URLSearchParams()), {
     lang,
     today: today(),
@@ -42,11 +43,10 @@ const [countries, deadlines, threads] = await Promise.all([
   }),
   latestThreads(db, lang, 5),
 ]);
-const popular = countries.filter((c) => c.popularRank !== null).slice(0, 4);
-const quizCountries = countries
-  .filter((c) => c.popularRank !== null)
-  .slice(0, 8)
-  .map((c) => ({ value: c.code, label: c.name.text }));
+// Only countries you can browse: popular ones first, then any other with programs.
+const browsable = countries.filter((c) => withPrograms.has(c.code));
+const popular = browsable.slice(0, 4);
+const quizCountries = browsable.slice(0, 8).map((c) => ({ value: c.code, label: c.name.text }));
 ---
 
 <AppShell lang={lang} title={t('home.title')}>

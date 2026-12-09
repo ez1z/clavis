@@ -10,6 +10,7 @@ import {
 } from '../../../src/lib/db/queries.ts';
 import {
   countriesQuery,
+  countriesWithProgramsQuery,
   scholarshipSearchQuery,
   studyLanguagesQuery,
 } from '../../../src/lib/db/catalog.ts';
@@ -113,6 +114,10 @@ describe('query plans use indexes', () => {
 
   test('countries for Home and the Country filter', async () => {
     expect(await fullScans(countriesQuery(t.db))).toEqual([]);
+  });
+
+  test('countries with programs for the Home tiles', async () => {
+    expect(await fullScans(countriesWithProgramsQuery(t.db))).toEqual([]);
   });
 
   test('study languages for the Language filter', async () => {
