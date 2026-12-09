@@ -17,7 +17,7 @@ import type { BatchItem } from 'drizzle-orm/batch';
 import { bumpDataVersion } from './cache.ts';
 import { setRateStatements } from './admin/currency-rates.ts';
 import type { Db } from './db/client.ts';
-import { currencyRates, programs, settings } from './db/schema.ts';
+import { countries, currencyRates, programs, settings } from './db/schema.ts';
 
 export const OFFICIAL_RATES_URL = 'https://www.cbt.tm/kurs/kurs_today_en.html';
 
@@ -114,7 +114,8 @@ function tooFar(next: number, before: number | null | undefined): boolean {
 
 /**
  * Writes the table's rates: the manat rate, and units per dollar for every
- * currency already in `currency_rates` or used by a program. USD-priced
+ * currency already in `currency_rates`, used by a program or by a country's
+ * visa fees. USD-priced
  * programs follow, as when an admin saves a rate. Pages refresh when anything changed.
  */
 export async function applyOfficialTable(
@@ -129,7 +130,7 @@ export async function applyOfficialTable(
   }
   const date = table.date && table.date <= today ? table.date : today;
 
-  const [stored, rates, used] = await Promise.all([
+  const [stored, rates, used, visaUsed] = await Promise.all([
     db
       .select()
       .from(settings)
@@ -139,6 +140,10 @@ export async function applyOfficialTable(
       .selectDistinct({ code: programs.tuitionCurrency })
       .from(programs)
       .where(and(isNotNull(programs.tuitionCurrency), ne(programs.tuitionCurrency, 'USD'))),
+    db
+      .selectDistinct({ code: countries.visaFeeCurrency })
+      .from(countries)
+      .where(and(isNotNull(countries.visaFeeCurrency), ne(countries.visaFeeCurrency, 'USD'))),
   ]);
   const setting = (key: string) => stored.find((r) => r.key === key)?.value;
 
@@ -163,7 +168,7 @@ export async function applyOfficialTable(
   }
 
   const codes = new Set(rates.map((r) => r.code));
-  for (const u of used) if (u.code) codes.add(u.code);
+  for (const u of [...used, ...visaUsed]) if (u.code) codes.add(u.code);
   for (const code of [...codes].sort()) {
     const manat = table.manatPerUnit.get(code);
     if (!manat) {

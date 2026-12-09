@@ -79,6 +79,16 @@ export const countries = sqliteTable(
     code: text('code').primaryKey(),
     /** Lower is more popular; null = not in the popular list. */
     popularRank: integer('popular_rank'),
+    /**
+     * Government visa and study permit fees for a student's first year, in
+     * `visaFeeCurrency` (ISO 4217). Null = not confirmed. `visaFeeNote` (English;
+     * tk and ru in `translations`) says what the amount covers and leaves out.
+     */
+    visaFeeAmount: integer('visa_fee_amount'),
+    visaFeeCurrency: text('visa_fee_currency'),
+    visaFeeNote: text('visa_fee_note'),
+    visaFeeLastChecked: text('visa_fee_last_checked'),
+    visaFeeSourceUrl: text('visa_fee_source_url'),
   },
   // Covers the Home tiles and the country filter list, so neither reads the table.
   (t) => [index('countries_popular_idx').on(t.popularRank, t.code)],

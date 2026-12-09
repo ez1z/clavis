@@ -6,6 +6,7 @@ import CapFlag from '../../../components/CapFlag.astro';
 import CompareToggle from '../../../components/CompareToggle.astro';
 import DetailLayout from '../../../components/DetailLayout.astro';
 import Fact from '../../../components/Fact.astro';
+import FullCost from '../../../components/FullCost.astro';
 import MinistryBadge from '../../../components/MinistryBadge.astro';
 import NotFound from '../../../components/NotFound.astro';
 import PathSteps from '../../../components/PathSteps.astro';
@@ -17,7 +18,8 @@ import Track from '../../../components/Track.astro';
 import Text from '../../../components/Text.astro';
 import { getTranslations, isLang } from '../../../i18n';
 import AppShell from '../../../layouts/AppShell.astro';
-import { getCurrencyRate, getUsdTmtRate } from '../../../lib/db/catalog';
+import { getCurrencyRate, getUsdTmtRate, getVisaFees } from '../../../lib/db/catalog';
+import { costLine, fullCost } from '../../../lib/costs';
 import { getProgramWithPathways, type PathOption } from '../../../lib/db/queries';
 import { formatMonth, languageName, nextIntake } from '../../../lib/format';
 import {
@@ -62,6 +64,25 @@ const rateNotes = [
   localRate ? currencyRateNote(t, lang, localRate) : null,
   money?.note && rate ? rateNote(t, lang, rate) : null,
 ].filter(Boolean);
+const visa = provider ? await getVisaFees(db, lang, provider.countryCode) : null;
+const cost = p
+  ? fullCost([
+      costLine(
+        'tuition',
+        p.tuitionAmount !== null && p.tuitionCurrency
+          ? { amount: p.tuitionAmount, currency: p.tuitionCurrency }
+          : null,
+        localRate?.perUsd,
+        p.tuitionPerYearUsd,
+      ),
+      costLine('living', null, null),
+      costLine(
+        'visa',
+        visa ? { amount: visa.amount, currency: visa.currency } : null,
+        visa?.rate?.perUsd,
+      ),
+    ])
+  : null;
 const intake = p ? nextIntake(p.intakes, now) : null;
 const shortest = page?.paths[0]?.totalYears ?? null;
 const isBachelor = p?.level === 'bachelor';
@@ -248,6 +269,8 @@ const pathLabel = (path: PathOption) => {
           </div>
         )}
       </section>
+
+      {cost && <FullCost lang={lang} cost={cost} rate={rate} sources={visa ? { visa } : {}} />}
 
       <section aria-labelledby="requirements-title">
         <h2 id="requirements-title" class="section-title">

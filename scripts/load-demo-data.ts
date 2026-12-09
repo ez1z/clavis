@@ -56,7 +56,14 @@ export async function loadDemoData(db: Db, data: DemoData): Promise<Record<strin
         .values(rows)
         .onConflictDoUpdate({
           target: countries.code,
-          set: { popularRank: sql`excluded.popular_rank` },
+          set: {
+            popularRank: sql`excluded.popular_rank`,
+            visaFeeAmount: sql`excluded.visa_fee_amount`,
+            visaFeeCurrency: sql`excluded.visa_fee_currency`,
+            visaFeeNote: sql`excluded.visa_fee_note`,
+            visaFeeLastChecked: sql`excluded.visa_fee_last_checked`,
+            visaFeeSourceUrl: sql`excluded.visa_fee_source_url`,
+          },
         }),
     );
   }

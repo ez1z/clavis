@@ -686,6 +686,42 @@ export async function getCurrencyRate(db: Db, code: string | null): Promise<Curr
   return row ?? null;
 }
 
+export interface VisaFees {
+  amount: number;
+  currency: string;
+  /** What the amount covers and leaves out; null when there is no note. */
+  note: LocalText | null;
+  lastChecked: string;
+  sourceUrl: string;
+  /** Rate for `currency`; null for USD or when none is set. */
+  rate: CurrencyRate | null;
+}
+
+/** A country's first-year visa and permit fees; null when not confirmed. */
+export async function getVisaFees(db: Db, lang: Lang, code: string): Promise<VisaFees | null> {
+  const [row] = await db.select().from(countries).where(eq(countries.code, code)).limit(1);
+  if (
+    !row ||
+    row.visaFeeAmount === null ||
+    !row.visaFeeCurrency ||
+    !row.visaFeeLastChecked ||
+    !row.visaFeeSourceUrl
+  )
+    return null;
+  const [texts, rate] = await Promise.all([
+    loadTexts(db, lang, { country: [code] }, ['visa_fee_note']),
+    getCurrencyRate(db, row.visaFeeCurrency),
+  ]);
+  return {
+    amount: row.visaFeeAmount,
+    currency: row.visaFeeCurrency,
+    note: texts.get('country', code, 'visa_fee_note', row.visaFeeNote),
+    lastChecked: row.visaFeeLastChecked,
+    sourceUrl: row.visaFeeSourceUrl,
+    rate,
+  };
+}
+
 export async function getUsdTmtRate(db: Db): Promise<UsdTmtRate | null> {
   const rows = await db
     .select()

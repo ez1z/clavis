@@ -115,6 +115,16 @@ export function buildDemoData(today: string): DemoData {
   const countryRows: Row<typeof countries>[] = COUNTRIES.map(({ code, popularRank }) => ({
     code,
     popularRank,
+    // Demo: Hungary has confirmed first-year visa fees, the others don't.
+    ...(code === 'HU'
+      ? {
+          visaFeeAmount: 110,
+          visaFeeCurrency: 'EUR',
+          visaFeeNote: 'Residence permit application. Health insurance is extra.',
+          visaFeeLastChecked: checked,
+          visaFeeSourceUrl: source('country-hu/visa'),
+        }
+      : {}),
   }));
   const countryNames = Object.fromEntries(COUNTRIES.map((c) => [c.code, c.name]));
 

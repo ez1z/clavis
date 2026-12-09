@@ -10,7 +10,7 @@ import {
   parseOfficialTable,
   updateOfficialRates,
 } from '../../src/lib/official-rates.ts';
-import { currencyRates, programs, settings } from '../../src/lib/db/schema.ts';
+import { countries, currencyRates, programs, settings } from '../../src/lib/db/schema.ts';
 import { createTestDb, TODAY, type TestDb } from './db/test-db.ts';
 
 const row = (code: string, name: string, perUsd: string, nominal: string, manat: string) =>
@@ -113,6 +113,23 @@ describe('applyOfficialTable', () => {
     const run = await applyOfficialTable(t.db, t.kv, parseOfficialTable(old), TODAY);
     expect(run.updated).toEqual([]);
     expect(run.kept.map((k) => k.reason)).toContain('stored rate is newer');
+  });
+
+  it("adds the currency of a country's visa fees", async () => {
+    const [country] = await t.db.select({ code: countries.code }).from(countries).limit(1);
+    if (!country) throw new Error('no country in the seed');
+    await t.db
+      .update(countries)
+      .set({
+        visaFeeAmount: 2838,
+        visaFeeCurrency: 'MYR',
+        visaFeeLastChecked: TODAY,
+        visaFeeSourceUrl: 'https://example.org/fees',
+      })
+      .where(eq(countries.code, country.code));
+    const newer = BANK.replace('December 1, 2026', 'December 2, 2026');
+    const run = await applyOfficialTable(t.db, t.kv, parseOfficialTable(newer), TODAY);
+    expect(run.updated).toContain('MYR');
   });
 
   it('reports a failed fetch without throwing', async () => {
