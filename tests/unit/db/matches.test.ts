@@ -50,6 +50,23 @@ describe('Matches for you', () => {
     }
   });
 
+  test('the budget counts the whole first year: tuition, living costs and visa fees', async () => {
+    // 101: $6,000 tuition + its university's own $500 a month = $12,000.
+    expect(await ids('country=TR&max_tuition=10000')).not.toContain(101);
+    expect(await ids('country=TR&max_tuition=15000')).toContain(101);
+    // Ankara: tuition + the city's $400 a month.
+    const { items } = await findMatches(
+      t.db,
+      parseMatchQuery(new URLSearchParams('country=TR&max_tuition=10000')),
+      opts,
+    );
+    for (const p of items) {
+      const living =
+        p.provider.city === 'Ankara' ? 4800 : p.provider.city === 'Istanbul' ? 6000 : 0;
+      expect((p.tuitionPerYearUsd ?? Infinity) + living).toBeLessThanOrEqual(10000);
+    }
+  });
+
   test('an IELTS score hides programs asking for more; no requirement still matches', async () => {
     // 102 asks for IELTS 6.5; 103 (Medicine) has no IELTS requirement.
     expect(await ids('country=TR&ielts=6')).not.toContain(102);

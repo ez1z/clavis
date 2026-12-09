@@ -85,6 +85,13 @@
       "when": 1796800084623,
       "tag": "0011_visa_fees",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796825100739,
+      "tag": "0012_living_costs",
+      "breakpoints": true
     }
   ]
 }

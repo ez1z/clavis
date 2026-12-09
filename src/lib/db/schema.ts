@@ -119,6 +119,17 @@ export const universities = sqliteTable(
     rankingThe: integer('ranking_the'),
     rankingArwu: integer('ranking_arwu'),
     rankingMoscow: integer('ranking_moscow'),
+    /**
+     * Living costs for an international student, as the university publishes
+     * them: whole units of `livingCostCurrency` a month, a range when it gives
+     * one (max null otherwise). Null min = the university gives no figure, so
+     * the city's estimate (`city_costs`) is used.
+     */
+    livingCostMonthMin: integer('living_cost_month_min'),
+    livingCostMonthMax: integer('living_cost_month_max'),
+    livingCostCurrency: text('living_cost_currency'),
+    livingCostLastChecked: text('living_cost_last_checked'),
+    livingCostSourceUrl: text('living_cost_source_url'),
     ...publicRecord(),
   },
   (t) => [
@@ -128,6 +139,35 @@ export const universities = sqliteTable(
     check('universities_ministry_status', oneOf(t.ministryStatus, MINISTRY_STATUSES)),
     check('universities_type', sql`${t.type} is null or ${oneOf(t.type, UNIVERSITY_TYPES)}`),
     publishNeedsSource('universities', t),
+  ],
+);
+
+/**
+ * Monthly living costs for an international student in a city, from a
+ * well-known source, used where the university gives no figure of its own.
+ * Shown as an estimate. A city without a row shows "Not confirmed".
+ */
+export const cityCosts = sqliteTable(
+  'city_costs',
+  {
+    countryCode: text('country_code')
+      .notNull()
+      .references(() => countries.code),
+    /** Spelled as in `universities.city` / `pathway_colleges.city`. */
+    city: text('city').notNull(),
+    livingCostMonthMin: integer('living_cost_month_min').notNull(),
+    livingCostMonthMax: integer('living_cost_month_max'),
+    currency: text('currency').notNull(),
+    lastChecked: text('last_checked').notNull(),
+    sourceUrl: text('source_url').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.countryCode, t.city] }),
+    check(
+      'city_costs_amounts',
+      sql`${t.livingCostMonthMin} >= 0 and (${t.livingCostMonthMax} is null or ${t.livingCostMonthMax} >= ${t.livingCostMonthMin})`,
+    ),
+    check('city_costs_currency', sql`length(${t.currency}) = 3`),
   ],
 );
 

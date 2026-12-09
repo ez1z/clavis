@@ -152,3 +152,26 @@ export function listText(lang: Lang, items: string[]): string {
   if (lang === 'tk') return tkList(items);
   return new Intl.ListFormat(lang, { style: 'long', type: 'conjunction' }).format(items);
 }
+
+/** Where a living-cost figure comes from: the university's own, or a city estimate. */
+export function livingCostDetail(
+  t: Translate,
+  lang: Lang,
+  living: {
+    kind: 'university' | 'city';
+    min: number;
+    max: number | null;
+    currency: string;
+    city: string;
+  },
+): string {
+  const low = formatMoney(lang, living.min, living.currency);
+  const amount =
+    living.max !== null && living.max !== living.min
+      ? `${low}–${formatMoney(lang, living.max, living.currency)}`
+      : low;
+  return t(living.kind === 'university' ? 'cost.living.university' : 'cost.living.city', {
+    amount,
+    city: living.city,
+  });
+}

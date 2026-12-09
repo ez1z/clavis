@@ -14,10 +14,13 @@
  * - 5 scholarships: open, rolling, closed, unpublished; linked to programs or whole universities.
  * - Tuition: mostly USD only; two GB programs in GBP and one in USD as the official
  *   currency, with a demo GBP rate; several GB bachelor's over the $12,000 a year cap.
+ * - First-year costs: Hungary's visa fee in EUR; Demo University 1's own living costs
+ *   (USD range); city estimates for Ankara (USD) and Budapest (EUR); the rest not confirmed.
  */
 import { addDays } from '../src/lib/dates.ts';
 import { COUNTRIES, TOPIC_NAMES } from '../src/lib/reference-data.ts';
 import type {
+  cityCosts,
   countries,
   currencyRates,
   pathwayColleges,
@@ -50,6 +53,7 @@ export interface DemoData {
   topics: Row<typeof topics>[];
   settings: Row<typeof settings>[];
   currencyRates: Row<typeof currencyRates>[];
+  cityCosts: Row<typeof cityCosts>[];
 }
 
 const source = (path: string) => `https://example.com/demo/${path}`;
@@ -153,6 +157,12 @@ export function buildDemoData(today: string): DemoData {
       ministryStatus: 'approved',
       ministryBasis: 'QS World University Rankings: 450',
       rankingQs: 450,
+      // Demo: the university publishes its own living costs, as a range.
+      livingCostMonthMin: 500,
+      livingCostMonthMax: 700,
+      livingCostCurrency: 'USD',
+      livingCostLastChecked: checked,
+      livingCostSourceUrl: source('university-1/living'),
     }),
     uni(2, 'TR', 'Ankara', {
       ministryStatus: 'approved',
@@ -779,7 +789,31 @@ export function buildDemoData(today: string): DemoData {
       { key: 'usd_tmt_rate', value: '3.51' },
       { key: 'usd_tmt_rate_date', value: today },
     ],
-    // Demo value, matching the GBP programs above.
-    currencyRates: [{ code: 'GBP', perUsd: 0.8, rateDate: today }],
+    // Demo values, matching the GBP programs and the EUR visa fee and living costs.
+    currencyRates: [
+      { code: 'GBP', perUsd: 0.8, rateDate: today },
+      { code: 'EUR', perUsd: 0.9, rateDate: today },
+    ],
+    // Demo city estimates; Istanbul's university has its own figure, other cities none.
+    cityCosts: [
+      {
+        countryCode: 'TR',
+        city: 'Ankara',
+        livingCostMonthMin: 400,
+        livingCostMonthMax: null,
+        currency: 'USD',
+        lastChecked: checked,
+        sourceUrl: source('city/ankara'),
+      },
+      {
+        countryCode: 'HU',
+        city: 'Budapest',
+        livingCostMonthMin: 700,
+        livingCostMonthMax: 900,
+        currency: 'EUR',
+        lastChecked: checked,
+        sourceUrl: source('city/budapest'),
+      },
+    ],
   };
 }

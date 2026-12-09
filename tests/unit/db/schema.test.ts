@@ -37,6 +37,7 @@ describe('migrations', () => {
       [
         'countries',
         'universities',
+        'city_costs',
         'pathway_colleges',
         'programs',
         'pathways',

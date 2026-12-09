@@ -1,0 +1,248 @@
+---
+/**
+ * /admin/cities — monthly living costs for an international student in each
+ * city that has a university or college, from a well-known source. Used where
+ * the university gives no figure of its own, and shown as an estimate. An
+ * empty lowest amount removes the city's figure ("Not confirmed" on the site).
+ */
+import { and, asc, eq } from 'drizzle-orm';
+import { env } from 'cloudflare:workers';
+import { getTranslations } from '../../i18n';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { afterAdminWrite } from '../../lib/admin/after-save';
+import { auditInsert } from '../../lib/admin/audit';
+import { text } from '../../lib/admin/form';
+import { requireAdmin } from '../../lib/admin/guard';
+import {
+  readLivingCost,
+  type LivingCostErrors,
+  type LivingCostValues,
+} from '../../lib/admin/living-costs';
+import { runBatch } from '../../lib/admin/record-type';
+import { loadTexts } from '../../lib/db/queries';
+import { cityCosts, pathwayColleges, universities } from '../../lib/db/schema';
+import { getDb, today } from '../../lib/server';
+
+export const prerender = false;
+
+const admin = await requireAdmin(Astro.request, Astro.response.headers);
+if (admin instanceof Response) return admin;
+const { lang, adminId } = admin;
+const t = getTranslations(lang);
+const db = getDb();
+
+const keyOf = (country: string, city: string) => `${country}/${city}`;
+const anchorOf = (country: string, city: string) =>
+  `${country}-${city.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+
+const [uniCities, collegeCities, costRows] = await Promise.all([
+  db
+    .selectDistinct({ country: universities.countryCode, city: universities.city })
+    .from(universities),
+  db
+    .selectDistinct({ country: pathwayColleges.countryCode, city: pathwayColleges.city })
+    .from(pathwayColleges),
+  db.select().from(cityCosts).orderBy(asc(cityCosts.countryCode), asc(cityCosts.city)),
+]);
+const cities = new Map<string, { country: string; city: string }>();
+for (const c of [
+  ...uniCities,
+  ...collegeCities,
+  ...costRows.map((r) => ({ country: r.countryCode, city: r.city })),
+])
+  cities.set(keyOf(c.country, c.city), { country: c.country, city: c.city });
+const rows = [...cities.values()].sort(
+  (a, b) => a.country.localeCompare(b.country) || a.city.localeCompare(b.city),
+);
+const costOf = (country: string, city: string) =>
+  costRows.find((r) => r.countryCode === country && r.city === city);
+
+let errorsFor: string | null = null;
+let errors: LivingCostErrors = {};
+let posted: LivingCostValues | null = null;
+let formError = false;
+
+if (Astro.request.method === 'POST') {
+  const limit = await env.WRITE_LIMITER.limit({ key: `write:${adminId}` });
+  const form = await Astro.request.formData();
+  const country = text(form, 'country');
+  const city = text(form, 'city');
+  const key = keyOf(country, city);
+  errorsFor = key;
+  if (!limit.success || !cities.has(key)) formError = true;
+  posted = {
+    min: text(form, 'min'),
+    max: text(form, 'max'),
+    currency: text(form, 'currency').toUpperCase(),
+    lastChecked: text(form, 'last_checked') || today(),
+    sourceUrl: text(form, 'source_url'),
+  };
+  const read = readLivingCost(posted, today());
+  errors = read.errors;
+  if (!formError && Object.keys(errors).length === 0) {
+    const before = costOf(country, city) ?? null;
+    const row = read.row;
+    await runBatch(db, [
+      row
+        ? db
+            .insert(cityCosts)
+            .values({
+              countryCode: country,
+              city,
+              livingCostMonthMin: row.min,
+              livingCostMonthMax: row.max,
+              currency: row.currency,
+              lastChecked: row.lastChecked,
+              sourceUrl: row.sourceUrl,
+            })
+            .onConflictDoUpdate({
+              target: [cityCosts.countryCode, cityCosts.city],
+              set: {
+                livingCostMonthMin: row.min,
+                livingCostMonthMax: row.max,
+                currency: row.currency,
+                lastChecked: row.lastChecked,
+                sourceUrl: row.sourceUrl,
+              },
+            })
+        : db
+            .delete(cityCosts)
+            .where(and(eq(cityCosts.countryCode, country), eq(cityCosts.city, city))),
+      auditInsert(db, {
+        adminId,
+        action: before && !row ? 'delete' : before ? 'update' : 'create',
+        entityType: 'city_cost',
+        entityId: key,
+        diff: {
+          living_cost_month_min: [before?.livingCostMonthMin ?? null, row?.min ?? null],
+          living_cost_month_max: [before?.livingCostMonthMax ?? null, row?.max ?? null],
+          currency: [before?.currency ?? null, row?.currency ?? null],
+          last_checked: [before?.lastChecked ?? null, row?.lastChecked ?? null],
+          source_url: [before?.sourceUrl ?? null, row?.sourceUrl ?? null],
+        },
+      }),
+    ]);
+    await afterAdminWrite(db, env.KV, { catalogue: false });
+    const anchor = anchorOf(country, city);
+    return Astro.redirect(`/admin/cities?saved=${encodeURIComponent(anchor)}#${anchor}`, 303);
+  }
+}
+
+const names = await loadTexts(db, lang, { country: [...new Set(rows.map((r) => r.country))] }, [
+  'name',
+]);
+const saved = Astro.request.method === 'GET' ? Astro.url.searchParams.get('saved') : null;
+const valuesOf = (country: string, city: string): LivingCostValues => {
+  if (posted && errorsFor === keyOf(country, city)) return posted;
+  const r = costOf(country, city);
+  return {
+    min: r ? String(r.livingCostMonthMin) : '',
+    max: r?.livingCostMonthMax == null ? '' : String(r.livingCostMonthMax),
+    currency: r?.currency ?? '',
+    lastChecked: r?.lastChecked ?? today(),
+    sourceUrl: r?.sourceUrl ?? '',
+  };
+};
+const FIELDS = [
+  ['min', 'admin.field.livingCostMin', 'numeric'],
+  ['max', 'admin.field.livingCostMax', 'numeric'],
+  ['currency', 'admin.countries.currency', 'text'],
+  ['lastChecked', 'admin.field.lastChecked', 'date'],
+  ['sourceUrl', 'admin.field.sourceUrl', 'url'],
+] as const;
+const NAMES: Record<keyof LivingCostValues, string> = {
+  min: 'min',
+  max: 'max',
+  currency: 'currency',
+  lastChecked: 'last_checked',
+  sourceUrl: 'source_url',
+};
+---
+
+<AdminLayout lang={lang} title={t('admin.cities.title')} section="/admin/cities">
+  <h1 class="page-title">{t('admin.cities.title')}</h1>
+  <p class="muted-note cities">{t('admin.cities.hint')}</p>
+  {formError && (
+    <p class="form-error" role="alert">
+      {t('admin.error.action')}
+    </p>
+  )}
+  <div class="cities list">
+    {rows.map(({ country, city }) => {
+      const v = valuesOf(country, city);
+      const e = errorsFor === keyOf(country, city) ? errors : {};
+      const p = `${anchorOf(country, city)}-`;
+      return (
+        <form method="post" class="form" id={anchorOf(country, city)} novalidate>
+          <input type="hidden" name="country" value={country} />
+          <input type="hidden" name="city" value={city} />
+          <fieldset>
+            <legend>
+              {city}, {names.name('country', country, country).text}
+            </legend>
+            {saved === anchorOf(country, city) && (
+              <p class="notice notice-success" role="status">
+                {t('admin.saved')}
+              </p>
+            )}
+            <div class="pair">
+              {FIELDS.map(([name, label, kind]) => (
+                <div class="field">
+                  <label for={`${p}${name}`}>{t(label)}</label>
+                  <input
+                    id={`${p}${name}`}
+                    class="input"
+                    name={NAMES[name]}
+                    type={kind === 'numeric' ? 'text' : kind}
+                    inputmode={kind === 'numeric' ? 'numeric' : undefined}
+                    maxlength={name === 'currency' ? '3' : undefined}
+                    autocapitalize={name === 'currency' ? 'characters' : undefined}
+                    value={v[name]}
+                    aria-invalid={e[name] ? 'true' : undefined}
+                    aria-describedby={e[name] ? `${p}${name}-error` : undefined}
+                  />
+                  {e[name] && (
+                    <p id={`${p}${name}-error`} class="form-error">
+                      {t(e[name])}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+            <button class="button" type="submit">
+              {t('admin.save')}
+            </button>
+          </fieldset>
+        </form>
+      );
+    })}
+  </div>
+</AdminLayout>
+
+<style>
+  .cities {
+    max-width: 48rem;
+  }
+  .list {
+    display: grid;
+    gap: var(--space-5);
+    margin-top: var(--space-5);
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: var(--space-4);
+  }
+  fieldset {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+  }
+  legend {
+    padding-inline: var(--space-1);
+    font-weight: var(--weight-semibold);
+  }
+</style>

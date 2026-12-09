@@ -18,12 +18,18 @@ import Track from '../../../components/Track.astro';
 import Text from '../../../components/Text.astro';
 import { getTranslations, isLang } from '../../../i18n';
 import AppShell from '../../../layouts/AppShell.astro';
-import { getCurrencyRate, getUsdTmtRate, getVisaFees } from '../../../lib/db/catalog';
-import { costLine, fullCost } from '../../../lib/costs';
+import {
+  getCurrencyRate,
+  getLivingCost,
+  getUsdTmtRate,
+  getVisaFees,
+} from '../../../lib/db/catalog';
+import { costLine, fullCost, livingLine, visaLine } from '../../../lib/costs';
 import { getProgramWithPathways, type PathOption } from '../../../lib/db/queries';
 import { formatMonth, languageName, nextIntake } from '../../../lib/format';
 import {
   currencyRateNote,
+  livingCostDetail,
   deadlineText,
   levelLabel,
   rateNote,
@@ -64,7 +70,15 @@ const rateNotes = [
   localRate ? currencyRateNote(t, lang, localRate) : null,
   money?.note && rate ? rateNote(t, lang, rate) : null,
 ].filter(Boolean);
-const visa = provider ? await getVisaFees(db, lang, provider.countryCode) : null;
+const [visa, living] = provider
+  ? await Promise.all([getVisaFees(db, lang, provider.countryCode), getLivingCost(db, provider)])
+  : [null, null];
+const livingSource = living && {
+  note: null,
+  detail: livingCostDetail(t, lang, living),
+  lastChecked: living.lastChecked,
+  sourceUrl: living.sourceUrl,
+};
 const cost = p
   ? fullCost([
       costLine(
@@ -75,12 +89,8 @@ const cost = p
         localRate?.perUsd,
         p.tuitionPerYearUsd,
       ),
-      costLine('living', null, null),
-      costLine(
-        'visa',
-        visa ? { amount: visa.amount, currency: visa.currency } : null,
-        visa?.rate?.perUsd,
-      ),
+      livingLine(living),
+      visaLine(visa),
     ])
   : null;
 const intake = p ? nextIntake(p.intakes, now) : null;
@@ -270,7 +280,14 @@ const pathLabel = (path: PathOption) => {
         )}
       </section>
 
-      {cost && <FullCost lang={lang} cost={cost} rate={rate} sources={visa ? { visa } : {}} />}
+      {cost && (
+        <FullCost
+          lang={lang}
+          cost={cost}
+          rate={rate}
+          sources={{ ...(visa ? { visa } : {}), ...(livingSource ? { living: livingSource } : {}) }}
+        />
+      )}
 
       <section aria-labelledby="requirements-title">
         <h2 id="requirements-title" class="section-title">
