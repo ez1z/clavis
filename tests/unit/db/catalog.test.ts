@@ -8,6 +8,7 @@ import {
   getCollegePage,
   getComparePage,
   getCountries,
+  getCountriesWithPrograms,
   getUniversityPage,
   searchScholarships,
 } from '../../../src/lib/db/catalog.ts';
@@ -233,6 +234,23 @@ describe('getCountries', () => {
     expect(ranked).toEqual([...ranked].sort((a, b) => (a ?? 0) - (b ?? 0)));
     if (firstUnranked !== -1)
       expect(ranks.slice(firstUnranked).every((r) => r === null)).toBe(true);
+  });
+});
+
+describe('getCountriesWithPrograms', () => {
+  test('only countries with a visible program', async () => {
+    const expected = await t.d1
+      .prepare(
+        `select distinct coalesce(u.country_code, c.country_code) code
+         from programs p
+         left join universities u on u.id = p.university_id
+         left join pathway_colleges c on c.id = p.college_id
+         where p.published = 1 and coalesce(u.published, c.published) = 1`,
+      )
+      .all<{ code: string }>();
+    const codes = expected.results.map((r) => r.code).sort();
+    expect(codes.length).toBeGreaterThan(0);
+    expect([...(await getCountriesWithPrograms(t.db))].sort()).toEqual(codes);
   });
 });
 

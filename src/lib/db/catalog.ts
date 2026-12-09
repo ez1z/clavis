@@ -4,7 +4,7 @@
  * rate and "Report a mistake". Same rules: published records only, indexed
  * reads (tests/unit/db/query-plans.test.ts), total years computed, never stored.
  */
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Lang } from '../../i18n/config.ts';
 import { daysBetween, isScholarshipOpen } from '../dates.ts';
 import type { UsdTmtRate } from '../format.ts';
@@ -653,6 +653,44 @@ export async function getCountries(db: Db, lang: Lang): Promise<CountryOption[]>
         (a.popularRank ?? Infinity) - (b.popularRank ?? Infinity) ||
         a.name.text.localeCompare(b.name.text, lang),
     );
+}
+
+/**
+ * Countries with at least one visible program (published, from a published
+ * university or college), so Home never offers a country whose search is empty.
+ */
+export function countriesWithProgramsQuery(db: Db) {
+  const viaUniversity = db
+    .select({ one: sql`1` })
+    .from(universities)
+    .innerJoin(programs, eq(programs.universityId, universities.id))
+    .where(
+      and(
+        eq(universities.countryCode, countries.code),
+        eq(universities.published, true),
+        eq(programs.published, true),
+      ),
+    );
+  const viaCollege = db
+    .select({ one: sql`1` })
+    .from(pathwayColleges)
+    .innerJoin(programs, eq(programs.collegeId, pathwayColleges.id))
+    .where(
+      and(
+        eq(pathwayColleges.countryCode, countries.code),
+        eq(pathwayColleges.published, true),
+        eq(programs.published, true),
+      ),
+    );
+  return db
+    .select({ code: countries.code })
+    .from(countries)
+    .where(or(exists(viaUniversity), exists(viaCollege)));
+}
+
+export async function getCountriesWithPrograms(db: Db): Promise<Set<string>> {
+  const rows = await countriesWithProgramsQuery(db);
+  return new Set(rows.map((r) => r.code));
 }
 
 /** Teaching languages of published programs, for the Language filter. */
