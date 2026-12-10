@@ -1,6 +1,7 @@
 ---
 import { getTranslations, type Lang, type MessageKey } from '../i18n';
 import type { ProgramRequirements } from '../lib/db/schema';
+import { DOCUMENTS } from '../lib/db/values';
 import { formatNumber } from '../lib/format';
 
 /** English test, other tests and documents for one program. Unknown is said, not guessed. */
@@ -10,7 +11,9 @@ interface Props {
 }
 const { lang, requirements: r } = Astro.props;
 const t = getTranslations(lang);
-const empty = r.ieltsMin === null && r.otherTests.length === 0 && r.documents.length === 0;
+// Only documents we have words for; anything else in the data is left out, never shown raw.
+const documents = r.documents.filter((d) => (DOCUMENTS as readonly string[]).includes(d));
+const empty = r.ieltsMin === null && r.otherTests.length === 0 && documents.length === 0;
 ---
 
 {empty ? (
@@ -36,12 +39,12 @@ const empty = r.ieltsMin === null && r.otherTests.length === 0 && r.documents.le
         </ul>
       </dd>
     </div>
-    {r.documents.length > 0 && (
+    {documents.length > 0 && (
       <div>
         <dt>{t('requirements.documents')}</dt>
         <dd>
           <ul>
-            {r.documents.map((doc) => (
+            {documents.map((doc) => (
               <li>{t(`doc.${doc}` as MessageKey)}</li>
             ))}
           </ul>
