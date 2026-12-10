@@ -55,7 +55,9 @@ export function formatMessage(lang: Lang, message: string, params: MessageParams
 export function getTranslations(lang: Lang): Translate {
   const table = messages[lang];
   return (key, params) => {
-    const message = table[key];
+    // A key that isn't in the table (say, a code from the data with no words yet)
+    // shows as the English text or the key itself, never breaks the page.
+    const message = table[key] ?? messages.en[key] ?? key;
     return params || message.includes('{') ? formatMessage(lang, message, params) : message;
   };
 }

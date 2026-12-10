@@ -8,6 +8,7 @@ import {
   formatMessage,
   getTranslations,
   isLang,
+  type MessageKey,
   localizePath,
   resolveLang,
   splitLangPath,
@@ -127,5 +128,13 @@ describe('placeholders', () => {
         .map(([key]) => `${lang}:${key}`),
     );
     expect(missing).toEqual([]);
+  });
+});
+
+describe('getTranslations with a key that is not in the table', () => {
+  it('falls back to the key instead of throwing', () => {
+    const t = getTranslations('tk');
+    expect(t('doc.Photo 3x4 cm' as MessageKey)).toBe('doc.Photo 3x4 cm');
+    expect(t('doc.Photo 3x4 cm' as MessageKey, { n: 1 })).toBe('doc.Photo 3x4 cm');
   });
 });

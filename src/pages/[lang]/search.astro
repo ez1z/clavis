@@ -8,7 +8,12 @@ import UniversityCard from '../../components/UniversityCard.astro';
 import { getTranslations, isLang, type MessageKey } from '../../i18n';
 import AppShell from '../../layouts/AppShell.astro';
 import { canonicalSearchQuery, searchTab } from '../../lib/cache';
-import { getCountries, getStudyLanguages, getUsdTmtRate } from '../../lib/db/catalog';
+import {
+  getCountries,
+  getCountriesWithPrograms,
+  getStudyLanguages,
+  getUsdTmtRate,
+} from '../../lib/db/catalog';
 import { searchPrograms, searchUniversities } from '../../lib/db/queries';
 import { filterChips, programFilterGroups, universityFilterGroups } from '../../lib/search/facets';
 import {
@@ -35,7 +40,15 @@ const tab = searchTab(params);
 const canonical = new URLSearchParams(canonicalSearchQuery(params));
 const path = `/${lang}/search`;
 
-const [countries, rate] = await Promise.all([getCountries(db, lang), getUsdTmtRate(db)]);
+const [allCountries, withPrograms, rate] = await Promise.all([
+  getCountries(db, lang),
+  getCountriesWithPrograms(db),
+  getUsdTmtRate(db),
+]);
+// Offer only countries you can find programs in, as on Home; a country already
+// in the link stays so its chip can be cleared.
+const picked = new Set(params.getAll(PARAM.country));
+const countries = allCountries.filter((c) => withPrograms.has(c.code) || picked.has(c.code));
 
 let groups;
 let filterCount;
