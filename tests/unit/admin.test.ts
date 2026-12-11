@@ -159,7 +159,9 @@ describe('record forms', () => {
     intakes: ['9', '2'],
     pre_year_required: 'yes',
     ielts_min: '6.5',
-    other_tests: 'SAT: 1200',
+    other_tests_en: 'SAT: 1200',
+    other_tests_ru: ' SAT :  1200 ',
+    other_tests_tk: '',
     documents: ['passport', 'not-a-document'],
     source_url: '',
     last_checked: '2024-01-01',
@@ -195,10 +197,14 @@ describe('record forms', () => {
       },
     });
     const texts = await db.db
-      .select({ lang: translations.lang, text: translations.text })
+      .select({ lang: translations.lang, field: translations.field, text: translations.text })
       .from(translations)
-      .where(eq(translations.entityId, String(saved.id)));
-    expect(texts).toEqual([{ lang: 'tk', text: 'Synag maksatnamasy' }]);
+      .where(eq(translations.entityId, String(saved.id)))
+      .orderBy(translations.field);
+    expect(texts).toEqual([
+      { lang: 'tk', field: 'name', text: 'Synag maksatnamasy' },
+      { lang: 'ru', field: 'other_tests', text: 'SAT: 1200' },
+    ]);
 
     const loaded = await programs_.load(db.db, saved.id);
     expect(loaded?.['name']).toEqual({
@@ -206,6 +212,7 @@ describe('record forms', () => {
       tk: 'Synag maksatnamasy',
       ru: '',
     });
+    expect(loaded?.['other_tests']).toEqual({ en: 'SAT: 1200', tk: '', ru: 'SAT: 1200' });
     expect(programs_.publicPath(loaded ?? {}, 'ru')).toBe('/ru/programs/admin-test-program');
 
     const audit = await listAudit(db.db, { entityType: 'program', entityId: String(saved.id) });
