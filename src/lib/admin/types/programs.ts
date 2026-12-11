@@ -12,7 +12,6 @@ import {
   savedItems,
   universities,
 } from '../../db/schema.ts';
-import type { ProgramRequirements } from '../../db/schema.ts';
 import {
   DOCUMENTS,
   FIELDS,
@@ -30,7 +29,6 @@ import {
   isDate,
   isStale,
   lastCheckedOnSave,
-  lines,
   list,
   optionalInt,
   optionalNumber,
@@ -50,22 +48,12 @@ import {
   type RecordType,
 } from '../record-type.ts';
 import { deleteTexts, readTexts, textStatements } from '../texts.ts';
+import { otherTestsText, parseOtherTests } from '../../requirements.ts';
 
 type Level = (typeof PROGRAM_LEVELS)[number];
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
-/** "SAT: 1200" per line ⇄ { name, min }. */
-export function parseOtherTests(value: string): ProgramRequirements['otherTests'] {
-  return lines(value).map((line) => {
-    const [name = '', ...rest] = line.split(':');
-    const min = rest.join(':').trim();
-    return { name: name.trim(), min: min || null };
-  });
-}
-
-export function otherTestsText(tests: ProgramRequirements['otherTests']): string {
-  return tests.map((t) => (t.min ? `${t.name}: ${t.min}` : t.name)).join('\n');
-}
+export { otherTestsText, parseOtherTests };
 
 export const programsAdmin: RecordType = {
   type: 'programs',
@@ -140,7 +128,7 @@ export const programsAdmin: RecordType = {
       application_deadline: '',
       pre_year_required: 'unknown',
       ielts_min: '',
-      other_tests: '',
+      other_tests: { en: '', tk: '', ru: '' },
       documents: [],
       source_url: '',
       last_checked: today,
@@ -151,7 +139,7 @@ export const programsAdmin: RecordType = {
   async load(db, id) {
     const [p] = await db.select().from(programs).where(eq(programs.id, id)).limit(1);
     if (!p) return null;
-    const texts = await readTexts(db, 'program', id, ['name']);
+    const texts = await readTexts(db, 'program', id, ['name', 'other_tests']);
     return {
       name: { en: p.name, ...(texts['name'] ?? { tk: '', ru: '' }) },
       slug: p.slug,
@@ -167,7 +155,10 @@ export const programsAdmin: RecordType = {
       application_deadline: p.applicationDeadline ?? '',
       pre_year_required: p.preYearRequired ?? '',
       ielts_min: p.requirements.ieltsMin === null ? '' : String(p.requirements.ieltsMin),
-      other_tests: otherTestsText(p.requirements.otherTests),
+      other_tests: {
+        en: otherTestsText(p.requirements.otherTests),
+        ...(texts['other_tests'] ?? { tk: '', ru: '' }),
+      },
       documents: [...p.requirements.documents],
       source_url: p.sourceUrl ?? '',
       last_checked: p.lastChecked,
@@ -284,10 +275,11 @@ export const programsAdmin: RecordType = {
             max: 9,
           },
           {
-            kind: 'textarea',
+            kind: 'translated',
             name: 'other_tests',
             label: 'admin.field.otherTests',
             hint: 'admin.hint.otherTests',
+            multiline: true,
             rows: 3,
           },
           {
@@ -321,6 +313,7 @@ export const programsAdmin: RecordType = {
 
   parse(form, today) {
     const name = translated(form, 'name');
+    const otherTestsIn = translated(form, 'other_tests');
     const level = text(form, 'level');
     const v = {
       slug: text(form, 'slug') || slugify(name.en),
@@ -337,13 +330,12 @@ export const programsAdmin: RecordType = {
       // Only bachelor's programs say whether a pre-year is needed.
       pre_year_required: level === 'bachelor' ? text(form, 'pre_year_required') || 'unknown' : '',
       ielts_min: text(form, 'ielts_min'),
-      other_tests: text(form, 'other_tests'),
       documents: list(form, 'documents'),
       source_url: text(form, 'source_url'),
       last_checked: lastCheckedOnSave(form, today),
       published: flag(form, 'published'),
     };
-    const values: FormValues = { name, ...v };
+    const values: FormValues = { name, other_tests: otherTestsIn, ...v };
     const errors: FormErrors = {};
     checkPublicRecord(
       {
@@ -392,8 +384,18 @@ export const programsAdmin: RecordType = {
     const documents = v.documents.filter((d): d is DocumentCode =>
       (DOCUMENTS as readonly string[]).includes(d),
     );
-    const otherTests = parseOtherTests(v.other_tests);
-    if (otherTests.some((t) => !t.name)) errors['other_tests'] = { key: 'admin.error.otherTests' };
+    const otherTests = parseOtherTests(otherTestsIn.en);
+    // Turkmen and Russian lines are kept in the same "name: minimum" shape.
+    const otherTestsLocal = {
+      tk: otherTestsText(parseOtherTests(otherTestsIn.tk)),
+      ru: otherTestsText(parseOtherTests(otherTestsIn.ru)),
+    };
+    if (
+      [otherTestsIn.en, otherTestsIn.tk, otherTestsIn.ru].some((value) =>
+        parseOtherTests(value).some((t) => !t.name),
+      )
+    )
+      errors['other_tests'] = { key: 'admin.error.otherTests' };
 
     return {
       values,
@@ -449,6 +451,7 @@ export const programsAdmin: RecordType = {
               ? db.insert(programs).values({ id: recordId, ...row })
               : db.update(programs).set(row).where(eq(programs.id, id)),
             ...textStatements(db, 'program', recordId, 'name', name),
+            ...textStatements(db, 'program', recordId, 'other_tests', otherTestsLocal),
             auditInsert(db, {
               adminId,
               action: id === null ? 'create' : 'update',

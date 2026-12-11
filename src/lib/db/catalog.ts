@@ -4,6 +4,7 @@
  * rate and "Report a mistake". Same rules: published records only, indexed
  * reads (tests/unit/db/query-plans.test.ts), total years computed, never stored.
  */
+import { localRequirements } from '../requirements.ts';
 import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Lang } from '../../i18n/config.ts';
 import { daysBetween, isScholarshipOpen } from '../dates.ts';
@@ -230,7 +231,7 @@ export async function getUniversityPage(
       textRequest(outOf),
       { scholarship: [...uniWide, ...linked].map((s) => s.id) },
     ),
-    ['name'],
+    ['name', 'other_tests'],
   );
   const summaryOf = (row: (typeof own)[number]) => toSummary(row, self.university, null, texts);
 
@@ -244,7 +245,10 @@ export async function getUniversityPage(
       for (const d of preDurations) options.push(totalYears(d, p.durationYears));
       return {
         ...summaryOf(p),
-        requirements: p.requirements,
+        requirements: localRequirements(
+          p.requirements,
+          texts.get('program', p.id, 'other_tests', null),
+        ),
         shortestTotalYears: options.length > 0 ? Math.min(...options) : null,
         leadsTo: [],
       };
@@ -270,7 +274,10 @@ export async function getUniversityPage(
     );
     preYears.push({
       ...summaryOf(p),
-      requirements: p.requirements,
+      requirements: localRequirements(
+        p.requirements,
+        texts.get('program', p.id, 'other_tests', null),
+      ),
       shortestTotalYears: leadsTo[0]?.totalYears ?? null,
       leadsTo,
     });
@@ -285,7 +292,10 @@ export async function getUniversityPage(
       fromColleges.get(r.program.id) ??
       ({
         ...toSummary(r.program, r.university, r.college, texts),
-        requirements: r.program.requirements,
+        requirements: localRequirements(
+          r.program.requirements,
+          texts.get('program', r.program.id, 'other_tests', null),
+        ),
         shortestTotalYears: null,
         leadsTo: [],
       } satisfies ProgramListItem);
@@ -426,7 +436,7 @@ export async function getCollegePage(
       textRequest(own.map((program) => ({ program, ...self }))),
       textRequest(outOf),
     ),
-    ['name'],
+    ['name', 'other_tests'],
   );
 
   const items = own.map((p): ProgramListItem => {
@@ -448,7 +458,10 @@ export async function getCollegePage(
     );
     return {
       ...toSummary(p, null, self.college, texts),
-      requirements: p.requirements,
+      requirements: localRequirements(
+        p.requirements,
+        texts.get('program', p.id, 'other_tests', null),
+      ),
       shortestTotalYears: leadsTo[0]?.totalYears ?? null,
       leadsTo,
     };

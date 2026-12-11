@@ -3,6 +3,7 @@
  * index (tests/unit/db/query-plans.test.ts checks the plans). Total years of a
  * path are computed here from the two programs' durations, never stored.
  */
+import { localRequirements } from '../requirements.ts';
 import {
   and,
   asc,
@@ -989,7 +990,7 @@ async function loadProgramPage(
     mergeRequests(textRequest([row]), textRequest(linked), {
       scholarship: [...direct, ...viaUniversity].map((s) => s.id),
     }),
-    ['name'],
+    ['name', 'other_tests'],
   );
   const self = toSummary(program, row.university, row.college, texts);
 
@@ -1052,7 +1053,13 @@ async function loadProgramPage(
   );
 
   return {
-    program: { ...self, requirements: program.requirements },
+    program: {
+      ...self,
+      requirements: localRequirements(
+        program.requirements,
+        texts.get('program', program.id, 'other_tests', null),
+      ),
+    },
     paths,
     scholarships: found,
   };
