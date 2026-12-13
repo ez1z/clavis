@@ -12,6 +12,7 @@ import { rebuildSearchIndex } from '../src/lib/db/search-index.ts';
 import {
   cityCosts,
   countries,
+  documentSteps,
   currencyRates,
   pathwayColleges,
   pathways,
@@ -48,6 +49,7 @@ export async function loadDemoData(db: Db, data: DemoData): Promise<Record<strin
     db.delete(universities),
     db.delete(pathwayColleges),
     db.delete(cityCosts),
+    db.delete(documentSteps),
     db.delete(translations).where(inArray(translations.entityType, ENTITY_TYPES)),
   ];
 
@@ -108,6 +110,7 @@ export async function loadDemoData(db: Db, data: DemoData): Promise<Record<strin
     [scholarshipUniversities, data.scholarshipUniversities],
     [translations, data.translations],
     [cityCosts, data.cityCosts],
+    [documentSteps, data.documentSteps],
   ] as const;
   for (const [table, rows] of inserts) {
     for (const part of chunks<(typeof rows)[number]>([...rows], table)) {

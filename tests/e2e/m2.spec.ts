@@ -278,6 +278,15 @@ test.describe('With JavaScript off', () => {
     await expect(page.locator('.path-card .panel-0')).toBeHidden();
   });
 
+  test('Get your documents ready lists the country steps, unknowns said', async ({ page }) => {
+    await page.goto(PROGRAM);
+    const box = page.locator('section[aria-labelledby="documents-title"]');
+    await expect(box.getByRole('heading', { level: 2 })).toHaveText(msg('en', 'documents.title'));
+    await expect(box.locator('ol > li')).toHaveCount(2);
+    await expect(box.locator('ol > li').nth(1)).toContainText(msg('en', 'common.notConfirmed'));
+    await expect(box.getByRole('link', { name: msg('en', 'common.source') })).toHaveCount(2);
+  });
+
   test('Report a mistake validates and thanks', async ({ page }) => {
     await page.goto('/en/programs/demo-u1-business-administration');
     await page.getByRole('link', { name: msg('en', 'common.reportMistake') }).click();

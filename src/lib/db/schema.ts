@@ -171,6 +171,36 @@ export const cityCosts = sqliteTable(
   ],
 );
 
+/**
+ * "Get your documents ready": the steps a Turkmen school leaver takes to get
+ * the school certificate translated, legalized and recognized for one country,
+ * in order. Text columns are English; tk and ru are in `translations`
+ * (entity `country`, id = code, field `doc_step_<position>_<title|detail|place|time>`).
+ * A null `place` or `time` is shown as "Not confirmed".
+ */
+export const documentSteps = sqliteTable(
+  'document_steps',
+  {
+    countryCode: text('country_code')
+      .notNull()
+      .references(() => countries.code),
+    /** 1, 2, 3… in the order the student does them. */
+    position: integer('position').notNull(),
+    title: text('title').notNull(),
+    detail: text('detail').notNull(),
+    /** Where to do it, e.g. the office and its address. */
+    place: text('place'),
+    /** How long it takes, as the source says. */
+    time: text('time'),
+    lastChecked: text('last_checked').notNull(),
+    sourceUrl: text('source_url').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.countryCode, t.position] }),
+    check('document_steps_position', sql`${t.position} >= 1`),
+  ],
+);
+
 export const pathwayColleges = sqliteTable(
   'pathway_colleges',
   {

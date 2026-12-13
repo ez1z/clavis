@@ -1,0 +1,85 @@
+---
+import { getTranslations, type Lang } from '../i18n';
+import type { DocumentStep } from '../lib/db/catalog';
+import { formatDate } from '../lib/format';
+import Text from './Text.astro';
+
+/**
+ * "Get your documents ready": what a Turkmen school leaver does with the
+ * school certificate for one country, in order. A step's place or time that
+ * isn't confirmed says so; a country with no steps says that too.
+ */
+interface Props {
+  lang: Lang;
+  steps: DocumentStep[];
+}
+const { lang, steps } = Astro.props;
+const t = getTranslations(lang);
+---
+
+<section aria-labelledby="documents-title" class="card documents">
+  <h2 id="documents-title" class="section-title">
+    {t('documents.title')}
+  </h2>
+  {steps.length === 0 ? (
+    <p class="text-muted">{t('documents.none')}</p>
+  ) : (
+    <>
+      <p class="text-muted">{t('documents.intro')}</p>
+      <ol class="steps">
+        {steps.map((step) => (
+          <li>
+            <h3 class="text-title">
+              <Text value={step.title} lang={lang} />
+            </h3>
+            <p>
+              <Text value={step.detail} lang={lang} />
+            </p>
+            <dl class="facts">
+              <div>
+                <dt>{t('documents.where')}</dt>
+                <dd>
+                  {step.place ? <Text value={step.place} lang={lang} /> : t('common.notConfirmed')}
+                </dd>
+              </div>
+              <div>
+                <dt>{t('documents.time')}</dt>
+                <dd>
+                  {step.time ? <Text value={step.time} lang={lang} /> : t('common.notConfirmed')}
+                </dd>
+              </div>
+            </dl>
+            <p class="muted-note">
+              {t('common.lastChecked', { date: formatDate(lang, step.lastChecked) })}
+              {' · '}
+              <a href={step.sourceUrl} rel="noopener noreferrer" target="_blank">
+                {t('common.source')}
+              </a>
+            </p>
+          </li>
+        ))}
+      </ol>
+      <p class="muted-note">{t('documents.checkUniversity')}</p>
+    </>
+  )}
+</section>
+
+<style>
+  .documents {
+    gap: var(--space-3);
+    padding: var(--space-5);
+  }
+  .steps {
+    display: grid;
+    gap: var(--space-5);
+    margin: 0;
+    padding-inline-start: var(--space-5);
+  }
+  .steps li {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .steps p {
+    margin: 0;
+  }
+</style>
