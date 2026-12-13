@@ -11,6 +11,7 @@ import {
 import {
   countriesQuery,
   countriesWithProgramsQuery,
+  documentStepsQuery,
   scholarshipSearchQuery,
   studyLanguagesQuery,
 } from '../../../src/lib/db/catalog.ts';
@@ -114,6 +115,10 @@ describe('query plans use indexes', () => {
 
   test('countries for Home and the Country filter', async () => {
     expect(await fullScans(countriesQuery(t.db))).toEqual([]);
+  });
+
+  test('document steps for a program page', async () => {
+    expect(await fullScans(documentStepsQuery(t.db, 'HU'))).toEqual([]);
   });
 
   test('countries with programs for the Home tiles', async () => {

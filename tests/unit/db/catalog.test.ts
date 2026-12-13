@@ -9,6 +9,7 @@ import {
   getComparePage,
   getCountries,
   getCountriesWithPrograms,
+  getDocumentSteps,
   getLivingCost,
   getUniversityPage,
   searchScholarships,
@@ -137,6 +138,24 @@ describe('getUniversityPage', () => {
     expect(page?.bachelors).toEqual([]);
     expect(page?.university.name).toEqual({ text: 'Täze uniwersitet', fallback: false });
     expect(page?.university.countryName.fallback).toBe(false);
+  });
+});
+
+describe('getDocumentSteps', () => {
+  test("lists a country's steps in order, translated, with unknowns as null", async () => {
+    const steps = await getDocumentSteps(t.db, 'ru', 'HU');
+    expect(steps.map((s) => s.position)).toEqual([1, 2]);
+    expect(steps[0]?.title).toEqual({ text: 'Демо: нотариальная копия', fallback: false });
+    expect(steps[0]?.place).toEqual({ text: 'Демо нотариус', fallback: false });
+    expect(steps[0]?.time).toEqual({ text: '1 день', fallback: false });
+    // No Russian for step 2: English, marked as fallback; no place or time stays null.
+    expect(steps[1]?.title).toEqual({ text: 'Demo: embassy stamp', fallback: true });
+    expect(steps[1]?.place).toBeNull();
+    expect(steps[1]?.time).toBeNull();
+  });
+
+  test('is empty for a country with no steps', async () => {
+    expect(await getDocumentSteps(t.db, 'en', 'TR')).toEqual([]);
   });
 });
 

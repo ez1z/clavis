@@ -5,6 +5,7 @@ import Breadcrumb from '../../../components/Breadcrumb.astro';
 import CapFlag from '../../../components/CapFlag.astro';
 import CompareToggle from '../../../components/CompareToggle.astro';
 import DetailLayout from '../../../components/DetailLayout.astro';
+import DocumentSteps from '../../../components/DocumentSteps.astro';
 import Fact from '../../../components/Fact.astro';
 import FullCost from '../../../components/FullCost.astro';
 import MinistryBadge from '../../../components/MinistryBadge.astro';
@@ -20,6 +21,7 @@ import { getTranslations, isLang } from '../../../i18n';
 import AppShell from '../../../layouts/AppShell.astro';
 import {
   getCurrencyRate,
+  getDocumentSteps,
   getLivingCost,
   getUsdTmtRate,
   getVisaFees,
@@ -70,9 +72,13 @@ const rateNotes = [
   localRate ? currencyRateNote(t, lang, localRate) : null,
   money?.note && rate ? rateNote(t, lang, rate) : null,
 ].filter(Boolean);
-const [visa, living] = provider
-  ? await Promise.all([getVisaFees(db, lang, provider.countryCode), getLivingCost(db, provider)])
-  : [null, null];
+const [visa, living, documentSteps] = provider
+  ? await Promise.all([
+      getVisaFees(db, lang, provider.countryCode),
+      getLivingCost(db, provider),
+      getDocumentSteps(db, lang, provider.countryCode),
+    ])
+  : [null, null, []];
 const livingSource = living && {
   note: null,
   detail: livingCostDetail(t, lang, living),
@@ -297,6 +303,8 @@ const pathLabel = (path: PathOption) => {
           <Requirements lang={lang} requirements={p.requirements} />
         </div>
       </section>
+
+      <DocumentSteps lang={lang} steps={documentSteps} />
 
       <section aria-labelledby="scholarships-title">
         <h2 id="scholarships-title" class="section-title">

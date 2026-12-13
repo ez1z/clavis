@@ -21,6 +21,7 @@ import { addDays } from '../src/lib/dates.ts';
 import { COUNTRIES, TOPIC_NAMES } from '../src/lib/reference-data.ts';
 import type {
   cityCosts,
+  documentSteps,
   countries,
   currencyRates,
   pathwayColleges,
@@ -54,6 +55,7 @@ export interface DemoData {
   settings: Row<typeof settings>[];
   currencyRates: Row<typeof currencyRates>[];
   cityCosts: Row<typeof cityCosts>[];
+  documentSteps: Row<typeof documentSteps>[];
 }
 
 const source = (path: string) => `https://example.com/demo/${path}`;
@@ -769,6 +771,18 @@ export function buildDemoData(today: string): DemoData {
     ]),
   });
 
+  // Demo: Hungary has two document steps (the second with no confirmed place or time), the others none.
+  add('country', 'HU', 'doc_step_1_title', {
+    tk: 'Demo: notarius nusgasy',
+    ru: 'Демо: нотариальная копия',
+  });
+  add('country', 'HU', 'doc_step_1_detail', {
+    tk: 'Demo: şahadatnamanyň nusgasyny tassyklaň.',
+    ru: 'Демо: заверьте копию аттестата.',
+  });
+  add('country', 'HU', 'doc_step_1_place', { tk: 'Demo notarius', ru: 'Демо нотариус' });
+  add('country', 'HU', 'doc_step_1_time', { tk: '1 gün', ru: '1 день' });
+
   const topicNames = TOPIC_NAMES;
   const topicRows = TOPIC_SLUGS.map((slug, index) => ({ slug, sort: index + 1 }));
   for (const slug of TOPIC_SLUGS) add('topic', slug, 'name', topicNames[slug]);
@@ -793,6 +807,28 @@ export function buildDemoData(today: string): DemoData {
     currencyRates: [
       { code: 'GBP', perUsd: 0.8, rateDate: today },
       { code: 'EUR', perUsd: 0.9, rateDate: today },
+    ],
+    documentSteps: [
+      {
+        countryCode: 'HU',
+        position: 1,
+        title: 'Demo: notarized copy',
+        detail: 'Demo: get a notarized copy of the school certificate.',
+        place: 'Demo notary office',
+        time: '1 day',
+        lastChecked: checked,
+        sourceUrl: source('country-hu/documents-1'),
+      },
+      {
+        countryCode: 'HU',
+        position: 2,
+        title: 'Demo: embassy stamp',
+        detail: 'Demo: the embassy legalizes the copy.',
+        place: null,
+        time: null,
+        lastChecked: checked,
+        sourceUrl: source('country-hu/documents-2'),
+      },
     ],
     // Demo city estimates; Istanbul's university has its own figure, other cities none.
     cityCosts: [

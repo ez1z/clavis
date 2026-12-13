@@ -50,6 +50,7 @@ import {
   cityCosts,
   countries,
   currencyRates,
+  documentSteps,
   mistakeReports,
   pathwayColleges,
   programs,
@@ -772,6 +773,53 @@ export async function getVisaFees(db: Db, lang: Lang, code: string): Promise<Vis
     sourceUrl: row.visaFeeSourceUrl,
     rate,
   };
+}
+
+export interface DocumentStep {
+  position: number;
+  title: LocalText;
+  detail: LocalText;
+  /** Null = not confirmed. */
+  place: LocalText | null;
+  time: LocalText | null;
+  lastChecked: string;
+  sourceUrl: string;
+}
+
+const STEP_FIELDS = ['title', 'detail', 'place', 'time'] as const;
+const stepField = (position: number, field: (typeof STEP_FIELDS)[number]) =>
+  `doc_step_${position}_${field}`;
+
+/** One country's steps in order, read by the table's primary key. */
+export function documentStepsQuery(db: Db, code: string) {
+  return db
+    .select()
+    .from(documentSteps)
+    .where(eq(documentSteps.countryCode, code))
+    .orderBy(asc(documentSteps.position));
+}
+
+/** "Get your documents ready" for one country, in order. Empty when no steps are confirmed yet. */
+export async function getDocumentSteps(db: Db, lang: Lang, code: string): Promise<DocumentStep[]> {
+  const rows = await documentStepsQuery(db, code);
+  if (rows.length === 0) return [];
+  const texts = await loadTexts(
+    db,
+    lang,
+    { country: [code] },
+    rows.flatMap((row) => STEP_FIELDS.map((field) => stepField(row.position, field))),
+  );
+  const get = (position: number, field: (typeof STEP_FIELDS)[number], base: string | null) =>
+    base === null ? null : texts.get('country', code, stepField(position, field), base);
+  return rows.map((row) => ({
+    position: row.position,
+    title: get(row.position, 'title', row.title) ?? { text: row.title, fallback: false },
+    detail: get(row.position, 'detail', row.detail) ?? { text: row.detail, fallback: false },
+    place: get(row.position, 'place', row.place),
+    time: get(row.position, 'time', row.time),
+    lastChecked: row.lastChecked,
+    sourceUrl: row.sourceUrl,
+  }));
 }
 
 export interface LivingCost {
