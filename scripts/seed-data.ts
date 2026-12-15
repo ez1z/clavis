@@ -21,6 +21,7 @@ import { addDays } from '../src/lib/dates.ts';
 import { COUNTRIES, TOPIC_NAMES } from '../src/lib/reference-data.ts';
 import type {
   cityCosts,
+  cityFacts,
   documentSteps,
   countries,
   currencyRates,
@@ -36,7 +37,15 @@ import type {
   translations,
   universities,
 } from '../src/lib/db/schema.ts';
-import { TOPIC_SLUGS, type DocumentCode } from '../src/lib/db/values.ts';
+import {
+  TOPIC_SLUGS,
+  type CitySize,
+  type Climate,
+  type DocumentCode,
+  type SafetyLevel,
+  type StudentLife,
+  type TurkmenPresence,
+} from '../src/lib/db/values.ts';
 
 type Row<T extends { $inferInsert: unknown }> = T['$inferInsert'];
 type TranslationRow = Row<typeof translations>;
@@ -55,6 +64,7 @@ export interface DemoData {
   settings: Row<typeof settings>[];
   currencyRates: Row<typeof currencyRates>[];
   cityCosts: Row<typeof cityCosts>[];
+  cityFacts: Row<typeof cityFacts>[];
   documentSteps: Row<typeof documentSteps>[];
 }
 
@@ -72,7 +82,16 @@ function requirements(
   ieltsMin: number | null,
   extra: Partial<ProgramRequirements> = {},
 ): ProgramRequirements {
-  return { ieltsMin, otherTests: [], documents: BASIC_DOCUMENTS, ...extra };
+  return {
+    ieltsMin,
+    toeflMin: null,
+    duolingoMin: null,
+    satMin: null,
+    gradeMin5: null,
+    otherTests: [],
+    documents: BASIC_DOCUMENTS,
+    ...extra,
+  };
 }
 
 /** Names of programs in Turkmen and Russian, keyed by the English name. */
@@ -154,6 +173,40 @@ export function buildDemoData(today: string): DemoData {
     ...extra,
   });
 
+  interface FactValues {
+    size?: CitySize;
+    climate?: Climate;
+    safety?: SafetyLevel;
+    studentLife?: StudentLife;
+    turkmenStudents?: TurkmenPresence;
+  }
+  /** A city facts row: each given fact with its own demo source and date. */
+  const cityFactsRow = (
+    countryCode: string,
+    city: string,
+    facts: FactValues,
+  ): Row<typeof cityFacts> => {
+    const row: Record<string, string> = { countryCode, city };
+    for (const [key, value] of Object.entries(facts)) {
+      row[key] = value;
+      row[`${key}SourceUrl`] = source(`city/${city.toLowerCase()}/${key}`);
+      row[`${key}LastChecked`] = checked;
+    }
+    return row as Row<typeof cityFacts>;
+  };
+
+  /** Demo admission level: all four columns together, as the admin form saves them. */
+  const admission = (
+    level: 'open' | 'competitive' | 'very_competitive',
+    basis: string,
+    path: string,
+  ) => ({
+    competitiveness: level,
+    competitivenessBasis: `Demo: ${basis}`,
+    competitivenessSourceUrl: source(path),
+    competitivenessLastChecked: checked,
+  });
+
   const universityRows = [
     uni(1, 'TR', 'Istanbul', {
       ministryStatus: 'approved',
@@ -165,13 +218,22 @@ export function buildDemoData(today: string): DemoData {
       livingCostCurrency: 'USD',
       livingCostLastChecked: checked,
       livingCostSourceUrl: source('university-1/living'),
+      ...admission(
+        'open',
+        'most applicants with a school certificate are admitted',
+        'university-1/admission',
+      ),
     }),
     uni(2, 'TR', 'Ankara', {
       ministryStatus: 'approved',
       ministryBasis: 'THE World University Rankings: 600',
       rankingThe: 600,
+      ...admission('open', 'admission by school certificate', 'university-2/admission'),
     }),
-    uni(3, 'TR', 'Izmir', { ministryStatus: 'not_listed' }),
+    uni(3, 'TR', 'Izmir', {
+      ministryStatus: 'not_listed',
+      ...admission('open', 'admission by school certificate', 'university-3/admission'),
+    }),
     uni(4, 'RU', 'Moscow', {
       ministryStatus: 'approved',
       ministryBasis: 'QS World University Rankings: 300',
@@ -190,11 +252,13 @@ export function buildDemoData(today: string): DemoData {
       ministryStatus: 'approved',
       ministryBasis: 'QS World University Rankings: 50',
       rankingQs: 50,
+      ...admission('very_competitive', 'acceptance rate 9%', 'university-7/admission'),
     }),
     uni(8, 'GB', 'Leeds', {
       ministryStatus: 'approved',
       ministryBasis: 'QS World University Rankings: 100',
       rankingQs: 100,
+      ...admission('competitive', 'acceptance rate 35%', 'university-8/admission'),
     }),
     // Not published: neither it nor its programs may appear anywhere.
     uni(9, 'HU', 'Debrecen', { ministryStatus: 'approved', rankingQs: 700, published: false }),
@@ -272,7 +336,7 @@ export function buildDemoData(today: string): DemoData {
       tuitionPerYearUsd: 7000,
       applicationDeadline: day(60),
       intakes: [9],
-      requirements: requirements(6.5, { otherTests: [{ name: 'SAT', min: '1200' }] }),
+      requirements: requirements(6.5, { satMin: 1200 }),
       preYearRequired: 'unknown',
     }),
     program(103, 'demo-u1-medicine', atUniversity(1), {
@@ -290,6 +354,11 @@ export function buildDemoData(today: string): DemoData {
         documents: [...BASIC_DOCUMENTS, 'medical_certificate'],
       }),
       preYearRequired: 'yes',
+      ...admission(
+        'competitive',
+        'medicine takes few international students',
+        'program-103/admission',
+      ),
     }),
     program(104, 'demo-u1-turkish-language-year', atUniversity(1), {
       level: 'language',
@@ -486,6 +555,7 @@ export function buildDemoData(today: string): DemoData {
       applicationDeadline: day(100),
       intakes: [9],
       requirements: requirements(7, {
+        gradeMin5: 4.5,
         documents: [...BASIC_DOCUMENTS, 'recommendation_letter', 'application_fee'],
       }),
       preYearRequired: 'yes',
@@ -829,6 +899,29 @@ export function buildDemoData(today: string): DemoData {
         lastChecked: checked,
         sourceUrl: source('country-hu/documents-2'),
       },
+    ],
+    // Demo city facts; London, Moscow, Kazan, Izmir, Manchester and Leeds have none ("Not confirmed").
+    cityFacts: [
+      cityFactsRow('TR', 'Istanbul', {
+        size: 'big',
+        climate: 'mild',
+        safety: 'medium',
+        studentLife: 'lively',
+        turkmenStudents: 'many',
+      }),
+      cityFactsRow('TR', 'Ankara', {
+        size: 'big',
+        climate: 'cold_winters',
+        safety: 'lower_concern',
+        studentLife: 'some',
+        turkmenStudents: 'some',
+      }),
+      // Only some facts confirmed: the rest show "Not confirmed".
+      cityFactsRow('HU', 'Budapest', {
+        size: 'big',
+        safety: 'lower_concern',
+        turkmenStudents: 'few',
+      }),
     ],
     // Demo city estimates; Istanbul's university has its own figure, other cities none.
     cityCosts: [

@@ -1,0 +1,45 @@
+---
+/**
+ * Find my match step pages: no bottom bar and no footer, so the
+ * question has the screen. Top row: Back (a plain link), the progress bar
+ * and "3 / 11". On desktop the step sits in a centred card.
+ */
+import '../styles/match.css';
+import Icon from '../components/Icon.astro';
+import { getTranslations, type Lang } from '../i18n';
+import BaseLayout from './BaseLayout.astro';
+
+interface Props {
+  lang: Lang;
+  title: string;
+  backHref: string;
+  /** Position on this path, from 1. */
+  n: number;
+  total: number;
+}
+
+const { lang, title, backHref, n, total } = Astro.props;
+const t = getTranslations(lang);
+const progress = t('match.progress', { n: String(n), total: String(total) });
+---
+
+<BaseLayout lang={lang} title={title} noindex>
+  <a class="match-skip-link" href="#main">
+    {t('a11y.skipToContent')}
+  </a>
+  <div class="match-page">
+    <header class="match-top">
+      <a class="match-back" href={backHref}>
+        <Icon name="back" />
+        <span class="visually-hidden">{t('match.back')}</span>
+      </a>
+      <progress class="match-progress" max={total} value={n} aria-label={progress}></progress>
+      <span class="match-count" aria-hidden="true">
+        {n} / {total}
+      </span>
+    </header>
+    <main id="main" class="match-main">
+      <slot />
+    </main>
+  </div>
+</BaseLayout>

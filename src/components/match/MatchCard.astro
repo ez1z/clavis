@@ -1,0 +1,140 @@
+---
+/**
+ * One ranked program: Ministry badge, the chance pill (a
+ * <details>, so it opens with a tap, the keyboard or without JavaScript, and
+ * says how the chance was worked out), name and university, up to three
+ * reasons, a line of confirmed city facts, cost and path, warnings, Save.
+ */
+import Fact from '../Fact.astro';
+import Icon from '../Icon.astro';
+import MinistryBadge from '../MinistryBadge.astro';
+import Save from '../Save.astro';
+import Text from '../Text.astro';
+import { getTranslations, type Lang, type MessageKey } from '../../i18n';
+import { formatDate, formatNumber, formatUsd, type UsdTmtRate } from '../../lib/format';
+import type { MatchAnswers } from '../../lib/match/answers';
+import type { ScoredProgram } from '../../lib/match/score';
+import { listText, reasonLabel, tuitionText, warningLabel, yearsText } from '../../lib/view';
+
+interface Props {
+  lang: Lang;
+  scored: ScoredProgram;
+  answers: MatchAnswers;
+  rate: UsdTmtRate | null;
+  /** Home's compact card has no Save (islands don't hydrate in fetched HTML). */
+  save?: boolean;
+}
+
+const { lang, scored, answers, rate, save = true } = Astro.props;
+const t = getTranslations(lang);
+const { candidate: c, chance, path, reasons, warnings } = scored;
+const p = c.program;
+const money = tuitionText(t, lang, p, rate);
+const level = c.competitiveness;
+
+// How the chance was worked out.
+const profile = [
+  answers.grade5 !== null
+    ? t('match.chance.grade', { grade: formatNumber(lang, answers.grade5) })
+    : null,
+  answers.tests.sat !== undefined
+    ? t('match.chance.sat', { sat: String(answers.tests.sat) })
+    : null,
+].filter((s): s is string => s !== null);
+const levelText = level ? t(`admission.${level.level}`) : '';
+const explain = !level
+  ? t('match.chance.unknownExplain')
+  : profile.length === 0
+    ? t('match.chance.noScores', { level: levelText })
+    : t(`match.chance.explain.${answers.role}`, {
+        profile: listText(lang, profile),
+        level: levelText,
+      });
+
+// Confirmed city facts only; a fact nobody checked is left out of the line.
+// Facts already given as reasons above aren't repeated.
+const city = [
+  c.city.size && !reasons.includes('big_city') && !reasons.includes('small_city')
+    ? t(`match.city.${c.city.size.value}` as MessageKey)
+    : null,
+  c.city.climate ? t(`match.city.${c.city.climate.value}` as MessageKey) : null,
+  c.city.studentLife ? t(`city.studentLife.${c.city.studentLife.value}`) : null,
+  c.city.turkmenStudents && !reasons.includes('turkmen')
+    ? t(`city.turkmen.${c.city.turkmenStudents.value}`)
+    : null,
+].filter((s): s is string => s !== null);
+
+const pathText =
+  path.kind === 'pathway'
+    ? t('match.card.pathYears', {
+        pre: formatNumber(lang, path.totalYears - p.durationYears),
+        bachelor: formatNumber(lang, p.durationYears),
+        total: formatNumber(lang, path.totalYears),
+      })
+    : yearsText(t, path.totalYears);
+const shownWarnings = warnings.filter((w) => w.code !== 'chance_unknown');
+---
+
+<article class="card match-card">
+  <div class="match-card-top">
+    {p.provider.ministryStatus && <MinistryBadge lang={lang} status={p.provider.ministryStatus} />}
+    <details class:list={['match-chance', `match-chance-${chance}`]}>
+      <summary>{t(`match.chance.${chance}`)}</summary>
+      <div class="match-chance-panel">
+        <p>{explain}</p>
+        {level && (
+          <>
+            <p>{t('match.chance.basis', { basis: level.basis })}</p>
+            <p class="text-small text-muted">
+              {t('common.lastChecked', { date: formatDate(lang, level.lastChecked) })} ·{' '}
+              <a href={level.sourceUrl} rel="noopener noreferrer" target="_blank">
+                {t('common.source')}
+              </a>
+            </p>
+          </>
+        )}
+      </div>
+    </details>
+  </div>
+  <h3 class="card-title">
+    <a href={`/${lang}/programs/${p.slug}`}>
+      <Text value={p.name} lang={lang} />
+    </a>
+  </h3>
+  <p class="provider text-small text-muted">
+    <Text value={p.provider.name} lang={lang} label={false} /> · {p.provider.city},{' '}
+    <Text value={p.provider.countryName} lang={lang} label={false} />
+  </p>
+  {reasons.length > 0 && (
+    <ul class="match-reasons">
+      {reasons.map((code) => (
+        <li>
+          <Icon name="check" />
+          {reasonLabel(t, code, { language: p.languageOfStudy, lang })}
+        </li>
+      ))}
+    </ul>
+  )}
+  {city.length > 0 && <p class="match-city text-small">{city.join(' · ')}</p>}
+  <dl class="facts">
+    <Fact term={t('summary.tuition')} note={money?.note}>
+      {money ? t('common.perYear', { amount: money.main }) : t('common.costNotConfirmed')}
+    </Fact>
+    {c.firstYearUsd !== null && (
+      <Fact term={t('match.card.firstYear')} note={t('match.card.firstYearNote')}>
+        {formatUsd(lang, c.firstYearUsd)}
+      </Fact>
+    )}
+    <Fact term={t('match.card.path')}>{pathText}</Fact>
+  </dl>
+  {shownWarnings.length > 0 && (
+    <p class="match-warnings text-small">
+      {shownWarnings.map((w) => warningLabel(t, w)).join(' · ')}
+    </p>
+  )}
+  {save && (
+    <div class="match-card-actions">
+      <Save lang={lang} type="program" id={p.id} />
+    </div>
+  )}
+</article>

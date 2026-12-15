@@ -23,11 +23,47 @@ export function otherTestsText(tests: OtherTests): string {
   return tests.map((t) => (t.min ? `${t.name}: ${t.min}` : t.name)).join('\n');
 }
 
+const MINIMUM_KEYS = ['toeflMin', 'duolingoMin', 'satMin', 'gradeMin5'] as const;
+
+/**
+ * Requirements saved before migration 0014 may lack the four minimums; they
+ * read as null ("none or not confirmed"). Complete rows are returned as they are.
+ */
+export function withMinimums(
+  requirements: Omit<ProgramRequirements, (typeof MINIMUM_KEYS)[number]> &
+    Partial<ProgramRequirements>,
+): ProgramRequirements {
+  if (MINIMUM_KEYS.every((key) => key in requirements)) {
+    return requirements as ProgramRequirements;
+  }
+  return {
+    ...requirements,
+    toeflMin: requirements.toeflMin ?? null,
+    duolingoMin: requirements.duolingoMin ?? null,
+    satMin: requirements.satMin ?? null,
+    gradeMin5: requirements.gradeMin5 ?? null,
+  };
+}
+
+export type MinimumTest = 'toefl' | 'duolingo' | 'sat' | 'grade';
+
+/** The set minimums, in the order the program page lists them. */
+export function minimumLines(r: ProgramRequirements): { test: MinimumTest; min: number }[] {
+  const lines: [MinimumTest, number | null][] = [
+    ['toefl', r.toeflMin],
+    ['duolingo', r.duolingoMin],
+    ['sat', r.satMin],
+    ['grade', r.gradeMin5],
+  ];
+  return lines.flatMap(([test, min]) => (min === null ? [] : [{ test, min }]));
+}
+
 /** The requirements with the other tests in the page language, when they're translated. */
 export function localRequirements(
-  requirements: ProgramRequirements,
+  stored: ProgramRequirements,
   translated: { text: string; fallback: boolean } | null,
 ): ProgramRequirements {
+  const requirements = withMinimums(stored);
   if (!translated || translated.fallback) return requirements;
   const otherTests = parseOtherTests(translated.text);
   return otherTests.length > 0 ? { ...requirements, otherTests } : requirements;

@@ -1,0 +1,32 @@
+---
+/** "Universities in your matches": who teaches the matched programs, most matches first. */
+import Text from '../Text.astro';
+import { getTranslations, type Lang } from '../../i18n';
+import type { UniversityInMatches } from '../../lib/match/results';
+
+interface Props {
+  lang: Lang;
+  universities: UniversityInMatches[];
+}
+
+const { lang, universities } = Astro.props;
+const t = getTranslations(lang);
+const href = (u: UniversityInMatches) =>
+  `/${lang}/${u.provider.type === 'college' ? 'colleges' : 'universities'}/${u.provider.slug}`;
+---
+
+<section class="match-universities" aria-labelledby="match-universities-title">
+  <h2 id="match-universities-title">{t('match.results.universities')}</h2>
+  <ul>
+    {universities.map((u) => (
+      <li>
+        <a href={href(u)}>
+          <Text value={u.provider.name} lang={lang} />
+        </a>
+        <span class="text-muted">
+          {u.provider.city} · {t('match.results.count', { n: u.count })}
+        </span>
+      </li>
+    ))}
+  </ul>
+</section>

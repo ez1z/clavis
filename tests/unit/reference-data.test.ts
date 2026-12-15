@@ -7,7 +7,7 @@ let t: TestDb;
 beforeAll(async () => {
   // An empty database, as production starts: migrations only, no demo seed.
   t = await createTestDb({ seed: false });
-});
+}, 60_000);
 afterAll(() => t.dispose());
 
 const load = () => t.d1.batch(referenceStatements().map((s) => t.d1.prepare(s)));

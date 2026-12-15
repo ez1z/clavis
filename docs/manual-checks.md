@@ -308,3 +308,23 @@ Needs a person, after the first deploy (DEPLOY.md):
    Performance 90+ and first content in under 2 seconds on every page it lists.
 9. **Restore drill**: restore last night's R2 backup into a new database
    (DEPLOY.md step 10) and open a few pages against it before trusting it.
+
+## Find my match
+
+1. **In the Telegram Mini App**: open the bot, Home → Find your match → walk
+   both paths (I know my major / Not sure yet) to the results. Telegram's Back
+   button goes to the previous question with its answer still picked; the
+   bottom bar is hidden on the questions and back on the results.
+2. **Phone without JavaScript** (or a slow phone before it loads): every
+   question, Back and the results work; closing the browser forgets the
+   answers.
+3. **Returning visitor**: answer once, close the browser, open
+   `/tk/match`: "See my matches" brings the results back; Home shows the top
+   three.
+4. **Shared phone**: signed in, answer, sign out: `/tk/match` offers nothing.
+5. **Words**: Eziz reads every new tk and ru line (questions, options, reasons,
+   chance explanations, majors table in `src/lib/match/interests.ts`) and fixes
+   what reads wrong.
+6. **Admission levels**: before admins rely on the suggestion, check a few
+   universities' acceptance rates against their official pages, and that the
+   "Very competitive" ones are really out of reach for a 4.0 average.

@@ -1,0 +1,54 @@
+---
+import { getTranslations, type Lang, type MessageKey } from '../i18n';
+import type { CityFactsView, Sourced } from '../lib/db/queries';
+import { formatDate } from '../lib/format';
+import Fact from './Fact.astro';
+
+/**
+ * "The city": size, climate, safety, student life and Turkmen students, each
+ * with its own Last checked and Source. A fact nobody confirmed says so.
+ */
+interface Props {
+  lang: Lang;
+  city: CityFactsView;
+}
+const { lang, city } = Astro.props;
+const t = getTranslations(lang);
+
+const rows: [MessageKey, string, Sourced<string> | null][] = [
+  ['city.size', 'city.size', city.size],
+  ['city.climate', 'city.climate', city.climate],
+  ['city.safety', 'city.safety', city.safety],
+  ['city.studentLife', 'city.studentLife', city.studentLife],
+  ['city.turkmen', 'city.turkmen', city.turkmenStudents],
+];
+---
+
+<section class="city-facts" aria-labelledby="city-facts-title">
+  <h3 id="city-facts-title" class="text-title">
+    {t('city.title')}
+  </h3>
+  <dl class="facts">
+    {rows.map(([term, prefix, fact]) => (
+      <Fact term={t(term)}>
+        {fact ? t(`${prefix}.${fact.value}` as MessageKey) : t('common.notConfirmed')}
+        {fact && (
+          <span class="note">
+            {t('common.lastChecked', { date: formatDate(lang, fact.lastChecked) })}
+            {' · '}
+            <a href={fact.sourceUrl} rel="noopener noreferrer" target="_blank">
+              {t('common.source')}
+            </a>
+          </span>
+        )}
+      </Fact>
+    ))}
+  </dl>
+</section>
+
+<style>
+  .city-facts {
+    display: grid;
+    gap: var(--space-3);
+  }
+</style>

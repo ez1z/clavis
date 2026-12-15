@@ -516,3 +516,16 @@ const email = isPlaceholderEmail(signedIn.user.email) ? null : signedIn.user.ema
     color: var(--on-brand);
   }
 </style>
+
+<script>
+  // Signing out or deleting the account also forgets the Find my match answers
+  // kept on this device, so the next person here doesn't see them.
+  import { forgetAnswers } from '../../../islands/account-client';
+
+  for (const form of document.querySelectorAll<HTMLFormElement>('form')) {
+    const intent = form.querySelector<HTMLInputElement>('input[name="intent"]')?.value;
+    if (intent === 'sign-out' || intent === 'delete') {
+      form.addEventListener('submit', () => forgetAnswers());
+    }
+  }
+</script>

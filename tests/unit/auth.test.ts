@@ -15,10 +15,13 @@ import {
 } from '../../src/lib/auth/telegram-plugin.ts';
 import { signInitData, signLoginWidget } from '../../src/lib/auth/telegram.ts';
 import {
+  answersSchema,
   deleteAccount,
   ensureProfile,
   isSaved,
+  ownerTag,
   parsePendingAction,
+  setQuiz,
   setSaved,
 } from '../../src/lib/account.ts';
 import { emailAvailable, type Mail } from '../../src/lib/email.ts';
@@ -406,6 +409,40 @@ describe('saved items', () => {
     expect(await setSaved(t.db, userId, { type: 'scholarship', id: 999 }, true)).toBe('notFound');
     expect(await setSaved(t.db, userId, { type: 'program', id: 101 }, false)).toBe('ok');
     expect(await isSaved(t.db, userId, { type: 'program', id: 101 })).toBe(false);
+  });
+});
+
+describe('Find my match answers on the profile', () => {
+  test('v2 answers are kept; v1 quick-question answers are converted; junk is refused', async () => {
+    const me = await session(await signInWithEmail('answers@mail.test'));
+    const userId = me?.user.id ?? '';
+    await ensureProfile(t.db, userId, 'en');
+    const v1 = answersSchema.safeParse({
+      countries: ['TR'],
+      field: 'law',
+      budgetPerYearUsd: 5000,
+      englishTest: null,
+    });
+    expect(v1.success && v1.data).toMatchObject({ version: 2, fields: ['law'], budgetUsd: 5000 });
+    if (!v1.success) return;
+    await setQuiz(t.db, userId, v1.data);
+    const profile = await ensureProfile(t.db, userId, 'en');
+    expect(profile.quiz).toMatchObject({ version: 2, countries: ['TR'] });
+    expect(answersSchema.safeParse({ version: 2, role: 'student', grade5: 4.5 }).success).toBe(
+      true,
+    );
+    expect(answersSchema.safeParse({ version: 2, role: 'student', grade5: 8 }).success).toBe(false);
+    expect(answersSchema.safeParse('quiz').success).toBe(false);
+  });
+});
+
+describe('answers owner tag', () => {
+  test('the same for one account, different for another, and never the id itself', async () => {
+    const a = await ownerTag('user-123');
+    expect(a).toBe(await ownerTag('user-123'));
+    expect(a).not.toBe(await ownerTag('user-124'));
+    expect(a).not.toContain('user-123');
+    expect(a).toMatch(/^[0-9a-f]{24}$/);
   });
 });
 

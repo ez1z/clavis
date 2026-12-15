@@ -1,0 +1,75 @@
+---
+/**
+ * One question as a form that posts to its own URL: section
+ * label, the question as the fieldset's legend (an h1), a hint, the error
+ * summary after a failed submit, the answers (slot), then Next and, on
+ * optional steps, Skip.
+ */
+import { getTranslations, type Lang } from '../../i18n';
+
+export interface StepError {
+  /** Id of the field the summary links to. */
+  href: string;
+  message: string;
+}
+
+interface Props {
+  lang: Lang;
+  action: string;
+  section: string;
+  question: string;
+  hint?: string | undefined;
+  hintId: string;
+  /** An error about the whole group of answers, shown under the hint. */
+  groupError?: string | undefined;
+  errors: StepError[];
+  last: boolean;
+  optional: boolean;
+}
+
+const { lang, action, section, question, hint, hintId, groupError, errors, last, optional } =
+  Astro.props;
+const t = getTranslations(lang);
+---
+
+<form method="post" action={action} class="match-form" novalidate>
+  {errors.length > 0 && (
+    <div class="match-errors" role="alert" tabindex="-1">
+      <h2 class="match-errors-title">{t('match.errorTitle')}</h2>
+      <ul>
+        {errors.map((e) => (
+          <li>
+            <a href={e.href}>{e.message}</a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )}
+  <fieldset class="match-question">
+    <legend>
+      <span class="match-section">{section}</span>
+      <h1 class="match-title">{question}</h1>
+    </legend>
+    {hint && (
+      <p id={hintId} class="match-hint">
+        {hint}
+      </p>
+    )}
+    {groupError && (
+      <p id="m-group-error" class="form-error">
+        {groupError}
+      </p>
+    )}
+    <slot />
+  </fieldset>
+  <div class="match-actions">
+    <button class="button match-next" type="submit">
+      {last ? t('match.finish') : t('match.next')}
+    </button>
+    {optional && (
+      <button class="button button-quiet match-skip" type="submit" name="intent" value="skip">
+        {t('match.skip')}
+      </button>
+    )}
+  </div>
+</form>

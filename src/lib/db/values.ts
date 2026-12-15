@@ -42,6 +42,22 @@ export type Field = (typeof FIELDS)[number];
 export const TRI_STATES = ['yes', 'no', 'unknown'] as const;
 export type TriState = (typeof TRI_STATES)[number];
 
+/** City facts (`city_facts`), for Find my match and the university page. */
+export const CITY_SIZES = ['big', 'city', 'small_town'] as const;
+export type CitySize = (typeof CITY_SIZES)[number];
+export const CLIMATES = ['cold_winters', 'mild', 'hot'] as const;
+export type Climate = (typeof CLIMATES)[number];
+export const SAFETY_LEVELS = ['lower_concern', 'medium', 'higher_concern'] as const;
+export type SafetyLevel = (typeof SAFETY_LEVELS)[number];
+export const STUDENT_LIFE = ['lively', 'some', 'quiet'] as const;
+export type StudentLife = (typeof STUDENT_LIFE)[number];
+export const TURKMEN_PRESENCE = ['many', 'some', 'few'] as const;
+export type TurkmenPresence = (typeof TURKMEN_PRESENCE)[number];
+
+/** How hard admission is, set by an admin from a source (universities, programs). */
+export const COMPETITIVENESS = ['open', 'competitive', 'very_competitive'] as const;
+export type Competitiveness = (typeof COMPETITIVENESS)[number];
+
 export const COVERAGES = ['full', 'partial'] as const;
 export type Coverage = (typeof COVERAGES)[number];
 

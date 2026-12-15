@@ -9,13 +9,19 @@
  */
 import { z } from 'zod';
 import {
+  CITY_SIZES,
+  CLIMATES,
+  COMPETITIVENESS,
   COVERAGES,
   COVERS,
   DOCUMENTS,
   FIELDS,
   MINISTRY_STATUSES,
   PROGRAM_LEVELS,
+  SAFETY_LEVELS,
+  STUDENT_LIFE,
   TRI_STATES,
+  TURKMEN_PRESENCE,
   UNIVERSITY_TYPES,
 } from '../db/values.ts';
 
@@ -69,6 +75,45 @@ const recordFacts = {
     .describe('When the facts were checked. Defaults to the import day.'),
 };
 
+const admission = z
+  .object({
+    level: z.enum(COMPETITIVENESS),
+    basis: text(200).describe('What the level rests on, e.g. "Acceptance rate 9%".'),
+    source_url: url.describe('The page the basis is published on.'),
+    last_checked: date.optional().describe('Defaults to the import day.'),
+  })
+  .strict()
+  .optional()
+  .describe(
+    'How hard admission is, only from a published source. Leave out when not confirmed: ' +
+      'rankings alone are not a source.',
+  );
+
+/** One city fact: its value, the page it comes from and when that was checked. */
+const fact = <T extends readonly [string, ...string[]]>(values: T) =>
+  z
+    .object({
+      value: z.enum(values),
+      source_url: url,
+      last_checked: date.optional().describe('Defaults to the import day.'),
+    })
+    .strict()
+    .optional();
+
+export const cityFactsRecord = z
+  .object({
+    country,
+    city: text(120).describe('Spelled exactly as on the universities in that city.'),
+    size: fact(CITY_SIZES),
+    climate: fact(CLIMATES),
+    safety: fact(SAFETY_LEVELS),
+    student_life: fact(STUDENT_LIFE),
+    turkmen_students: fact(TURKMEN_PRESENCE).describe(
+      'How many students from Turkmenistan study there. Leave out when no source says.',
+    ),
+  })
+  .strict();
+
 export const universityRecord = z
   .object({
     slug,
@@ -94,6 +139,7 @@ export const universityRecord = z
       })
       .strict()
       .optional(),
+    admission,
     ...recordFacts,
   })
   .strict();
@@ -156,6 +202,16 @@ export const programRecord = z
     requirements: z
       .object({
         ielts_min: z.number().min(0).max(9).nullable().optional(),
+        toefl_min: z.int().min(0).max(120).nullable().optional().describe('TOEFL iBT.'),
+        duolingo_min: z.int().min(10).max(160).nullable().optional(),
+        sat_min: z.int().min(400).max(1600).nullable().optional(),
+        grade_min: z
+          .number()
+          .min(2)
+          .max(5)
+          .nullable()
+          .optional()
+          .describe('School grade average on the 5-point scale of Turkmenistan.'),
         other_tests: z
           .array(z.object({ name: text(60), min: text(60).nullable().optional() }).strict())
           .max(10)
@@ -164,6 +220,9 @@ export const programRecord = z
       })
       .strict()
       .optional(),
+    admission: admission.describe(
+      "Only when this program is harder (or easier) to get into than the university's level.",
+    ),
     ...recordFacts,
   })
   .strict();
@@ -215,6 +274,14 @@ export const recordsFile = z
     programs: z.array(programRecord).max(10000).default([]),
     pathways: z.array(pathwayRecord).max(10000).default([]),
     scholarships: z.array(scholarshipRecord).max(2000).default([]),
+    city_facts: z
+      .array(cityFactsRecord)
+      .max(2000)
+      .default([])
+      .describe(
+        'What cities are like. Only cities with no facts in Clavis yet; each fact is shown ' +
+          'with its source on the university pages in that city.',
+      ),
   })
   .strict();
 
@@ -224,6 +291,7 @@ export type CollegeRecord = z.infer<typeof collegeRecord>;
 export type ProgramRecord = z.infer<typeof programRecord>;
 export type PathwayRecord = z.infer<typeof pathwayRecord>;
 export type ScholarshipRecord = z.infer<typeof scholarshipRecord>;
+export type CityFactsRecord = z.infer<typeof cityFactsRecord>;
 
 /** docs/records.schema.json */
 export function recordsJsonSchema(): Record<string, unknown> {

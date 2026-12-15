@@ -1,0 +1,46 @@
+---
+/**
+ * HTML fragment of the top matches for Home's card (no layout). The island
+ * POSTs `{ answers, limit }` as JSON: answers never go in a URL (they include
+ * grades). Personal, so never cached; out of search engines.
+ */
+import { z } from 'zod';
+import MatchResultsBody from '../../../components/match/MatchResultsBody.astro';
+import { isLang } from '../../../i18n';
+import { getUsdTmtRate } from '../../../lib/db/catalog';
+import { matchAnswersSchema, type MatchAnswers } from '../../../lib/match/answers';
+import { candidateCache } from '../../../lib/match/flow';
+import { findMatchResults } from '../../../lib/match/results';
+import { HOME_MATCHES } from '../../../lib/match/tuning';
+import { getDb, today } from '../../../lib/server';
+
+export const prerender = false;
+export const partial = true;
+
+const { lang } = Astro.params;
+if (!isLang(lang) || Astro.request.method !== 'POST') {
+  return new Response(null, { status: 404, headers: { 'Cache-Control': 'private, no-store' } });
+}
+const body = z
+  .object({ answers: matchAnswersSchema, limit: z.int().min(1).max(HOME_MATCHES) })
+  .safeParse(await Astro.request.json().catch(() => null));
+if (!body.success) {
+  return new Response(null, { status: 400, headers: { 'Cache-Control': 'private, no-store' } });
+}
+// Zod marks optional keys `| undefined`; parsed answers never hold one.
+const answers = body.data.answers as MatchAnswers;
+const db = getDb();
+const [results, rate] = await Promise.all([
+  findMatchResults(db, answers, {
+    lang,
+    today: today(),
+    pageSize: body.data.limit,
+    ...(await candidateCache(Astro.url)),
+  }),
+  getUsdTmtRate(db),
+]);
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+---
+
+<MatchResultsBody lang={lang} answers={answers} results={results} rate={rate} compact />

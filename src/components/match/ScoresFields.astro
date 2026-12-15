@@ -1,0 +1,108 @@
+---
+/**
+ * Tests and grades (step 6): a switch (a real checkbox) per test
+ * reveals its score field; the school grade is a plain number field (decimal
+ * comma allowed); without an English test, "How's your English?". CSS hides
+ * a score field while its switch is off; a browser without :has() shows them
+ * all, which still works.
+ */
+import { getTranslations, type Lang, type MessageKey } from '../../i18n';
+import { ENGLISH_LEVELS, TESTS, type TestName } from '../../lib/match/draft';
+
+interface Props {
+  lang: Lang;
+  /** What the form shows: saved answers, or what was just posted. */
+  raw: Record<string, string>;
+  /** Field name → message. */
+  errors: Record<string, string>;
+}
+
+const { lang, raw, errors } = Astro.props;
+const t = getTranslations(lang);
+const label = (test: TestName) => t(`match.scores.${test}` as MessageKey);
+const ENGLISH_TESTS: TestName[] = ['ielts', 'toefl', 'duolingo'];
+const levels = ENGLISH_LEVELS.map((level) => ({ level, label: t(`match.opt.english.${level}`) }));
+const described = (name: string, hint: string) =>
+  [hint, errors[name] ? `m-${name}-error` : null].filter(Boolean).join(' ');
+---
+
+<input type="hidden" name="toggles" value="1" />
+<div class="match-scores">
+  {TESTS.map((test) => (
+    <div class:list={['match-score', { 'match-score-english': ENGLISH_TESTS.includes(test) }]}>
+      <label class="match-switch" for={`m-has-${test}`}>
+        <span class="match-switch-label">{label(test)}</span>
+        <input
+          id={`m-has-${test}`}
+          class="match-switch-input"
+          type="checkbox"
+          name={`has_${test}`}
+          checked={raw[`has_${test}`] === 'on'}
+        />
+      </label>
+      <div class="match-score-field">
+        <label for={`m-${test}`}>{t('match.scores.scoreOf', { test: label(test) })}</label>
+        <input
+          id={`m-${test}`}
+          class="input"
+          name={test}
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          value={raw[test] ?? ''}
+          aria-describedby={described(test, `m-${test}-range`)}
+          aria-invalid={errors[test] ? 'true' : undefined}
+        />
+        <p id={`m-${test}-range`} class="match-field-hint">
+          {t(`match.scores.range.${test}` as MessageKey)}
+        </p>
+        {errors[test] && (
+          <p id={`m-${test}-error`} class="form-error">
+            {errors[test]}
+          </p>
+        )}
+      </div>
+    </div>
+  ))}
+
+  <div class="match-grade">
+    <label for="m-grade5">{t('match.scores.grade')}</label>
+    <input
+      id="m-grade5"
+      class="input"
+      name="grade5"
+      type="text"
+      inputmode="decimal"
+      autocomplete="off"
+      value={raw['grade5'] ?? ''}
+      aria-describedby={described('grade5', 'm-grade5-hint')}
+      aria-invalid={errors['grade5'] ? 'true' : undefined}
+    />
+    <p id="m-grade5-hint" class="match-field-hint">
+      {t('match.scores.gradeHint')}
+    </p>
+    {errors['grade5'] && (
+      <p id="m-grade5-error" class="form-error">
+        {errors['grade5']}
+      </p>
+    )}
+  </div>
+
+  <fieldset class="match-english">
+    <legend>{t('match.scores.english')}</legend>
+    <div class="match-options match-options-chips">
+      {levels.map(({ level, label: levelLabel }, i) => (
+        <label class="match-option" for={`m-englishLevel-${i}`}>
+          <span class="match-option-label">{levelLabel}</span>
+          <input
+            id={`m-englishLevel-${i}`}
+            type="radio"
+            name="englishLevel"
+            value={level}
+            checked={raw['englishLevel'] === level}
+          />
+        </label>
+      ))}
+    </div>
+  </fieldset>
+</div>

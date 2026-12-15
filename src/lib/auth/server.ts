@@ -2,6 +2,7 @@
  * Auth in the Worker: one Better Auth instance per isolate, built from the
  * bindings and secrets in `env`. Pages and endpoints call `getSignedIn`.
  */
+import { clearMatchCookieHeader } from '../match/cookie.ts';
 import { isAPIError } from 'better-auth/api';
 import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
@@ -263,15 +264,20 @@ export async function confirmEmailChange(
 }
 
 /** Cookies that sign this browser out. */
+/**
+ * Cookies that sign the visitor out. Also forgets the Find my match answers
+ * this browser holds (they may have come from the profile and include grades),
+ * so the next person on a shared device doesn't see them.
+ */
 export async function signOutCookies(request: Request): Promise<string[]> {
   try {
     const { headers } = await getAuth().api.signOut({
       headers: request.headers,
       returnHeaders: true,
     });
-    return headers.getSetCookie();
+    return [...headers.getSetCookie(), clearMatchCookieHeader()];
   } catch {
-    return [];
+    return [clearMatchCookieHeader()];
   }
 }
 

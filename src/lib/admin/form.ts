@@ -30,6 +30,11 @@ interface Base {
   label: MessageKey;
   hint?: MessageKey;
   required?: boolean;
+  /**
+   * While the field is empty, show a suggested value (another value of the
+   * form, never saved by it): `label` gets the suggested option's label as {value}.
+   */
+  suggestion?: { from: string; label: MessageKey };
 }
 
 export type Field =

@@ -1,0 +1,64 @@
+---
+/**
+ * "Majors for you" on the not-sure path: one card per suggested
+ * major with the answers behind it. Answers never go in the URL, so a card is
+ * a form button that posts back with `focus` (works without JavaScript).
+ */
+import Icon from '../Icon.astro';
+import { getTranslations, type Lang, type MessageKey } from '../../i18n';
+import type { Field } from '../../lib/db/values';
+import type { SuggestedMajor } from '../../lib/match/interests';
+import { questionFor, type IconName } from '../../lib/match/questions';
+
+interface Props {
+  lang: Lang;
+  majors: SuggestedMajor[];
+  focus: Field | null;
+  action: string;
+}
+
+const { lang, majors, focus, action } = Astro.props;
+const t = getTranslations(lang);
+const majorsQuestion = questionFor('majors');
+const iconOf = (field: Field): IconName | undefined =>
+  majorsQuestion.kind === 'checkbox'
+    ? majorsQuestion.options.find((o) => o.value === field)?.icon
+    : undefined;
+const because = (m: SuggestedMajor) => {
+  const [a, b] = m.because.map((x) => t(`match.because.${x}` as MessageKey));
+  return b ? t('match.majorReason', { a: a ?? '', b }) : t('match.majorReasonOne', { a: a ?? '' });
+};
+---
+
+<section class="match-majors" aria-labelledby="match-majors-title">
+  <h2 id="match-majors-title">{t('match.results.majors')}</h2>
+  <p class="text-muted">{t('match.results.majorsHint')}</p>
+  <form method="post" action={action} class="match-major-list">
+    {majors.map((m) => {
+      const icon = iconOf(m.field);
+      return (
+        <button
+          class="match-major"
+          type="submit"
+          name="focus"
+          value={m.field}
+          aria-pressed={focus === m.field ? 'true' : 'false'}
+        >
+          {icon && <Icon name={icon} />}
+          <span class="match-major-name">{t(`field.${m.field}`)}</span>
+          <span class="match-major-why">{because(m)}</span>
+          <span class="match-major-go">
+            <Icon name="arrow" />
+          </span>
+        </button>
+      );
+    })}
+  </form>
+  {focus && (
+    <form method="post" action={action}>
+      <button class="button button-quiet" type="submit" name="focus" value="">
+        {t('match.results.allMajors')}
+      </button>
+    </form>
+  )}
+</section>

@@ -4,13 +4,14 @@
  * Catalogue tables are replaced; countries, topics and settings are upserted so
  * rows that point at them later (threads → topics) keep working.
  */
-import { getTableColumns, inArray, sql } from 'drizzle-orm';
+import { getTableColumns, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../src/lib/db/client.ts';
 import { rebuildSearchIndex } from '../src/lib/db/search-index.ts';
 import {
   cityCosts,
+  cityFacts,
   countries,
   documentSteps,
   currencyRates,
@@ -22,6 +23,7 @@ import {
   scholarshipUniversities,
   settings,
   topics,
+  trackerItems,
   translations,
   universities,
 } from '../src/lib/db/schema.ts';
@@ -40,7 +42,18 @@ function chunks<T>(rows: T[], table: SQLiteTable): T[][] {
 
 export async function loadDemoData(db: Db, data: DemoData): Promise<Record<string, number>> {
   const statements: BatchItem<'sqlite'>[] = [
-    // Children first, so foreign keys hold at every step.
+    // Children first, so foreign keys hold at every step. Local tracker items
+    // (from trying the site or e2e runs) point at the records being replaced;
+    // they go too (their tasks, share links and reminders cascade). Accounts stay.
+    db
+      .delete(trackerItems)
+      .where(
+        or(
+          isNotNull(trackerItems.programId),
+          isNotNull(trackerItems.pathwayId),
+          isNotNull(trackerItems.scholarshipId),
+        ),
+      ),
     db.delete(scholarshipPrograms),
     db.delete(scholarshipUniversities),
     db.delete(pathways),
@@ -49,6 +62,7 @@ export async function loadDemoData(db: Db, data: DemoData): Promise<Record<strin
     db.delete(universities),
     db.delete(pathwayColleges),
     db.delete(cityCosts),
+    db.delete(cityFacts),
     db.delete(documentSteps),
     db.delete(translations).where(inArray(translations.entityType, ENTITY_TYPES)),
   ];
@@ -110,6 +124,7 @@ export async function loadDemoData(db: Db, data: DemoData): Promise<Record<strin
     [scholarshipUniversities, data.scholarshipUniversities],
     [translations, data.translations],
     [cityCosts, data.cityCosts],
+    [cityFacts, data.cityFacts],
     [documentSteps, data.documentSteps],
   ] as const;
   for (const [table, rows] of inserts) {

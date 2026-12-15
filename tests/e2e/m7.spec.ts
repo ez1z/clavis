@@ -103,3 +103,38 @@ test('a record needs a source before it can be published', async ({ page }, info
     'true',
   );
 });
+
+test('admin saves city facts; the university page shows them with their source', async ({
+  page,
+}, info) => {
+  // Each project edits its own city (no facts in the demo seed) so the two runs don't meet.
+  const [n, city] = info.project.name === 'phone' ? [4, 'Moscow'] : [5, 'Kazan'];
+  const form = page.locator(`#RU-${city.toLowerCase()}-facts`);
+  await signInAsAdmin(page, uniqueEmail(info, 'admin'));
+
+  await page.goto('/admin/cities');
+  await form.getByLabel(msg('en', 'city.safety')).selectOption('lower_concern');
+  await form.getByRole('button', { name: msg('en', 'admin.save') }).click();
+  // No source: refused, and nothing is saved.
+  await expect(form.getByText(msg('en', 'admin.error.url'))).toBeVisible();
+
+  await form.locator('input[name="safety_source_url"]').fill('https://example.org/e2e-safety');
+  await form.getByRole('button', { name: msg('en', 'admin.save') }).click();
+  await expect(form.getByRole('status')).toHaveText(msg('en', 'admin.saved'));
+
+  try {
+    await page.goto(`/en/universities/demo-university-${n}?tab=overview`);
+    const facts = page.locator('.city-facts');
+    await expect(facts.getByText(msg('en', 'city.safety.lower_concern'))).toBeVisible();
+    await expect(facts.getByRole('link', { name: msg('en', 'common.source') })).toHaveAttribute(
+      'href',
+      'https://example.org/e2e-safety',
+    );
+  } finally {
+    // Clear it again: an empty fact means Not confirmed.
+    await page.goto('/admin/cities');
+    await form.getByLabel(msg('en', 'city.safety')).selectOption('');
+    await form.getByRole('button', { name: msg('en', 'admin.save') }).click();
+    await expect(form.getByRole('status')).toHaveText(msg('en', 'admin.saved'));
+  }
+});

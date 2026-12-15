@@ -1,6 +1,7 @@
 ---
 import Breadcrumb from '../../../components/Breadcrumb.astro';
 import CapFlag from '../../../components/CapFlag.astro';
+import CityFacts from '../../../components/CityFacts.astro';
 import FullCost from '../../../components/FullCost.astro';
 import DetailLayout from '../../../components/DetailLayout.astro';
 import Fact from '../../../components/Fact.astro';
@@ -185,6 +186,14 @@ const allPrograms = page ? [...page.bachelors, ...page.preYears] : [];
             ? t('requirements.noEnglishTest')
             : t('requirements.ieltsFrom', { score: formatNumber(lang, s.ieltsMin) })}
         </Fact>
+        <Fact
+          term={t('admission.title')}
+          note={page.competitiveness ? page.competitiveness.basis : undefined}
+        >
+          {page.competitiveness
+            ? t(`admission.${page.competitiveness.level}`)
+            : t('common.notConfirmed')}
+        </Fact>
         <Fact term={t('summary.openScholarships')}>
           {s.openScholarships === 0 ? t('summary.none') : formatNumber(lang, s.openScholarships)}
         </Fact>
@@ -265,43 +274,46 @@ const allPrograms = page ? [...page.bachelors, ...page.preYears] : [];
             ))}
 
           {tab === 'overview' && (
-            <dl class="facts overview">
-              <Fact term={t('university.kind')}>
-                {u.type ? t(`university.type.${u.type}` as MessageKey) : t('common.notConfirmed')}
-              </Fact>
-              <Fact term={t('university.place')}>
-                {u.city}, <Text value={u.countryName} lang={lang} label={false} />
-              </Fact>
-              <Fact term={t('summary.ministry')}>
-                <MinistryBadge lang={lang} status={u.ministryStatus} />
-                {u.ministryBasis && (
-                  <span class="note">{t('ministry.basis', { basis: u.ministryBasis })}</span>
-                )}
-              </Fact>
-              <Fact term={t('university.rankings')}>
-                {rankings.length === 0 ? (
-                  t('university.noRankings')
-                ) : (
-                  <ul class="plain">
-                    {rankings.map(([name, position]) => (
-                      <li>
-                        {t('card.ranking', {
-                          name: t(`ranking.${name}` as MessageKey),
-                          position: formatNumber(lang, position ?? 0),
-                        })}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Fact>
-              {u.website && (
-                <Fact term={t('common.officialWebsite')}>
-                  <a href={u.website} rel="noopener noreferrer" target="_blank">
-                    {new URL(u.website).hostname}
-                  </a>
+            <>
+              <dl class="facts overview">
+                <Fact term={t('university.kind')}>
+                  {u.type ? t(`university.type.${u.type}` as MessageKey) : t('common.notConfirmed')}
                 </Fact>
-              )}
-            </dl>
+                <Fact term={t('university.place')}>
+                  {u.city}, <Text value={u.countryName} lang={lang} label={false} />
+                </Fact>
+                <Fact term={t('summary.ministry')}>
+                  <MinistryBadge lang={lang} status={u.ministryStatus} />
+                  {u.ministryBasis && (
+                    <span class="note">{t('ministry.basis', { basis: u.ministryBasis })}</span>
+                  )}
+                </Fact>
+                <Fact term={t('university.rankings')}>
+                  {rankings.length === 0 ? (
+                    t('university.noRankings')
+                  ) : (
+                    <ul class="plain">
+                      {rankings.map(([name, position]) => (
+                        <li>
+                          {t('card.ranking', {
+                            name: t(`ranking.${name}` as MessageKey),
+                            position: formatNumber(lang, position ?? 0),
+                          })}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Fact>
+                {u.website && (
+                  <Fact term={t('common.officialWebsite')}>
+                    <a href={u.website} rel="noopener noreferrer" target="_blank">
+                      {new URL(u.website).hostname}
+                    </a>
+                  </Fact>
+                )}
+              </dl>
+              <CityFacts lang={lang} city={page.city} />
+            </>
           )}
 
           {tab === 'costs' &&

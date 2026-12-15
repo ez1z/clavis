@@ -62,7 +62,7 @@ describe('applyOfficialTable', () => {
   let t: TestDb;
   beforeAll(async () => {
     t = await createTestDb();
-  });
+  }, 60_000);
   afterAll(async () => {
     await t.dispose();
   });

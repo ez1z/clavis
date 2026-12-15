@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { createTestDb, type TestDb } from './test-db.ts';
+import { createTestDb, migrationStatements, type TestDb } from './test-db.ts';
 
 let t: TestDb;
 beforeAll(async () => {
@@ -38,6 +38,8 @@ describe('migrations', () => {
         'countries',
         'universities',
         'city_costs',
+        // City facts for Find my match (migration 0014).
+        'city_facts',
         'document_steps',
         'pathway_colleges',
         'programs',
@@ -203,6 +205,97 @@ describe('constraints on programs', () => {
 
   test('foreign keys are enforced', async () => {
     await expect(insertProgram({ university_id: 9999 })).rejects.toThrow(/FOREIGN KEY/);
+  });
+});
+
+describe('match data (migration 0014)', () => {
+  const insertFacts = (fields: Record<string, unknown>) => {
+    const row = { country_code: 'TR', city: `Test ${Math.random()}`, ...fields };
+    const keys = Object.keys(row);
+    return run(
+      `insert into city_facts (${keys.join(', ')}) values (${keys.map(() => '?').join(', ')})`,
+      ...Object.values(row),
+    );
+  };
+
+  test('city_facts rejects a value without source and date', async () => {
+    await expect(insertFacts({ size: 'big' })).rejects.toThrow(/city_facts_size/);
+    await expect(
+      insertFacts({ safety: 'medium', safety_source_url: 'https://example.com/s' }),
+    ).rejects.toThrow(/city_facts_safety/);
+  });
+
+  test('city_facts accepts all-null and all-set', async () => {
+    await expect(insertFacts({})).resolves.toBeTruthy();
+    await expect(
+      insertFacts({
+        size: 'big',
+        size_source_url: 'https://example.com/size',
+        size_last_checked: '2026-12-01',
+        turkmen_students: 'many',
+        turkmen_students_source_url: 'https://example.com/tm',
+        turkmen_students_last_checked: '2026-12-01',
+      }),
+    ).resolves.toBeTruthy();
+  });
+
+  test('city_facts values come from the lists', async () => {
+    await expect(
+      insertFacts({
+        climate: 'tropical',
+        climate_source_url: 'https://example.com/c',
+        climate_last_checked: '2026-12-01',
+      }),
+    ).rejects.toThrow(/city_facts_climate/);
+  });
+
+  test('universities and programs have competitiveness columns', async () => {
+    for (const table of ['universities', 'programs']) {
+      const columns = (
+        await rows<{ name: string }>(`select name from pragma_table_info('${table}')`)
+      ).map((c) => c.name);
+      expect(columns).toEqual(
+        expect.arrayContaining([
+          'competitiveness',
+          'competitiveness_basis',
+          'competitiveness_source_url',
+          'competitiveness_last_checked',
+        ]),
+      );
+    }
+  });
+
+  test('0014 moves TOEFL, Duolingo and SAT out of otherTests', async () => {
+    const dataMigration = migrationStatements().find((s) =>
+      s.startsWith('UPDATE `programs` SET `requirements`'),
+    );
+    if (!dataMigration) throw new Error('0014 has no requirements data migration');
+    await run(
+      `update programs set requirements = ? where id = 101`,
+      JSON.stringify({
+        ieltsMin: 6,
+        otherTests: [
+          { name: 'TOEFL iBT', min: '80' },
+          { name: 'SAT', min: '1200' },
+          { name: 'Duolingo', min: null },
+          { name: 'GRE', min: null },
+        ],
+        documents: [],
+      }),
+    );
+    await run(dataMigration);
+    const [row] = await rows<{ requirements: string }>(
+      `select requirements from programs where id = 101`,
+    );
+    expect(JSON.parse(row?.requirements ?? 'null')).toEqual({
+      ieltsMin: 6,
+      toeflMin: 80,
+      duolingoMin: null,
+      satMin: 1200,
+      gradeMin5: null,
+      otherTests: [{ name: 'GRE', min: null }],
+      documents: [],
+    });
   });
 });
 

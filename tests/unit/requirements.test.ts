@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { localRequirements, otherTestsText, parseOtherTests } from '../../src/lib/requirements.ts';
+import {
+  localRequirements,
+  minimumLines,
+  otherTestsText,
+  parseOtherTests,
+  withMinimums,
+} from '../../src/lib/requirements.ts';
 
 const base = {
   ieltsMin: null,
+  toeflMin: null,
+  duolingoMin: null,
+  satMin: null,
+  gradeMin5: null,
   otherTests: [{ name: 'Russian language', min: 'B1' }],
   documents: [],
 };
@@ -28,5 +38,38 @@ describe('other tests in the page language', () => {
     expect(localRequirements(base, null)).toBe(base);
     expect(localRequirements(base, { text: 'Russian language: B1', fallback: true })).toBe(base);
     expect(localRequirements(base, { text: '  ', fallback: false })).toBe(base);
+  });
+});
+
+describe('withMinimums', () => {
+  it('reads rows saved before the minimums existed as null', () => {
+    expect(withMinimums({ ieltsMin: 6, otherTests: [], documents: [] })).toEqual({
+      ieltsMin: 6,
+      toeflMin: null,
+      duolingoMin: null,
+      satMin: null,
+      gradeMin5: null,
+      otherTests: [],
+      documents: [],
+    });
+  });
+
+  it('keeps minimums that are set', () => {
+    expect(withMinimums({ ...base, satMin: 1200, gradeMin5: 4.5 })).toMatchObject({
+      satMin: 1200,
+      gradeMin5: 4.5,
+      toeflMin: null,
+    });
+  });
+});
+
+describe('minimumLines', () => {
+  it('lists TOEFL, Duolingo, SAT and grade minimums in a fixed order, only when set', () => {
+    expect(minimumLines({ ...base, gradeMin5: 4.5, toeflMin: 80, satMin: 1200 })).toEqual([
+      { test: 'toefl', min: 80 },
+      { test: 'sat', min: 1200 },
+      { test: 'grade', min: 4.5 },
+    ]);
+    expect(minimumLines(base)).toEqual([]);
   });
 });

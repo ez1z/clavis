@@ -9,7 +9,7 @@
 import '../styles/save.css';
 import { lazy, Suspense } from 'preact/compat';
 import { useEffect, useState } from 'react';
-import { copyQuizToProfile } from './account-client';
+import { copyAnswersToProfile } from './account-client';
 import type { SignInSheetProps } from './SignInSheet';
 
 const SignInSheet = lazy(() => import('./SignInSheet'));
@@ -84,7 +84,7 @@ export default function SaveButton(props: SaveButtonProps) {
     setSheetOpen(false);
     setSignedIn(true);
     setBusy(true);
-    const [result] = await Promise.all([save(true), copyQuizToProfile(lang)]);
+    const [result] = await Promise.all([save(true), copyAnswersToProfile(lang)]);
     setBusy(false);
     if (result === 'ok') setSaved(true);
     else setError(true);

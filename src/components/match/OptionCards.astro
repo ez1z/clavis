@@ -1,0 +1,91 @@
+---
+/**
+ * The answers of one question: each option is a label wrapping a real radio
+ * or checkbox (kept visible as the mark on the right, so keyboard, screen
+ * readers and JavaScript-off all work natively). Cards carry an icon and a
+ * hint; chips are compact.
+ */
+import Icon from '../Icon.astro';
+import type { IconName } from '../../lib/match/questions';
+
+export interface OptionView {
+  value: string;
+  label: string;
+  hint?: string | undefined;
+  icon?: IconName | undefined;
+}
+
+interface Props {
+  kind: 'radio' | 'checkbox';
+  name: string;
+  look: 'cards' | 'chips';
+  options: OptionView[];
+  picked: string[];
+  /** Ids of the hint and error the inputs point to. */
+  describedBy?: string | undefined;
+  invalid?: boolean;
+  /** Checkboxes: most that may be picked, and "{n} of 3 picked" with {n} left in. */
+  max?: number | undefined;
+  pickedTemplate?: string | undefined;
+}
+
+const {
+  kind,
+  name,
+  look,
+  options,
+  picked,
+  describedBy,
+  invalid = false,
+  max,
+  pickedTemplate,
+} = Astro.props;
+const limited = kind === 'checkbox' && max !== undefined;
+---
+
+<div class:list={['match-options', `match-options-${look}`]} data-max={limited ? max : undefined}>
+  {options.map((o, i) => (
+    <label class="match-option" for={`m-${name}-${i}`}>
+      {o.icon && look === 'cards' && (
+        <span class="match-option-icon">
+          <Icon name={o.icon} />
+        </span>
+      )}
+      <span class="match-option-text">
+        <span class="match-option-label">{o.label}</span>
+        {o.hint && <span class="match-option-hint">{o.hint}</span>}
+      </span>
+      <input
+        id={`m-${name}-${i}`}
+        type={kind}
+        name={name}
+        value={o.value}
+        checked={picked.includes(o.value)}
+        aria-describedby={describedBy}
+        aria-invalid={invalid ? 'true' : undefined}
+      />
+    </label>
+  ))}
+</div>
+{limited && (
+  <p class="match-picked text-small text-muted" aria-live="polite" data-template={pickedTemplate} />
+)}
+
+<script>
+  // With JavaScript: "2 of 3 picked", and once the list is full the rest are
+  // disabled until one is unchecked. Without it, the server answers too many.
+  for (const group of document.querySelectorAll<HTMLElement>('[data-max]')) {
+    const max = Number(group.dataset['max']);
+    const status = group.nextElementSibling as HTMLElement | null;
+    const boxes = [...group.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    const update = () => {
+      const n = boxes.filter((box) => box.checked).length;
+      for (const box of boxes) box.disabled = !box.checked && n >= max;
+      if (status?.classList.contains('match-picked')) {
+        status.textContent = (status.dataset['template'] ?? '').replace('{n}', String(n));
+      }
+    };
+    group.addEventListener('change', update);
+    update();
+  }
+</script>

@@ -24,6 +24,30 @@ describe('demo data', () => {
     }
   });
 
+  test('demo data has known and not-confirmed city facts and admission levels', () => {
+    const facts = new Map(data.cityFacts.map((f) => [`${f.countryCode}/${f.city}`, f]));
+    expect(facts.get('TR/Istanbul')?.size).toBe('big');
+    expect(facts.get('HU/Budapest')?.turkmenStudents).toBe('few');
+    // A city with no row at all shows "Not confirmed".
+    expect(facts.has('RU/Kazan')).toBe(false);
+    const levels = new Map(data.universities.map((u) => [u.id, u.competitiveness ?? null]));
+    expect(levels.get(7)).toBe('very_competitive');
+    expect(levels.get(8)).toBe('competitive');
+    expect(levels.get(1)).toBe('open');
+    expect(levels.get(6)).toBeNull();
+    // A selective program at an open university.
+    expect(data.programs.find((p) => p.id === 103)?.competitiveness).toBe('competitive');
+    for (const r of [...data.universities, ...data.programs]) {
+      if (r.competitiveness) {
+        expect(r.competitivenessBasis).toMatch(/^Demo: /);
+        expect(r.competitivenessSourceUrl).toMatch(/^https:\/\/example\.com\/demo\//);
+        expect(r.competitivenessLastChecked).toBeTruthy();
+      }
+    }
+    expect(data.programs.find((p) => p.id === 102)?.requirements?.satMin).toBe(1200);
+    expect(data.programs.find((p) => p.id === 702)?.requirements?.gradeMin5).toBe(4.5);
+  });
+
   test('has every level, at universities and at colleges', () => {
     const levels = new Set(data.programs.map((p) => `${p.level}@${p.providerType}`));
     for (const level of [
@@ -72,6 +96,9 @@ describe('demo data', () => {
   });
 });
 
+/** Each test loads the whole demo data, twice: slow while every test file runs at once. */
+const LOAD_TIMEOUT = 30_000;
+
 describe('loading the demo data', () => {
   let t: TestDb;
   beforeAll(async () => {
@@ -86,29 +113,57 @@ describe('loading the demo data', () => {
     return row?.n;
   };
 
-  test('loads into an empty, migrated database, and loading again replaces it', async () => {
-    const counts = await loadDemoData(t.db, data);
-    expect(counts).toMatchObject({ programs: data.programs.length, pathways: 13 });
-    const before = {
-      programs: await count('programs'),
-      translations: await count('translations'),
-      topics: await count('topics'),
-    };
-    expect(before).toEqual({
-      programs: data.programs.length,
-      translations: data.translations.length,
-      topics: 6,
-    });
+  test(
+    'loads into an empty, migrated database, and loading again replaces it',
+    async () => {
+      const counts = await loadDemoData(t.db, data);
+      expect(counts).toMatchObject({ programs: data.programs.length, pathways: 13 });
+      const before = {
+        programs: await count('programs'),
+        translations: await count('translations'),
+        topics: await count('topics'),
+      };
+      expect(before).toEqual({
+        programs: data.programs.length,
+        translations: data.translations.length,
+        topics: 6,
+      });
 
-    await loadDemoData(t.db, buildDemoData('2027-03-01'));
-    expect({
-      programs: await count('programs'),
-      translations: await count('translations'),
-      topics: await count('topics'),
-    }).toEqual(before);
-    const setting = await t.d1
-      .prepare(`select value from settings where key = 'usd_tmt_rate_date'`)
-      .first<{ value: string }>();
-    expect(setting?.value).toBe('2027-03-01');
-  });
+      await loadDemoData(t.db, buildDemoData('2027-03-01'));
+      expect({
+        programs: await count('programs'),
+        translations: await count('translations'),
+        topics: await count('topics'),
+      }).toEqual(before);
+      const setting = await t.d1
+        .prepare(`select value from settings where key = 'usd_tmt_rate_date'`)
+        .first<{ value: string }>();
+      expect(setting?.value).toBe('2027-03-01');
+    },
+    LOAD_TIMEOUT,
+  );
+
+  test(
+    'loading again clears tracker items that point at demo records',
+    async () => {
+      await loadDemoData(t.db, data);
+      await t.d1
+        .prepare(
+          `insert into user (id, name, email) values ('seed-test', 'Seed test', 'seed@example.com')`,
+        )
+        .run();
+      await t.d1
+        .prepare(`insert into tracker_items (user_id, program_id) values ('seed-test', 101)`)
+        .run();
+      await t.d1
+        .prepare(`insert into tracker_items (user_id, scholarship_id) values ('seed-test', ?)`)
+        .bind(data.scholarships[0]?.id)
+        .run();
+      await loadDemoData(t.db, data);
+      expect(await count('tracker_items')).toBe(0);
+      // The student's account stays; only items pointing at the replaced records go.
+      expect(await count('user')).toBe(1);
+    },
+    LOAD_TIMEOUT,
+  );
 });

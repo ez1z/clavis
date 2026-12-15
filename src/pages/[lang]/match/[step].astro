@@ -1,0 +1,232 @@
+---
+/**
+ * One Find my match question. GET shows it, prefilled from
+ * the flow's cookie; POST reads it (answers.ts) and either shows what to fix
+ * (422) or saves the answers in the cookie and redirects to the next step
+ * (Post/Redirect/Get, so a refresh never resends). Works with JavaScript off.
+ */
+import NotFound from '../../../components/NotFound.astro';
+import OptionCards, { type OptionView } from '../../../components/match/OptionCards.astro';
+import ScoresFields from '../../../components/match/ScoresFields.astro';
+import MatchMemory from '../../../islands/MatchMemory';
+import StepForm, { type StepError } from '../../../components/match/StepForm.astro';
+import { getTranslations, isLang, type MessageKey } from '../../../i18n';
+import AppShell from '../../../layouts/AppShell.astro';
+import MatchLayout from '../../../layouts/MatchLayout.astro';
+import { redirectWithCookies } from '../../../lib/auth/server';
+import { getCountries, getCountriesWithPrograms, getUsdTmtRate } from '../../../lib/db/catalog';
+import { formatTmt, formatUsd, usdToTmt } from '../../../lib/format';
+import {
+  applyStep,
+  firstMissingStep,
+  nextStep,
+  previousStep,
+  STEPS,
+  stepsFor,
+  TESTS,
+  type Draft,
+  type StepSlug,
+} from '../../../lib/match/answers';
+import { draftFor, matchCookieHeader, readMatchCookie } from '../../../lib/match/cookie';
+import { claimCookie, matchUrl, visitor } from '../../../lib/match/flow';
+import {
+  OPTIONAL_STEPS,
+  pickedValues,
+  questionFor,
+  questionKey,
+  SECTION,
+} from '../../../lib/match/questions';
+import { BUDGET_STEPS } from '../../../lib/match/tuning';
+import { getDb } from '../../../lib/server';
+
+export const prerender = false;
+
+const { lang, step: param } = Astro.params;
+if (!isLang(lang)) return new Response(null, { status: 404 });
+const t = getTranslations(lang);
+const known = (STEPS as readonly string[]).includes(param ?? '');
+if (!known) Astro.response.status = 404;
+const step = param as StepSlug;
+
+let draft: Draft | null = null;
+let errors: Partial<Record<string, MessageKey>> = {};
+let posted: FormData | null = null;
+let owner = '';
+
+if (known) {
+  // Answers another account left in this browser's cookie are not this visitor's.
+  const who = await visitor(Astro.request);
+  owner = who.owner;
+  const claim = claimCookie(Astro.request, who, Astro.url.protocol === 'https:');
+  if (claim) Astro.response.headers.append('Set-Cookie', claim);
+  draft = draftFor(readMatchCookie(Astro.request), who.owner);
+  if (!draft) return Astro.redirect(matchUrl(lang, 'start-screen'), 303);
+  if (!stepsFor(draft).includes(step)) {
+    return Astro.redirect(matchUrl(lang, firstMissingStep(draft) ?? 'start'), 303);
+  }
+  if (Astro.request.method === 'POST') {
+    const form = await Astro.request.formData();
+    const skip = form.get('intent') === 'skip' && OPTIONAL_STEPS.includes(step);
+    const result = applyStep(draft, step, skip ? new FormData() : form);
+    if ('draft' in result) {
+      const secure = Astro.url.protocol === 'https:';
+      return redirectWithCookies(matchUrl(lang, nextStep(result.draft, step)), [
+        matchCookieHeader(result.draft, { secure, owner: who.owner }),
+      ]);
+    }
+    errors = result.errors;
+    posted = form;
+    Astro.response.status = 422;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// What the page shows
+// ---------------------------------------------------------------------------
+
+const role = draft?.role ?? 'student';
+const path = draft ? stepsFor(draft) : [];
+const n = path.indexOf(step) + 1;
+const question = known ? questionFor(step) : null;
+const message = (key: MessageKey | undefined) => (key ? t(key) : '');
+
+/** Answers to show: what was just posted after an error, else the saved ones. */
+const picked = (name: string): string[] =>
+  posted
+    ? posted.getAll(name).filter((v): v is string => typeof v === 'string')
+    : draft
+      ? pickedValues(step, draft)
+      : [];
+
+let options: OptionView[] = [];
+if (question && question.kind !== 'scores') {
+  if (question.kind === 'countries') {
+    const db = getDb();
+    const [countries, withPrograms] = await Promise.all([
+      getCountries(db, lang),
+      getCountriesWithPrograms(db),
+    ]);
+    options = [
+      { value: 'any', label: t('match.opt.countries.any') },
+      ...countries
+        .filter((c) => withPrograms.has(c.code))
+        .map((c) => ({ value: c.code, label: c.name.text })),
+    ];
+  } else if (step === 'budget') {
+    const rate = await getUsdTmtRate(getDb());
+    const manat = (usd: number) => {
+      const tmt = usdToTmt(usd, rate);
+      return tmt === null ? undefined : t('money.about', { amount: formatTmt(lang, tmt) });
+    };
+    const top = BUDGET_STEPS[BUDGET_STEPS.length - 1] ?? 0;
+    options = question.options.map((o) => {
+      const usd = Number(o.value);
+      if (o.value === 'more') {
+        return { ...o, label: t(o.label, { amount: formatUsd(lang, top) }), hint: undefined };
+      }
+      if (Number.isFinite(usd)) {
+        return { ...o, label: t(o.label, { amount: formatUsd(lang, usd) }), hint: manat(usd) };
+      }
+      return { ...o, label: t(o.label), hint: undefined };
+    });
+  } else {
+    options = question.options.map((o) => ({ ...o, label: t(o.label), hint: message(o.hint) }));
+  }
+}
+
+/** Scores step: the fields as typed (after an error) or as saved. */
+const raw: Record<string, string> = {};
+if (step === 'scores' && draft) {
+  if (posted) {
+    for (const [name, value] of posted.entries()) if (typeof value === 'string') raw[name] = value;
+  } else {
+    for (const test of TESTS) {
+      const score = draft.tests?.[test];
+      if (score !== undefined) {
+        raw[test] = String(score);
+        raw[`has_${test}`] = 'on';
+      }
+    }
+    if (draft.grade5 !== null && draft.grade5 !== undefined) raw['grade5'] = String(draft.grade5);
+    if (draft.englishLevel) raw['englishLevel'] = draft.englishLevel;
+  }
+}
+
+const fieldName = question && question.kind !== 'scores' ? question.name : '';
+const max = question && question.kind === 'checkbox' ? question.max : undefined;
+const hintKey: MessageKey | undefined = max
+  ? undefined
+  : ((
+      {
+        countries: 'match.hint.countries',
+        language: 'match.hint.language',
+        scores: 'match.hint.scores',
+        budget: 'match.hint.budget',
+      } as Partial<Record<StepSlug, MessageKey>>
+    )[step] ?? undefined);
+const hint = max ? t('match.pickUpTo', { max: String(max) }) : hintKey ? t(hintKey) : undefined;
+
+const summary: StepError[] = Object.entries(errors).flatMap(([name, key]) =>
+  key
+    ? [
+        {
+          href: step === 'scores' ? `#m-${name}` : `#m-${name}-0`,
+          message: t(key),
+        },
+      ]
+    : [],
+);
+const groupError = fieldName && errors[fieldName] ? t(errors[fieldName]) : undefined;
+const scoreErrors = Object.fromEntries(
+  Object.entries(errors).flatMap(([name, key]) => (key ? [[name, t(key)]] : [])),
+);
+const describedBy = [hint ? 'm-hint' : null, groupError ? 'm-group-error' : null]
+  .filter(Boolean)
+  .join(' ');
+const questionText = known ? t(questionKey(step, role)) : '';
+const progress = t('match.progress', { n: String(n), total: String(path.length) });
+---
+
+{!known || !draft || !question ? (
+  <AppShell lang={lang} title={t('match.title')} noindex>
+    <NotFound lang={lang} />
+  </AppShell>
+) : (
+  <MatchLayout
+    lang={lang}
+    title={`${questionText} · ${progress} · ${t('match.title')}`}
+    backHref={matchUrl(lang, previousStep(draft, step))}
+    n={n}
+    total={path.length}
+  >
+    <StepForm
+      lang={lang}
+      action={matchUrl(lang, step)}
+      section={t(`match.section.${SECTION[step]}`)}
+      question={questionText}
+      hint={hint}
+      hintId="m-hint"
+      groupError={groupError}
+      errors={summary}
+      last={nextStep(draft, step) === 'results'}
+      optional={OPTIONAL_STEPS.includes(step)}
+    >
+      {question.kind === 'scores' ? (
+        <ScoresFields lang={lang} raw={raw} errors={scoreErrors} />
+      ) : (
+        <OptionCards
+          kind={question.kind === 'countries' ? 'checkbox' : question.kind}
+          name={fieldName}
+          look={question.kind === 'countries' ? 'chips' : question.look}
+          options={options}
+          picked={picked(fieldName)}
+          describedBy={describedBy || undefined}
+          invalid={groupError !== undefined}
+          max={max}
+          pickedTemplate={max ? t('match.picked', { n: '{n}', max: String(max) }) : undefined}
+        />
+      )}
+    </StepForm>
+    <MatchMemory client:idle lang={lang} draft={draft} owner={owner} />
+  </MatchLayout>
+)}

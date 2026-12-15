@@ -54,6 +54,9 @@ These are the same rules the site follows:
 - **Names in three languages.** `name.en` is required; `name.tk` (Turkmen) and
   `name.ru` (Russian) are optional. Missing translations show as "Not
   translated yet" with the English name.
+- **Admission level only from a source.** `admission` needs a published basis
+  (an acceptance rate, entry grades) and its page. Rankings alone are not a
+  basis; leave it out and the site says "Chance not confirmed".
 - Don't add advice of any kind, including about how to report study years.
 
 ## The file
@@ -67,7 +70,8 @@ These are the same rules the site follows:
   "colleges": [],
   "programs": [],
   "pathways": [],
-  "scholarships": []
+  "scholarships": [],
+  "city_facts": []
 }
 ```
 
@@ -95,7 +99,13 @@ file or one already in Clavis.
 | `ministry_status`            |                 | `approved`, `not_listed` or `unchecked` (default)                          |
 | `ministry_basis`             | with `approved` | e.g. `QS 2026, position 512`                                               |
 | `rankings`                   |                 | `{ "qs", "the", "arwu", "moscow" }`: positions as whole numbers            |
+| `admission`                  |                 | How hard admission is, see below                                           |
 | `source_url`, `last_checked` |                 | See above                                                                  |
+
+`admission` is `{ "level", "basis", "source_url", "last_checked" }`: `level` is
+`open`, `competitive` or `very_competitive`; `basis` says what it rests on
+(`Acceptance rate 9%`); `source_url` is the page that says so;
+`last_checked` defaults to the import day. Leave it out when not confirmed.
 
 ### colleges
 
@@ -123,7 +133,12 @@ Pathway colleges that teach foundation years (not universities).
 | `application_deadline`       |                 | YYYY-MM-DD                                                                                                                                                                 |
 | `pre_year_required`          | bachelor's only | `yes` (no direct entry from a Turkmen school certificate), `no`, or `unknown` (default)                                                                                    |
 | `requirements.ielts_min`     |                 | e.g. `6.5`                                                                                                                                                                 |
-| `requirements.other_tests`   |                 | `[{ "name": "SAT", "min": "1200" }]`                                                                                                                                       |
+| `requirements.toefl_min`     |                 | TOEFL iBT, whole number 0–120                                                                                                                                              |
+| `requirements.duolingo_min`  |                 | Duolingo English Test, whole number 10–160                                                                                                                                 |
+| `requirements.sat_min`       |                 | Whole number 400–1600                                                                                                                                                      |
+| `requirements.grade_min`     |                 | School grade average on the 5-point scale, e.g. `4.5`                                                                                                                      |
+| `requirements.other_tests`   |                 | Any other test: `[{ "name": "A-levels", "min": "AAB" }]`                                                                                                                   |
+| `admission`                  |                 | As for universities, only when this program differs from its university                                                                                                    |
 | `requirements.documents`     |                 | Any of `passport`, `school_certificate`, `transcript`, `motivation_letter`, `recommendation_letter`, `cv`, `portfolio`, `medical_certificate`, `photos`, `application_fee` |
 | `source_url`, `last_checked` |                 |                                                                                                                                                                            |
 
@@ -156,6 +171,26 @@ A foundation or language program that leads to a bachelor's.
 | `programs`                   |          | Slugs of bachelor's programs it can be used at                    |
 | `universities`               |          | Slugs of universities where it works for every bachelor's program |
 | `source_url`, `last_checked` |          |                                                                   |
+
+### city_facts
+
+What a city is like, shown on the university pages in that city. Only cities
+with no facts in Clavis yet are imported; cities that have facts are skipped
+and never changed (edit them in /admin/cities). City facts have no draft
+state: they show as soon as a published university is in that city.
+
+| Field              | Required | Meaning                                             |
+| ------------------ | -------- | --------------------------------------------------- |
+| `country`, `city`  | yes      | The city spelled exactly as on its universities     |
+| `size`             |          | `big`, `city` or `small_town`                       |
+| `climate`          |          | `cold_winters`, `mild` or `hot`                     |
+| `safety`           |          | `lower_concern`, `medium` or `higher_concern`       |
+| `student_life`     |          | `lively`, `some` or `quiet`                         |
+| `turkmen_students` |          | `many`, `some` or `few`: students from Turkmenistan |
+
+Each fact is `{ "value", "source_url", "last_checked" }`, with its own source:
+`{ "size": { "value": "big", "source_url": "https://…" } }`. Leave a fact out
+when no good source says.
 
 ## The Ministry's approved list
 
