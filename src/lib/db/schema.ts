@@ -10,7 +10,7 @@
  * - User data cascades from `user`, so deleting an account removes all its rows.
  */
 import { sql, type SQL } from 'drizzle-orm';
-import type { MatchAnswers } from '../match/answers.ts';
+import type { Draft } from '../match/answers.ts';
 import {
   check,
   index,
@@ -615,7 +615,7 @@ export interface QuizAnswersV1 {
 }
 
 /** What `profiles.quiz` may hold: old v1 answers, or Find my match answers. */
-export type StoredQuiz = QuizAnswersV1 | MatchAnswers;
+export type StoredQuiz = QuizAnswersV1 | Draft;
 
 export const profiles = sqliteTable(
   'profiles',

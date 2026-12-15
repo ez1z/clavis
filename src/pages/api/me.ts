@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { isLang, resolveLang } from '../../i18n/config';
-import { ensureProfile, quizSchema, setQuiz } from '../../lib/account';
+import { answersSchema, ensureProfile, setQuiz } from '../../lib/account';
 import { getSignedIn } from '../../lib/auth/server';
 import { getDb } from '../../lib/server';
 
@@ -11,7 +11,7 @@ const NO_STORE = { 'Cache-Control': 'private, no-store' };
 
 /**
  * `GET /api/me?lang=tk` → `{ signedIn: false }` or `{ signedIn: true, quiz }`.
- * Islands use it to copy the quick-question answers between the device and the
+ * Islands use it to copy the Find my match answers between the device and the
  * profile. No email or other personal data is returned.
  */
 export const GET: APIRoute = async ({ request, url }) => {
@@ -35,7 +35,8 @@ export const PUT: APIRoute = async ({ request }) => {
   } catch {
     return Response.json({ error: 'invalid' }, { status: 400, headers: NO_STORE });
   }
-  const quiz = quizSchema.safeParse(body.quiz);
+  // Old quick-question answers are converted; the profile keeps v2 answers.
+  const quiz = answersSchema.safeParse(body.quiz);
   if (!quiz.success) return Response.json({ error: 'invalid' }, { status: 400, headers: NO_STORE });
   const db = getDb();
   await ensureProfile(db, signedIn.user.id, isLang(body.lang) ? body.lang : resolveLang(null));

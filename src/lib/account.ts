@@ -8,7 +8,8 @@ import * as z from 'zod';
 import { LANGS, type Lang } from '../i18n/config.ts';
 import { findReportTarget, type ReportTarget } from './db/catalog.ts';
 import type { Db } from './db/client.ts';
-import { profiles, savedItems, user, verification, type QuizAnswersV1 } from './db/schema.ts';
+import { profiles, savedItems, user, verification } from './db/schema.ts';
+import { readStored, type Draft } from './match/answers.ts';
 import { REMINDER_CHANNELS, SAVED_ITEM_TYPES, type SavedItemType } from './db/values.ts';
 import { trackTarget, trackTargetSchema, type TrackTarget } from './tracker.ts';
 
@@ -46,35 +47,19 @@ export async function updateProfile(db: Db, userId: string, patch: ProfilePatch)
 }
 
 // ---------------------------------------------------------------------------
-// Quick questions
+// Find my match answers
 // ---------------------------------------------------------------------------
 
-export const ENGLISH_TESTS = ['IELTS', 'TOEFL', 'Duolingo', 'none'] as const;
+/** Answers from a device: a v2 draft, or old v1 quick-question answers (converted). */
+export const answersSchema = z.unknown().transform((value, ctx) => {
+  const draft = readStored(value);
+  if (draft) return draft;
+  ctx.addIssue({ code: 'custom', message: 'invalid answers' });
+  return z.NEVER;
+});
 
-export const quizSchema = z.object({
-  countries: z
-    .array(
-      z
-        .string()
-        .trim()
-        .toUpperCase()
-        .regex(/^[A-Z]{2}$/),
-    )
-    .max(12)
-    .default([]),
-  field: z.string().trim().max(40).nullable().default(null),
-  budgetPerYearUsd: z.number().int().min(0).max(1_000_000).nullable().default(null),
-  englishTest: z
-    .object({
-      name: z.enum(ENGLISH_TESTS),
-      score: z.string().trim().max(10),
-    })
-    .nullable()
-    .default(null),
-}) satisfies z.ZodType<QuizAnswersV1, unknown>;
-
-export async function setQuiz(db: Db, userId: string, quiz: QuizAnswersV1): Promise<void> {
-  await db.update(profiles).set({ quiz }).where(eq(profiles.userId, userId));
+export async function setQuiz(db: Db, userId: string, answers: Draft): Promise<void> {
+  await db.update(profiles).set({ quiz: answers }).where(eq(profiles.userId, userId));
 }
 
 // ---------------------------------------------------------------------------

@@ -1,7 +1,8 @@
 /**
- * Browser helpers shared by the account islands: the quick-question answers in
+ * Browser helpers shared by the account islands: the Find my match answers in
  * localStorage, and copying them to the profile after sign-in.
  */
+import { draftFromDevice, type Draft } from '../lib/match/draft';
 
 export const QUIZ_KEY = 'clavis.quiz';
 
@@ -38,9 +39,27 @@ export function writeQuiz(quiz: Quiz): void {
   }
 }
 
+/** Find my match answers on this device (old quick-question answers converted). */
+export function readAnswers(): Draft | null {
+  try {
+    const raw = window.localStorage.getItem(QUIZ_KEY);
+    return raw ? draftFromDevice(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeAnswers(draft: Draft): void {
+  try {
+    window.localStorage.setItem(QUIZ_KEY, JSON.stringify(draft));
+  } catch {
+    // Not stored; the answers still work for this visit.
+  }
+}
+
 /** After sign-in: the answers on this device become the profile's. */
-export async function copyQuizToProfile(lang: string): Promise<void> {
-  const quiz = readQuiz();
+export async function copyAnswersToProfile(lang: string): Promise<void> {
+  const quiz = readAnswers();
   if (!quiz) return;
   try {
     await fetch('/api/me', {
