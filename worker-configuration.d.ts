@@ -8,14 +8,21 @@ interface __BaseEnv_Env {
 	REPORT_LIMITER: RateLimit;
 	AUTH_LIMITER: RateLimit;
 	WRITE_LIMITER: RateLimit;
+	AI_LIMITER: RateLimit;
 	SITE_URL: "http://localhost:4321";
 	TELEGRAM_BOT_USERNAME: "clavis_dev_bot";
 	EMAIL_FROM: "no-reply@clavis.example";
 	DEV_MAILBOX: "1";
+	GEMINI_MODEL: string;
+	AI_DAILY_CAP: string;
+	AI_USER_DAILY: string;
+	AI_IP_DAILY: string;
+	GEMINI_FAKE: string;
 	BETTER_AUTH_SECRET: string;
 	TELEGRAM_BOT_TOKEN: string;
 	GOOGLE_CLIENT_ID: string;
 	GOOGLE_CLIENT_SECRET: string;
+	GEMINI_API_KEY: string;
 }
 declare namespace Cloudflare {
 	interface Env extends __BaseEnv_Env {}

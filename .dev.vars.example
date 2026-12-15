@@ -6,3 +6,5 @@ TELEGRAM_BOT_TOKEN=123456:dev-only-fake-telegram-token
 # Leave empty to hide "Continue with Google" locally. Real values come from Eziz.
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
+# Free key from Google AI Studio; leave empty to turn AI reviews off (or set GEMINI_FAKE=1 in wrangler.jsonc vars).
+GEMINI_API_KEY=
