@@ -1,0 +1,112 @@
+---
+/**
+ * Find my match, start screen (design 5.2): who is answering (student or
+ * parent), or for a returning visitor: see the matches, change the answers or
+ * start over. Plain forms posting here (Post/Redirect/Get), so it works with
+ * JavaScript off. Personal, so never cached (lib/cache.ts).
+ */
+import '../../../styles/match.css';
+import Icon from '../../../components/Icon.astro';
+import PathIllustration from '../../../components/match/PathIllustration.astro';
+import { getTranslations, isLang } from '../../../i18n';
+import AppShell from '../../../layouts/AppShell.astro';
+import { redirectWithCookies } from '../../../lib/auth/server';
+import { EMPTY, firstMissingStep, isComplete, ROLES, type Draft } from '../../../lib/match/answers';
+import { clearMatchCookieHeader, matchCookieHeader } from '../../../lib/match/cookie';
+import { matchUrl, savedAnswers } from '../../../lib/match/flow';
+import { getDb } from '../../../lib/server';
+
+export const prerender = false;
+
+const { lang } = Astro.params;
+if (!isLang(lang)) return new Response(null, { status: 404 });
+const t = getTranslations(lang);
+const db = getDb();
+const saved = await savedAnswers(Astro.request, db, lang);
+const secure = Astro.url.protocol === 'https:';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const intent = String(form.get('intent') ?? '');
+  const role = String(form.get('role') ?? '');
+  if (intent === 'restart') {
+    return redirectWithCookies(matchUrl(lang, 'start-screen'), [clearMatchCookieHeader()]);
+  }
+  if (saved && (intent === 'results' || intent === 'edit' || intent === 'continue')) {
+    const missing = firstMissingStep(saved);
+    const to =
+      intent === 'edit'
+        ? 'start'
+        : intent === 'results' && !missing
+          ? 'results'
+          : (missing ?? 'results');
+    return redirectWithCookies(matchUrl(lang, to), [matchCookieHeader(saved, { secure })]);
+  }
+  if ((ROLES as readonly string[]).includes(role)) {
+    const draft: Draft = { version: 2, role: role as Draft['role'], ...EMPTY };
+    return redirectWithCookies(matchUrl(lang, 'start'), [matchCookieHeader(draft, { secure })]);
+  }
+  return redirectWithCookies(matchUrl(lang, 'start-screen'), []);
+}
+
+const complete = saved !== null && isComplete(saved);
+const POINTS = ['match.start.point1', 'match.start.point2', 'match.start.point3'] as const;
+---
+
+<AppShell lang={lang} title={t('match.title')} noindex>
+  <div class="match-start">
+    <div class="match-start-head">
+      <h1 class="match-start-title">{t('match.title')}</h1>
+      <p class="match-start-subtitle">{t('match.start.subtitle')}</p>
+    </div>
+    <PathIllustration />
+    <ul class="match-points">
+      {POINTS.map((key) => (
+        <li>
+          <span class="match-point-check">
+            <Icon name="check" />
+          </span>
+          {t(key)}
+        </li>
+      ))}
+    </ul>
+
+    <form method="post" class="match-start-actions">
+      {saved ? (
+        <>
+          <p class="match-start-saved">{t('match.start.welcomeBack')}</p>
+          {complete ? (
+            <>
+              <button class="button" type="submit" name="intent" value="results">
+                {t('match.start.seeMatches')}
+              </button>
+              <button class="button button-secondary" type="submit" name="intent" value="edit">
+                {t('match.start.change')}
+              </button>
+            </>
+          ) : (
+            <button class="button" type="submit" name="intent" value="continue">
+              {t('match.start.continue')}
+            </button>
+          )}
+          <button class="button button-quiet" type="submit" name="intent" value="restart">
+            {t('match.start.over')}
+          </button>
+        </>
+      ) : (
+        <>
+          <h2 class="visually-hidden">{t('match.start.who')}</h2>
+          <button class="button" type="submit" name="role" value="student">
+            {t('match.start.student')}
+          </button>
+          <button class="button button-secondary" type="submit" name="role" value="parent">
+            {t('match.start.parent')}
+          </button>
+        </>
+      )}
+    </form>
+    <noscript>
+      <p class="match-start-note">{t('match.start.noJsNote')}</p>
+    </noscript>
+  </div>
+</AppShell>

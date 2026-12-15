@@ -1,0 +1,55 @@
+---
+/**
+ * The answers of one question: each option is a label wrapping a real radio
+ * or checkbox (kept visible as the mark on the right, so keyboard, screen
+ * readers and JavaScript-off all work natively). Cards carry an icon and a
+ * hint; chips are compact.
+ */
+import Icon from '../Icon.astro';
+import type { IconName } from '../../lib/match/questions';
+
+export interface OptionView {
+  value: string;
+  label: string;
+  hint?: string | undefined;
+  icon?: IconName | undefined;
+}
+
+interface Props {
+  kind: 'radio' | 'checkbox';
+  name: string;
+  look: 'cards' | 'chips';
+  options: OptionView[];
+  picked: string[];
+  /** Ids of the hint and error the inputs point to. */
+  describedBy?: string | undefined;
+  invalid?: boolean;
+}
+
+const { kind, name, look, options, picked, describedBy, invalid = false } = Astro.props;
+---
+
+<div class:list={['match-options', `match-options-${look}`]}>
+  {options.map((o, i) => (
+    <label class="match-option" for={`m-${name}-${i}`}>
+      {o.icon && look === 'cards' && (
+        <span class="match-option-icon">
+          <Icon name={o.icon} />
+        </span>
+      )}
+      <span class="match-option-text">
+        <span class="match-option-label">{o.label}</span>
+        {o.hint && <span class="match-option-hint">{o.hint}</span>}
+      </span>
+      <input
+        id={`m-${name}-${i}`}
+        type={kind}
+        name={name}
+        value={o.value}
+        checked={picked.includes(o.value)}
+        aria-describedby={describedBy}
+        aria-invalid={invalid ? 'true' : undefined}
+      />
+    </label>
+  ))}
+</div>

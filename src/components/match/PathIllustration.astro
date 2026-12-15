@@ -1,0 +1,35 @@
+---
+/**
+ * The start screen's picture (design 5.2): a path over green hills to a
+ * university, a sun behind it. Hand-drawn inline SVG coloured by token
+ * classes (match.css), so it follows the dark theme. Decorative.
+ */
+---
+
+<svg
+  class="match-path-art"
+  viewBox="0 0 360 170"
+  aria-hidden="true"
+  focusable="false"
+  preserveAspectRatio="xMidYMax slice"
+>
+  <path class="art-hill-far" d="M0 70 Q60 40 130 62 T260 50 T360 58 V170 H0z" />
+  <circle class="art-sun" cx="210" cy="64" r="26" />
+  <g class="art-building">
+    <path class="art-wall" d="M176 58h84v44h-84z" />
+    <path class="art-roof" d="M170 58 218 36l48 22z" />
+    <path class="art-door" d="M211 84h14v18h-14z" />
+    <path class="art-line" d="M186 66v28M198 66v28M238 66v28M250 66v28" />
+  </g>
+  <path class="art-hill" d="M0 112 Q90 86 180 104 T360 96 V170 H0z" />
+  <path
+    class="art-path"
+    d="M196 103 C180 122 238 128 214 146 C196 160 120 160 104 170 H150 C170 160 250 156 240 140 C226 124 214 118 222 103z"
+  />
+  <g class="art-tree">
+    <path class="art-trunk" d="M58 112V84M300 104V80" />
+    <ellipse class="art-leaf" cx="58" cy="78" rx="14" ry="20" />
+    <ellipse class="art-leaf" cx="300" cy="74" rx="11" ry="16" />
+  </g>
+  <path class="art-hill-near" d="M250 170 Q300 132 360 140 V170z" />
+</svg>

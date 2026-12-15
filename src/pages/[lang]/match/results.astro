@@ -1,0 +1,37 @@
+---
+/**
+ * Find my match results (design 5.6). Personal, so never cached. Without
+ * answers it sends the visitor to the start screen; with unfinished ones, to
+ * the first question still open.
+ */
+import '../../../styles/match.css';
+import { getTranslations, isLang } from '../../../i18n';
+import AppShell from '../../../layouts/AppShell.astro';
+import { firstMissingStep, isComplete } from '../../../lib/match/answers';
+import { matchUrl, savedAnswers } from '../../../lib/match/flow';
+import { getDb } from '../../../lib/server';
+
+export const prerender = false;
+
+const { lang } = Astro.params;
+if (!isLang(lang)) return new Response(null, { status: 404 });
+const t = getTranslations(lang);
+const db = getDb();
+const answers = await savedAnswers(Astro.request, db, lang);
+if (!answers) return Astro.redirect(matchUrl(lang, 'start-screen'), 303);
+if (!isComplete(answers)) {
+  return Astro.redirect(matchUrl(lang, firstMissingStep(answers) ?? 'start'), 303);
+}
+const title = t(`match.results.title.${answers.role}`);
+---
+
+<AppShell lang={lang} title={title} noindex>
+  <div class="match-results">
+    <h1>{title}</h1>
+    <form method="post" action={matchUrl(lang, 'start-screen')}>
+      <button class="button button-secondary" type="submit" name="intent" value="edit">
+        {t('match.start.change')}
+      </button>
+    </form>
+  </div>
+</AppShell>

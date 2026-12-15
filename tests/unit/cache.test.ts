@@ -83,6 +83,18 @@ describe('cachePolicy', () => {
     }
   });
 
+  test('match pages are never cached', () => {
+    for (const path of [
+      '/en/match',
+      '/tk/match/start',
+      '/ru/match/scores',
+      '/en/match/results',
+      '/en/match/results/fragment',
+    ]) {
+      expect(policy(path), path).toBeNull();
+    }
+  });
+
   test('the query is canonical: stray params dropped, filters in a fixed order', () => {
     const a = policy('/en/search?utm_source=tg&country=TR&level=bachelor&country=GB');
     const b = policy('/en/search?level=bachelor&country=GB&country=TR&fbclid=1');
