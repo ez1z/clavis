@@ -22,6 +22,13 @@ import {
 } from '../../../src/lib/search/filters.ts';
 import { savedCheckQuery, savedListQuery } from '../../../src/lib/account.ts';
 import { matchFilters, matchWhere, parseMatchQuery } from '../../../src/lib/matches.ts';
+import {
+  availableFieldsQuery,
+  candidateDetailQueries,
+  matchCandidatesQuery,
+  type CoarseFilters,
+} from '../../../src/lib/match/candidates.ts';
+import { CANDIDATE_CAP } from '../../../src/lib/match/tuning.ts';
 import { sql } from 'drizzle-orm';
 import { programs } from '../../../src/lib/db/schema.ts';
 import { createTestDb, TODAY, type TestDb } from './test-db.ts';
@@ -146,6 +153,50 @@ describe('query plans use indexes', () => {
     const q = parseMatchQuery(new URLSearchParams('country=TR&max_tuition=10000&ielts=6'));
     const query = programSearchQuery(t.db, matchFilters(q), TODAY, 6, matchWhere(q));
     expect(await fullScans(query)).toEqual([]);
+  });
+
+  const NO_FILTERS: CoarseFilters = {
+    countries: [],
+    fields: [],
+    languages: [],
+    otherLanguages: false,
+  };
+
+  test.each<[string, CoarseFilters]>([
+    [
+      'countries, fields and languages',
+      {
+        countries: ['RU', 'TR'],
+        fields: ['computing', 'law'],
+        languages: ['en', 'ru'],
+        otherLanguages: false,
+      },
+    ],
+    [
+      'another language after a language year',
+      { ...NO_FILTERS, countries: ['HU'], otherLanguages: true },
+    ],
+    ['English or another language', { ...NO_FILTERS, languages: ['en'], otherLanguages: true }],
+  ])('match candidates use an index (%s)', async (_name, f) => {
+    expect(await fullScans(matchCandidatesQuery(t.db, f))).toEqual([]);
+  });
+
+  test('anywhere is capped and indexed', async () => {
+    const query = matchCandidatesQuery(t.db, NO_FILTERS);
+    expect(await fullScans(query)).toEqual([]);
+    expect(query.toSQL().params.at(-1)).toBe(CANDIDATE_CAP);
+  });
+
+  test('match candidate details and available fields', async () => {
+    const q = candidateDetailQueries(
+      t.db,
+      { programs: [101, 102, 601], universities: [1, 6], countries: ['TR', 'HU'] },
+      TODAY,
+    );
+    for (const [name, query] of Object.entries(q)) {
+      expect(await fullScans(query), name).toEqual([]);
+    }
+    expect(await fullScans(availableFieldsQuery(t.db))).toEqual([]);
   });
 
   test("a student's saved items", async () => {

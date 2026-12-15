@@ -14,15 +14,8 @@ import * as z from 'zod';
 import type { Lang } from '../i18n/config.ts';
 import type { Db } from './db/client.ts';
 import { searchPrograms, type ProgramCard } from './db/queries.ts';
-import {
-  cityCosts,
-  countries,
-  currencyRates,
-  pathwayColleges,
-  programs,
-  universities,
-  type QuizAnswersV1,
-} from './db/schema.ts';
+import { firstYearKnownUsd } from './match/candidates.ts';
+import { programs, type QuizAnswersV1 } from './db/schema.ts';
 import { FIELDS, type Field } from './db/values.ts';
 import {
   PARAM,
@@ -95,27 +88,6 @@ export function matchQueryFromQuiz(quiz: QuizAnswersV1): MatchQuery {
     maxTuitionUsd: quiz.budgetPerYearUsd,
     ielts: score?.success ? score.data : null,
   };
-}
-
-/** A local amount in USD: null for a currency without a rate. */
-function inUsd(amount: SQL, currency: SQL): SQL {
-  return sql`(case when ${currency} = 'USD' then ${amount} else ${amount} / (select ${currencyRates.perUsd} from ${currencyRates} where ${currencyRates.code} = ${currency}) end)`;
-}
-
-/**
- * The confirmed part of a program's first-year cost in USD: tuition, plus
- * living costs (the university's own figure, else its city's estimate, low
- * end) and the country's visa and permit fees where they are confirmed and
- * have a rate. A part that isn't confirmed counts as nothing, the same way the
- * program page's "Total so far" does; nothing is guessed.
- */
-export function firstYearKnownUsd(): SQL {
-  const country = sql`coalesce(${universities.countryCode}, ${pathwayColleges.countryCode})`;
-  const city = sql`coalesce(${universities.city}, ${pathwayColleges.city})`;
-  const ownLiving = sql`(case when ${universities.livingCostMonthMin} is not null and ${universities.livingCostLastChecked} is not null and ${universities.livingCostSourceUrl} is not null then ${inUsd(sql`${universities.livingCostMonthMin} * 12.0`, sql`${universities.livingCostCurrency}`)} end)`;
-  const cityLiving = sql`(select ${inUsd(sql`${cityCosts.livingCostMonthMin} * 12.0`, sql`${cityCosts.currency}`)} from ${cityCosts} where ${cityCosts.countryCode} = ${country} and ${cityCosts.city} = ${city})`;
-  const visa = sql`(select ${inUsd(sql`${countries.visaFeeAmount} * 1.0`, sql`${countries.visaFeeCurrency}`)} from ${countries} where ${countries.code} = ${country} and ${countries.visaFeeLastChecked} is not null and ${countries.visaFeeSourceUrl} is not null)`;
-  return sql`(${programs.tuitionPerYearUsd} + coalesce(${ownLiving}, ${cityLiving}, 0) + coalesce(${visa}, 0))`;
 }
 
 /**
