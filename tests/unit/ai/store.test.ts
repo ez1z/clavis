@@ -75,7 +75,7 @@ describe('saved answers', () => {
 
 describe('checkAndCount', () => {
   it('counts every subject while under the caps', async () => {
-    const subjects = ['global', userSubject('u1'), await ipSubject('1.2.3.4', DAY)];
+    const subjects = ['global', userSubject('u1'), await ipSubject('1.2.3.4', DAY, 's3cret')];
     expect(await checkAndCount(t.db, subjects, { ...caps, ip: 2 }, DAY)).toEqual({ ok: true });
     const rows = await t.db.select().from(aiUsage);
     expect(rows).toHaveLength(3);
@@ -99,7 +99,7 @@ describe('checkAndCount', () => {
       ok: false,
       hit: 'global',
     });
-    const ip = await ipSubject('9.9.9.9', DAY);
+    const ip = await ipSubject('9.9.9.9', DAY, 's3cret');
     await checkAndCount(t.db, [ip], caps, DAY);
     expect(await checkAndCount(t.db, ['global', ip], caps, DAY)).toEqual({ ok: false, hit: 'ip' });
   });
@@ -120,10 +120,22 @@ describe('checkAndCount', () => {
     ).toEqual({
       ok: true,
     });
-    const a = await ipSubject('1.2.3.4', DAY);
+    const a = await ipSubject('1.2.3.4', DAY, 's3cret');
     expect(a).toMatch(/^ip:[0-9a-f]{64}$/);
     expect(a).not.toContain('1.2.3.4');
-    expect(await ipSubject('1.2.3.4', '2026-12-17')).not.toBe(a);
+    expect(await ipSubject('1.2.3.4', '2026-12-17', 's3cret')).not.toBe(a);
+    expect(await ipSubject('1.2.3.4', DAY, 'other')).not.toBe(a);
+  });
+
+  it('never spends the global count for a student already at their cap', async () => {
+    const subjects = ['global', userSubject('u1')];
+    const results = await Promise.all(
+      Array.from({ length: 6 }, () => checkAndCount(t.db, subjects, caps, DAY)),
+    );
+    const passed = results.filter((r) => r.ok).length;
+    expect(passed).toBeLessThanOrEqual(caps.user);
+    const rows = await t.db.select().from(aiUsage);
+    expect(rows.find((r) => r.subject === 'global')?.count).toBe(passed);
   });
 
   it('refuses everything when a cap is zero', async () => {

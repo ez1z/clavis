@@ -59,8 +59,21 @@ export async function save(
 
 export const GLOBAL_SUBJECT = 'global';
 export const userSubject = (userId: string) => `user:${userId}`;
-/** The IP is only ever stored hashed with the day, so counts cannot be tied to a person later. */
-export const ipSubject = async (ip: string, day: string) => `ip:${await sha256Hex(ip + day)}`;
+/**
+ * Keyed with a server secret that never reaches D1: a plain hash of an IPv4
+ * address and the day could be reversed by trying all 2^32 addresses.
+ */
+export async function ipSubject(ip: string, day: string, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${day}|${ip}`));
+  return `ip:${[...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+}
 
 export interface Caps {
   global: number;
@@ -76,7 +89,9 @@ const capKind = (subject: string): CapHit =>
 /**
  * Counts one real Gemini call against every subject, unless one is at its
  * cap: then nothing is counted and the cap that was hit is returned. Each
- * count is a guarded upsert, so two calls at once cannot pass the cap.
+ * count is a guarded upsert, so two calls at once cannot pass the cap. The
+ * shared global count goes last and earlier counts are undone on a refusal,
+ * so one student at their cap never spends everyone's quota.
  */
 export async function checkAndCount(
   db: Db,
@@ -94,7 +109,11 @@ export async function checkAndCount(
       return { ok: false, hit: capKind(subject) };
     }
   }
-  for (const subject of subjects) {
+  const ordered = [...subjects].sort(
+    (a, b) => Number(a === GLOBAL_SUBJECT) - Number(b === GLOBAL_SUBJECT),
+  );
+  const done: string[] = [];
+  for (const subject of ordered) {
     const cap = caps[capKind(subject)];
     const counted = await db
       .insert(aiUsage)
@@ -105,7 +124,16 @@ export async function checkAndCount(
         setWhere: sql`${aiUsage.count} < ${cap}`,
       })
       .returning({ count: aiUsage.count });
-    if (counted.length === 0) return { ok: false, hit: capKind(subject) };
+    if (counted.length === 0) {
+      if (done.length > 0) {
+        await db
+          .update(aiUsage)
+          .set({ count: sql`${aiUsage.count} - 1` })
+          .where(and(eq(aiUsage.day, day), inArray(aiUsage.subject, done)));
+      }
+      return { ok: false, hit: capKind(subject) };
+    }
+    done.push(subject);
   }
   return { ok: true };
 }
