@@ -228,6 +228,16 @@ describe('hard exclusions', () => {
       pathways: [{ programId: 91, level: 'foundation', years: 1, ieltsMin: 6 }],
     });
     expect(rank([hard], { tests: { ielts: 5.5 } }).dropped.requirement).toBe(1);
+    // No English score yet is never a miss, for the pre-year either.
+    const preRequired = candidate({
+      preYearRequired: 'yes',
+      requirements: { ieltsMin: 6.5 },
+      pathways: [{ programId: 91, level: 'foundation', years: 1, ieltsMin: 5.5 }],
+    });
+    expect(rank([preRequired]).ranked[0]?.path).toMatchObject({
+      kind: 'pathway',
+      preYearProgramId: 91,
+    });
   });
 
   it('prefer direct entry drops pre-year-required programs; if_needed ranks them after direct ones', () => {

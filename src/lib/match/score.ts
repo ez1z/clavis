@@ -161,12 +161,15 @@ function missesAcademicMinimum(r: ProgramRequirements, a: MatchAnswers): boolean
   );
 }
 
-/** The shortest pre-year the student can start (its own IELTS minimum met or none). */
+/**
+ * The shortest pre-year the student can start: its own IELTS minimum is met,
+ * or there is none, or the student has no English score yet (never a miss).
+ */
 function shortestPathway(c: MatchCandidate, tests: Tests) {
   const ielts = ieltsOf(tests);
   return (
     c.pathways
-      .filter((p) => p.ieltsMin === null || (ielts !== null && ielts >= p.ieltsMin))
+      .filter((p) => p.ieltsMin === null || ielts === null || ielts >= p.ieltsMin)
       .sort((a, b) => a.years - b.years || a.programId - b.programId)[0] ?? null
   );
 }
