@@ -1,5 +1,5 @@
 /**
- * Find my match results (design 5.6): suggested majors on the not-sure path,
+ * Find my match results: suggested majors on the not-sure path,
  * the ranked programs (a page at a time), the universities they belong to,
  * and, when nothing is left, the one change that would bring most back.
  */
@@ -30,7 +30,6 @@ export type Relaxation =
 export interface MatchResults {
   /** [] on the known-major path. */
   majors: SuggestedMajor[];
-  /** The requested page. */
   programs: ScoredProgram[];
   total: number;
   hasMore: boolean;

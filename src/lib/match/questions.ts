@@ -1,5 +1,5 @@
 /**
- * What each Find my match step shows (design 5.3): its section, question,
+ * What each Find my match step shows: its section, question,
  * options with their icons, and how many may be picked. The pages render
  * from this; answers.ts reads what comes back.
  */

@@ -1,5 +1,5 @@
 /**
- * Find my match answers without Zod (design 5.7): their shape, the order of
+ * Find my match answers without Zod: their shape, the order of
  * the steps, and v1 conversion. Islands import this module; the server-side
  * validation lives in answers.ts, which re-exports all of it.
  */

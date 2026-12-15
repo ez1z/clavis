@@ -1,5 +1,5 @@
 /**
- * Find my match answers (design 5.7): the versioned shape kept in
+ * Find my match answers: the versioned shape kept in
  * localStorage, the profile and the flow's session cookie, the order of the
  * steps, and how each step's form is read. Pure: no DB, no browser.
  */

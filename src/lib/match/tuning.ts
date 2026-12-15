@@ -1,6 +1,6 @@
 /**
- * Every number Find my match is tuned by, in one place (docs/superpowers
- * specs: "my calls"), so they can change without touching the logic.
+ * Every number Find my match is tuned by, in one place, so they can change
+ * without touching the logic.
  */
 
 /** Admin suggestion from rankings: best position up to this is "very competitive"… */
@@ -11,7 +11,7 @@ export const SUGGEST_COMPETITIVE = 500;
 /** Budget answers in USD a year (plus "more" and "not sure", which set no limit). */
 export const BUDGET_STEPS = [5_000, 10_000, 15_000, 25_000] as const;
 
-/** Academic band: grade average out of 5, or SAT (design 5.4). */
+/** Academic band: grade average out of 5, or SAT. */
 export const BAND_STRONG = { grade: 4.6, sat: 1350 } as const;
 export const BAND_SOLID = { grade: 4.0, sat: 1100 } as const;
 

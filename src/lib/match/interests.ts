@@ -1,8 +1,7 @@
 /**
- * "Not sure what to study" (design 5.5): school subjects a student enjoys and
+ * "Not sure what to study": school subjects a student enjoys and
  * the kind of work they'd like give points to fields of study. The top fields
- * become "Majors for you". The table is content: a first version for Eziz
- * to review.
+ * become "Majors for you".
  */
 import { FIELDS, type Field } from '../db/values.ts';
 import type { Subject, WorkKind } from './draft.ts';

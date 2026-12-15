@@ -1,5 +1,5 @@
 /*
- * Find my match (design 6): the start screen, the step pages (MatchLayout)
+ * Find my match: the start screen, the step pages (MatchLayout)
  * and the results page. Tokens only. Phone first: steps fill the screen with
  * a sticky Next; from 768 px a step is a centred card with Next at its foot.
  */
@@ -232,7 +232,6 @@
   align-self: center;
 }
 
-/* Error summary at the top of the form. */
 .match-errors {
   padding: var(--space-4);
   border-radius: var(--radius-card);
@@ -257,7 +256,6 @@
   font-weight: var(--weight-semibold);
 }
 
-/* Tests and grades */
 .match-scores {
   display: grid;
   gap: var(--space-3);
@@ -280,7 +278,6 @@
   font-weight: var(--weight-semibold);
   cursor: pointer;
 }
-/* The checkbox drawn as a switch. */
 .match-switch input.match-switch-input {
   position: relative;
   flex-shrink: 0;
@@ -626,7 +623,6 @@
   justify-content: center;
 }
 
-/* A match card */
 .match-card {
   display: flex;
   flex-direction: column;

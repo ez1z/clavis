@@ -1,5 +1,5 @@
 /**
- * Find my match, step pages with JavaScript off (design 5.8): every step is a
+ * Find my match, step pages with JavaScript off: every step is a
  * plain form that posts and redirects; answers ride in a session cookie.
  */
 import AxeBuilder from '@axe-core/playwright';
@@ -360,7 +360,7 @@ test.describe('with JavaScript on', () => {
     expect(
       violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id),
     ).toEqual([]);
-    // The dark theme too (cookie, like the M8 checks).
+    // The dark theme too (cookie).
     await page
       .context()
       .addCookies([{ name: 'clavis_theme', value: 'dark', url: 'http://localhost:4321' }]);

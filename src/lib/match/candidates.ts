@@ -1,5 +1,5 @@
 /**
- * Find my match candidates (design 5.4): the visible bachelor's programs that
+ * Find my match candidates: the visible bachelor's programs that
  * pass the coarse filters (countries, fields, languages), with everything the
  * scoring needs: requirements, admission level, city facts, the confirmed
  * first-year cost, open scholarships and pre-year pathways. One main query

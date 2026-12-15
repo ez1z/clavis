@@ -1,5 +1,5 @@
 /**
- * A stand-in for the Telegram app in e2e tests (M6, Find my match): launch data
+ * A stand-in for the Telegram app in e2e tests (Find my match): launch data
  * signed with the made-up bot token in .dev.vars, and a fake
  * `TelegramWebviewProxy` that records the events the page sends.
  */

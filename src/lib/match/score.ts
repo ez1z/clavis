@@ -1,5 +1,5 @@
 /**
- * Find my match scoring (design 5.4): hard exclusions, the student's chance
+ * Find my match scoring: hard exclusions, the student's chance
  * from their academic band and the program's admission level, a soft score
  * from confirmed facts, and the reasons and warnings each card shows. Pure:
  * candidates come from the query (candidates.ts), nothing here touches D1.
