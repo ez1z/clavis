@@ -438,7 +438,16 @@ export const programsAdmin: RecordType = {
           tuitionAmount: currency === null ? null : (amount ?? null),
           tuitionCurrency: currency,
           intakes: [...new Set(intakes)].sort((a, b) => a - b),
-          requirements: { ieltsMin: ielts ?? null, otherTests, documents },
+          requirements: {
+            ieltsMin: ielts ?? null,
+            // The four minimums get their own fields in the admin form (plan Task 3).
+            toeflMin: null,
+            duolingoMin: null,
+            satMin: null,
+            gradeMin5: null,
+            otherTests,
+            documents,
+          },
           applicationDeadline: v.application_deadline || null,
           preYearRequired: (v.pre_year_required || null) as (typeof TRI_STATES)[number] | null,
           sourceUrl: v.source_url || null,

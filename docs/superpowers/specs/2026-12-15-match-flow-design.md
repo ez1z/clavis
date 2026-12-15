@@ -18,17 +18,20 @@ This is step 1 of 2. Step 2, an **AI review** of the results (not a chat), is a 
 ## 2. Goals, non-goals, anti-goals
 
 **Goals**
+
 - One question per screen, about 3 minutes, works on phone, desktop and in the Telegram Mini App, in tk / ru / en.
-- Results: "Majors for you" (only on the *Not sure* path), "Best programs for you" (ranked, with reasons and chance label), "Universities in your matches".
+- Results: "Majors for you" (only on the _Not sure_ path), "Best programs for you" (ranked, with reasons and chance label), "Universities in your matches".
 - Our own deterministic, unit-tested matching function.
 - New data the matching needs: city facts (size, climate, safety, student/social life, Turkmen students), competitiveness per university/program, and minimum grades / test scores per program.
 
 **Non-goals (this project)**
+
 - The AI review (next project), any chat.
 - Career or salary data, rankings by subject, a climate question (climate is shown, not asked).
 - Scholarship-only matching: scholarships appear on program results, they are not a results section of their own.
 
 **Anti-goals (a failure even if it works)**
+
 - Showing an estimate as a fact: a missing cost, safety level or competitiveness shows as "not confirmed", never a guess.
 - Reasons or chips that don't come from our data (the Gemini mockup invented "Strong career rate" and "Student dorms"; those must never appear).
 - A weak profile seeing very competitive programs as matches.
@@ -47,11 +50,11 @@ This is step 1 of 2. Step 2, an **AI review** of the results (not a chat), is a 
 
 ## 4. Approaches considered
 
-| | Approach | Trade-offs |
-|---|---|---|
+|                | Approach                                                                                                                                                                                                           | Trade-offs                                                                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **A (chosen)** | **Own page** `/[lang]/match`: one question per screen, full screen on phone, centered ~560 px card on desktop; results on their own page. Server-rendered steps, a React island adds transitions and local saving. | Works with JS off (each step is a plain form); browser/Telegram Back goes to the previous question; deep-linkable from the bot; Home stays light. More routes to build. |
-| B | Full-screen dialog on Home (React island). | Most app-like, but Back closes it and loses progress, needs a separate no-JS fallback, adds a heavy island to Home. |
-| C | All questions on one scrolling page. | Simplest, but it is today's form made longer: the "generic" feel Eziz wants to leave. |
+| B              | Full-screen dialog on Home (React island).                                                                                                                                                                         | Most app-like, but Back closes it and loses progress, needs a separate no-JS fallback, adds a heavy island to Home.                                                     |
+| C              | All questions on one scrolling page.                                                                                                                                                                               | Simplest, but it is today's form made longer: the "generic" feel Eziz wants to leave.                                                                                   |
 
 Eziz picked **A**. For competitiveness, Eziz picked **B** of three (A: published minimums only, fails the MIT case; C: rankings decide automatically, an estimate that is often wrong): an admin sets a competitiveness level with a source; rankings only pre-fill a suggestion in the admin form.
 
@@ -67,7 +70,7 @@ Eziz picked **A**. For competitiveness, Eziz picked **B** of three (A: published
 
 ### 5.2 Start screen
 
-Sun-disc mark, headline "Find your match", subtitle "About 3 minutes. Your answers stay on this phone." (on desktop: "on this device"), the path-to-university illustration, three check rows (Universities, programs and majors · Ranked for you, with reasons · Only checked facts), then **two large buttons: "I'm a student" / "I'm a parent"**. This answers *who is filling it in*, so there is no separate question for it.
+Sun-disc mark, headline "Find your match", subtitle "About 3 minutes. Your answers stay on this phone." (on desktop: "on this device"), the path-to-university illustration, three check rows (Universities, programs and majors · Ranked for you, with reasons · Only checked facts), then **two large buttons: "I'm a student" / "I'm a parent"**. This answers _who is filling it in_, so there is no separate question for it.
 
 Returning visitor with saved answers: the start screen shows "See my matches" (primary) and "Start over"; each step is prefilled from the saved answers.
 
@@ -75,21 +78,21 @@ Returning visitor with saved answers: the start screen shows "See my matches" (p
 
 Known-major path: 11 screens after the start; Not-sure path: 12. "Optional" steps have a Skip link; the others need an answer (with a neutral option such as "Not sure" / "Doesn't matter" always available, so nobody is stuck).
 
-| # | Slug | Question (student wording; parent wording uses "your child") | Control | Answers | Effect on matching |
-|---|---|---|---|---|---|
-| 1 | `start` | When do you want to start studying? | radio cards | This year (autumn) / Next year / Not sure | Filters out programs whose next intake for that year has a passed deadline; "Not sure" filters nothing |
-| 2 | `know` | Do you know what you want to study? | radio cards | Yes, I know my major / Not sure yet | Fork to 2a or 2b + 2c |
-| 2a | `majors` | Which majors? | checkbox cards with icons, up to 3 | the 10 `FIELDS` | Field filter |
-| 2b | `subjects` | Which school subjects do you enjoy most? | checkbox chips, up to 3 | maths, physics, chemistry, biology, computers/IT, languages, literature, history/society, art/design, economics | Suggests majors (5.5) |
-| 2c | `work` | What kind of work do you picture yourself doing? | checkbox cards, up to 2 | Build and fix things / Help and care for people / Numbers, money and business / Create and design / Solve problems with computers / Argue, advise and protect rights / Teach and explain / Research and discover | Suggests majors (5.5) |
-| 3 | `countries` | Where would you like to study? | checkbox chips + an "Anywhere: show me the best" chip that clears the others | browsable countries (those with published programs) | Country filter, or none |
-| 4 | `place` | What kind of place would you like to live in? | radio cards | Big city / Smaller, quieter city / Doesn't matter | Soft score on city size |
-| 5 | `language` | Which language would you study in? | checkbox cards | English / Russian / Turkish / Another language after a language year / Any | Filter on `programs.language_of_study` (ISO 639-1: `en`, `ru`, `tr`); the 4th option admits bachelor's programs in any other language that a `pathways` row links from a `language`-level program |
-| 6 | `results` | Your tests and school grades | toggle rows (each a real checkbox) revealing a score field; a number field for the grade | IELTS (0–9, 0.5 steps), TOEFL iBT (0–120), Duolingo (10–160), SAT (400–1600); school grade average out of 5 (2.0–5.0, one decimal, decimal keyboard, no stepper), with "I haven't finished school; this is my current average" hint. If no English test: "How's your English?" Beginner / Basic / Good / Fluent | Requirement checks + chance label (5.4). Optional (Skip) |
-| 7 | `preyear` | Would you do a foundation or language year first if it's needed? | radio cards | Yes / Only if there's no other way / I'd prefer direct entry | Which paths are offered (5.4) |
-| 8 | `budget` | How much can the family pay per year, everything included? | radio cards | Up to $5,000 / $10,000 / $15,000 / $25,000 / More than $25,000 / Not sure; each shows the manat amount under it (existing USD→TMT rate) | First-year cost check (tuition + living + visa, as today) |
-| 9 | `scholarship` | Do you need a scholarship? | radio cards | Only with full funding / Partial funding would help / No | Scholarship filter / score |
-| 10 | `priorities` | What matters most to you? Pick 2 | checkbox cards, exactly up to 2 | Lowest cost / Ministry-approved / Higher ranking / Shortest path / Scholarship chance / Safety / Other Turkmen students there | Weights in the score (5.4) |
+| #   | Slug          | Question (student wording; parent wording uses "your child")     | Control                                                                                  | Answers                                                                                                                                                                                                                                                                                                         | Effect on matching                                                                                                                                                                                |
+| --- | ------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `start`       | When do you want to start studying?                              | radio cards                                                                              | This year (autumn) / Next year / Not sure                                                                                                                                                                                                                                                                       | Filters out programs whose next intake for that year has a passed deadline; "Not sure" filters nothing                                                                                            |
+| 2   | `know`        | Do you know what you want to study?                              | radio cards                                                                              | Yes, I know my major / Not sure yet                                                                                                                                                                                                                                                                             | Fork to 2a or 2b + 2c                                                                                                                                                                             |
+| 2a  | `majors`      | Which majors?                                                    | checkbox cards with icons, up to 3                                                       | the 10 `FIELDS`                                                                                                                                                                                                                                                                                                 | Field filter                                                                                                                                                                                      |
+| 2b  | `subjects`    | Which school subjects do you enjoy most?                         | checkbox chips, up to 3                                                                  | maths, physics, chemistry, biology, computers/IT, languages, literature, history/society, art/design, economics                                                                                                                                                                                                 | Suggests majors (5.5)                                                                                                                                                                             |
+| 2c  | `work`        | What kind of work do you picture yourself doing?                 | checkbox cards, up to 2                                                                  | Build and fix things / Help and care for people / Numbers, money and business / Create and design / Solve problems with computers / Argue, advise and protect rights / Teach and explain / Research and discover                                                                                                | Suggests majors (5.5)                                                                                                                                                                             |
+| 3   | `countries`   | Where would you like to study?                                   | checkbox chips + an "Anywhere: show me the best" chip that clears the others             | browsable countries (those with published programs)                                                                                                                                                                                                                                                             | Country filter, or none                                                                                                                                                                           |
+| 4   | `place`       | What kind of place would you like to live in?                    | radio cards                                                                              | Big city / Smaller, quieter city / Doesn't matter                                                                                                                                                                                                                                                               | Soft score on city size                                                                                                                                                                           |
+| 5   | `language`    | Which language would you study in?                               | checkbox cards                                                                           | English / Russian / Turkish / Another language after a language year / Any                                                                                                                                                                                                                                      | Filter on `programs.language_of_study` (ISO 639-1: `en`, `ru`, `tr`); the 4th option admits bachelor's programs in any other language that a `pathways` row links from a `language`-level program |
+| 6   | `results`     | Your tests and school grades                                     | toggle rows (each a real checkbox) revealing a score field; a number field for the grade | IELTS (0–9, 0.5 steps), TOEFL iBT (0–120), Duolingo (10–160), SAT (400–1600); school grade average out of 5 (2.0–5.0, one decimal, decimal keyboard, no stepper), with "I haven't finished school; this is my current average" hint. If no English test: "How's your English?" Beginner / Basic / Good / Fluent | Requirement checks + chance label (5.4). Optional (Skip)                                                                                                                                          |
+| 7   | `preyear`     | Would you do a foundation or language year first if it's needed? | radio cards                                                                              | Yes / Only if there's no other way / I'd prefer direct entry                                                                                                                                                                                                                                                    | Which paths are offered (5.4)                                                                                                                                                                     |
+| 8   | `budget`      | How much can the family pay per year, everything included?       | radio cards                                                                              | Up to $5,000 / $10,000 / $15,000 / $25,000 / More than $25,000 / Not sure; each shows the manat amount under it (existing USD→TMT rate)                                                                                                                                                                         | First-year cost check (tuition + living + visa, as today)                                                                                                                                         |
+| 9   | `scholarship` | Do you need a scholarship?                                       | radio cards                                                                              | Only with full funding / Partial funding would help / No                                                                                                                                                                                                                                                        | Scholarship filter / score                                                                                                                                                                        |
+| 10  | `priorities`  | What matters most to you? Pick 2                                 | checkbox cards, exactly up to 2                                                          | Lowest cost / Ministry-approved / Higher ranking / Shortest path / Scholarship chance / Safety / Other Turkmen students there                                                                                                                                                                                   | Weights in the score (5.4)                                                                                                                                                                        |
 
 Step order is fixed as above (2a or 2b → 2c sits between 2 and 3). The progress bar shows "n / total" for the path the student is on.
 
@@ -100,6 +103,7 @@ A pure module, `src/lib/match/` (no DB access inside the scoring), with unit tes
 **Candidates query.** Published programs, filtered by countries, fields (chosen, or the 3 suggested on the Not-sure path), levels (bachelor's, plus foundation / language programs when the pre-year answer allows) and language, joined to university/college, city facts, country visa fee and scholarships linked to the program. Uses the existing indexes (`programs_published_level_idx`, `programs_field_idx`); add an index if a new filter needs one. Cached in KV keyed by `data_version` + the canonical coarse filters (not by grades, budget or priorities, which never reach the cache key).
 
 **Hard exclusions** (a program is dropped; the count of dropped programs per reason is kept for the empty state and for the AI later):
+
 1. Confirmed first-year cost above the budget (same rule as today's `firstYearKnownUsd`). A program whose tuition is not confirmed stays in, ranked last within its tier, with "Cost not confirmed".
 2. A confirmed minimum the student doesn't meet: IELTS / TOEFL / Duolingo / SAT minimum, or school grade minimum. Missing minimum = no exclusion. TOEFL and Duolingo scores are compared with an IELTS-only requirement using the test makers' official concordance tables (stored as a constant with its source). If the student fails the English minimum but the pre-year answer allows it and a `pathways` row links a foundation/language program to it (`to_program_id` = this program), the program is shown **through that path** instead (card shows the total years, e.g. "1 + 4 = 5 years").
 3. "Prefer direct entry" and the program needs a pre-year (`preYearRequired = 'yes'`): excluded. "Only if there's no other way": kept, but ranked below direct-entry results.
@@ -107,23 +111,24 @@ A pure module, `src/lib/match/` (no DB access inside the scoring), with unit tes
 5. Start "This year" and the program's `application_deadline` is confirmed and already passed: excluded. "Next year" / "Not sure": nothing excluded (the deadline is shown as a warning when it is within 30 days).
 6. **Competitiveness** (the MIT rule), using the student's academic band:
 
-| Student band | How it's set |
-|---|---|
-| Strong | grade ≥ 4.6, or SAT ≥ 1350 |
-| Solid | grade ≥ 4.0, or SAT ≥ 1100 |
-| Basic | below both |
-| Unknown | no grade and no SAT |
+| Student band | How it's set               |
+| ------------ | -------------------------- |
+| Strong       | grade ≥ 4.6, or SAT ≥ 1350 |
+| Solid        | grade ≥ 4.0, or SAT ≥ 1100 |
+| Basic        | below both                 |
+| Unknown      | no grade and no SAT        |
 
-| Program competitiveness | Strong | Solid | Basic | Unknown |
-|---|---|---|---|---|
-| Open | Good chance | Good chance | Good chance | Good chance |
-| Competitive | Good chance | Good chance | Ambitious | Ambitious |
-| Very competitive | Ambitious | **excluded** | **excluded** | Ambitious |
-| Not set | "Chance not confirmed" (no label colour) | same | same | same |
+| Program competitiveness | Strong                                   | Solid        | Basic        | Unknown     |
+| ----------------------- | ---------------------------------------- | ------------ | ------------ | ----------- |
+| Open                    | Good chance                              | Good chance  | Good chance  | Good chance |
+| Competitive             | Good chance                              | Good chance  | Ambitious    | Ambitious   |
+| Very competitive        | Ambitious                                | **excluded** | **excluded** | Ambitious   |
+| Not set                 | "Chance not confirmed" (no label colour) | same         | same         | same        |
 
 Thresholds are named constants in one file so they can be tuned without touching logic (Section 10 marks them as my call).
 
 **Soft score** (ranks what's left). Each factor gives 0–1; the student's two priorities count ×3, the rest ×1; a factor with unknown data counts 0 (never a guess):
+
 - cost: cheaper confirmed first-year cost relative to budget;
 - Ministry-approved: 1 if `ministry_status = 'approved'`;
 - ranking: best of QS / THE / ARWU / Moscow, normalised;
@@ -138,6 +143,7 @@ Thresholds are named constants in one file so they can be tuned without touching
 Ties: Ministry-approved first, then earlier deadline, then name.
 
 **Output per program:** `{ programId, score, chance, path, reasons[], warnings[] }`.
+
 - `reasons`: up to 3 chips, picked from facts that match the answers, in the order of the student's priorities: "Fits your budget", "No pre-year", "Taught in English" (or the chosen language), "Ministry-approved" (shown as the badge, not a chip), "Scholarship available", "Meets the IELTS 6.0 minimum", "Big city", "Many Turkmen students".
 - `warnings`: "Cost not confirmed", "Chance not confirmed", "Needs a foundation year first", "Deadline in 12 days".
 
@@ -168,19 +174,19 @@ interface QuizAnswersV2 {
   role: 'student' | 'parent';
   start: 'this_year' | 'next_year' | 'unsure';
   knowsMajor: boolean;
-  fields: Field[];            // 2a, max 3
-  subjects: Subject[];        // 2b, max 3
-  work: WorkKind[];           // 2c, max 2
+  fields: Field[]; // 2a, max 3
+  subjects: Subject[]; // 2b, max 3
+  work: WorkKind[]; // 2c, max 2
   countries: string[] | 'any';
   place: 'big' | 'small' | 'any';
   languages: ('en' | 'ru' | 'tr' | 'other_after_year' | 'any')[];
   tests: { ielts?: number; toefl?: number; duolingo?: number; sat?: number };
   englishLevel: 'beginner' | 'basic' | 'good' | 'fluent' | null; // only if no English test
-  grade5: number | null;      // 2.0–5.0
+  grade5: number | null; // 2.0–5.0
   preYear: 'yes' | 'if_needed' | 'direct';
-  budgetUsd: number | null;   // null = not sure / more than the top step
+  budgetUsd: number | null; // null = not sure / more than the top step
   scholarship: 'full_only' | 'partial_ok' | 'no';
-  priorities: Priority[];     // max 2
+  priorities: Priority[]; // max 2
 }
 ```
 
@@ -252,13 +258,13 @@ Every new fact is optional and shows "not confirmed" (or is left out of the city
 
 New table `city_facts` (keyed by `country_code` + `city`, spelled as in `universities.city`; separate from `city_costs` so a city can have facts without a confirmed living cost):
 
-| Column | Values |
-|---|---|
-| `size` | `big` / `city` / `small_town` (big ≥ 1 million people, small town < 100,000) |
-| `climate` | `cold_winters` / `mild` / `hot` |
-| `safety` | `lower_concern` / `medium` / `higher_concern` (from a named source such as official travel advice) |
-| `student_life` | `lively` / `some` / `quiet` |
-| `turkmen_students` | `many` / `some` / `few` |
+| Column             | Values                                                                                             |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| `size`             | `big` / `city` / `small_town` (big ≥ 1 million people, small town < 100,000)                       |
+| `climate`          | `cold_winters` / `mild` / `hot`                                                                    |
+| `safety`           | `lower_concern` / `medium` / `higher_concern` (from a named source such as official travel advice) |
+| `student_life`     | `lively` / `some` / `quiet`                                                                        |
+| `turkmen_students` | `many` / `some` / `few`                                                                            |
 
 Each value column has its own `<col>_source_url` and `<col>_last_checked`; a value without both is not shown (same rule as `universities.living_cost_*`). "Big city" vs "Smaller, quieter city" (question 4) maps to `big` vs `city` + `small_town`.
 

@@ -43,40 +43,42 @@
 
 ## File map
 
-| File | Responsibility |
-|---|---|
-| `migrations/0014_match_data.sql` (+ drizzle meta) | `city_facts` table; competitiveness columns on `universities` and `programs`; requirement JSON migration |
-| `src/lib/db/values.ts` | new enums |
-| `src/lib/db/schema.ts` | `cityFacts` table, new columns, `ProgramRequirements` fields, `profiles.quiz` type |
-| `scripts/seed-data.ts` | demo city facts, competitiveness, minimums |
-| `src/lib/db/catalog.ts` | load city facts + competitiveness for the university page |
-| `src/components/CityFacts.astro`, `src/components/Requirements.astro` | public display |
-| `src/lib/admin/city-facts.ts`, `src/pages/admin/cities.astro`, `src/lib/admin/types/{universities,programs}.ts`, `src/lib/admin/competitiveness.ts` | admin |
-| `src/lib/import/records.ts`, `docs/records.schema.json`, `docs/data-format.md` | import format |
-| `src/lib/match/answers.ts` | answer types, Zod, v1→v2, form parsing, step order |
-| `src/lib/match/tuning.ts` | every tunable constant |
-| `src/lib/match/interests.ts` | subject/work → field points, `suggestMajors` |
-| `src/lib/match/concordance.ts` | TOEFL/Duolingo → IELTS tables |
-| `src/lib/match/score.ts` | bands, chance, exclusions, soft score, reasons, `rankPrograms` |
-| `src/lib/match/candidates.ts` | candidate query + Cache API wrapper |
-| `src/lib/match/results.ts` | `findMatchResults` orchestrator |
-| `src/lib/match/cookie.ts` | read/write the `clavis_match` cookie |
-| `src/layouts/MatchLayout.astro`, `src/components/match/*.astro` | step page chrome, option cards, results cards |
-| `src/pages/[lang]/match/index.astro`, `[step].astro`, `results.astro`, `fragment.ts` | routes |
-| `src/islands/MatchMemory.tsx`, `src/islands/HomeMatches.tsx` | localStorage/profile sync; Home top 3 |
-| `src/islands/account-client.ts`, `src/lib/account.ts`, `src/pages/api/me.ts` | stored answers v2 |
-| removed: `src/islands/QuickQuestions.tsx`, `src/styles/quick-questions.css`, `src/pages/[lang]/matches.astro`, `src/components/MatchesList.astro`, `src/lib/matches.ts`, `tests/unit/db/matches.test.ts` | old quiz |
+| File                                                                                                                                                                                                     | Responsibility                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `migrations/0014_match_data.sql` (+ drizzle meta)                                                                                                                                                        | `city_facts` table; competitiveness columns on `universities` and `programs`; requirement JSON migration |
+| `src/lib/db/values.ts`                                                                                                                                                                                   | new enums                                                                                                |
+| `src/lib/db/schema.ts`                                                                                                                                                                                   | `cityFacts` table, new columns, `ProgramRequirements` fields, `profiles.quiz` type                       |
+| `scripts/seed-data.ts`                                                                                                                                                                                   | demo city facts, competitiveness, minimums                                                               |
+| `src/lib/db/catalog.ts`                                                                                                                                                                                  | load city facts + competitiveness for the university page                                                |
+| `src/components/CityFacts.astro`, `src/components/Requirements.astro`                                                                                                                                    | public display                                                                                           |
+| `src/lib/admin/city-facts.ts`, `src/pages/admin/cities.astro`, `src/lib/admin/types/{universities,programs}.ts`, `src/lib/admin/competitiveness.ts`                                                      | admin                                                                                                    |
+| `src/lib/import/records.ts`, `docs/records.schema.json`, `docs/data-format.md`                                                                                                                           | import format                                                                                            |
+| `src/lib/match/answers.ts`                                                                                                                                                                               | answer types, Zod, v1→v2, form parsing, step order                                                       |
+| `src/lib/match/tuning.ts`                                                                                                                                                                                | every tunable constant                                                                                   |
+| `src/lib/match/interests.ts`                                                                                                                                                                             | subject/work → field points, `suggestMajors`                                                             |
+| `src/lib/match/concordance.ts`                                                                                                                                                                           | TOEFL/Duolingo → IELTS tables                                                                            |
+| `src/lib/match/score.ts`                                                                                                                                                                                 | bands, chance, exclusions, soft score, reasons, `rankPrograms`                                           |
+| `src/lib/match/candidates.ts`                                                                                                                                                                            | candidate query + Cache API wrapper                                                                      |
+| `src/lib/match/results.ts`                                                                                                                                                                               | `findMatchResults` orchestrator                                                                          |
+| `src/lib/match/cookie.ts`                                                                                                                                                                                | read/write the `clavis_match` cookie                                                                     |
+| `src/layouts/MatchLayout.astro`, `src/components/match/*.astro`                                                                                                                                          | step page chrome, option cards, results cards                                                            |
+| `src/pages/[lang]/match/index.astro`, `[step].astro`, `results.astro`, `fragment.ts`                                                                                                                     | routes                                                                                                   |
+| `src/islands/MatchMemory.tsx`, `src/islands/HomeMatches.tsx`                                                                                                                                             | localStorage/profile sync; Home top 3                                                                    |
+| `src/islands/account-client.ts`, `src/lib/account.ts`, `src/pages/api/me.ts`                                                                                                                             | stored answers v2                                                                                        |
+| removed: `src/islands/QuickQuestions.tsx`, `src/styles/quick-questions.css`, `src/pages/[lang]/matches.astro`, `src/components/MatchesList.astro`, `src/lib/matches.ts`, `tests/unit/db/matches.test.ts` | old quiz                                                                                                 |
 
 ---
 
 ### Task 1: Data model, migration and demo data
 
 **Files:**
+
 - Modify: `src/lib/db/values.ts`, `src/lib/db/schema.ts`, `scripts/seed-data.ts`
 - Create: `migrations/0014_match_data.sql` (via `pnpm db:generate`, then append the data migration statement)
 - Test: `tests/unit/db/schema.test.ts`, `tests/unit/db/seed.test.ts`
 
 **Interfaces:**
+
 - Produces (values.ts):
   `CITY_SIZES = ['big','city','small_town']`, `CLIMATES = ['cold_winters','mild','hot']`, `SAFETY_LEVELS = ['lower_concern','medium','higher_concern']`, `STUDENT_LIFE = ['lively','some','quiet']`, `TURKMEN_PRESENCE = ['many','some','few']`, `COMPETITIVENESS = ['open','competitive','very_competitive']`, with types `CitySize`, `Climate`, `SafetyLevel`, `StudentLife`, `TurkmenPresence`, `Competitiveness`.
 - Produces (schema.ts):
@@ -86,7 +88,7 @@
   `profiles.quiz` type becomes `StoredQuiz` (= `QuizAnswersV1 | MatchAnswers`; rename today's `QuizAnswers` to `QuizAnswersV1`, import `MatchAnswers` as a type from `src/lib/match/answers.ts`, created in Task 4; until then declare it there as a placeholder `export interface MatchAnswers { version: 2 }` and fill it in Task 4).
 
 - [ ] **Step 1: Write failing tests** in `schema.test.ts`:
-  `city_facts rejects a value without source and date` (insert `size:'big'` with null source → throws), `city_facts accepts all-null and all-set`, `competitiveness needs basis, source and date`, `0014 moves TOEFL, Duolingo and SAT out of otherTests` (insert a program row with `otherTests:[{name:'TOEFL',min:'80'},{name:'SAT',min:'1200'},{name:'GRE',min:null}]` *before* applying 0014 using `migrationStatements()` split at the 0014 boundary, then apply 0014 and expect `toeflMin:80, satMin:1200, otherTests:[{name:'GRE',min:null}]`).
+      `city_facts rejects a value without source and date` (insert `size:'big'` with null source → throws), `city_facts accepts all-null and all-set`, `competitiveness needs basis, source and date`, `0014 moves TOEFL, Duolingo and SAT out of otherTests` (insert a program row with `otherTests:[{name:'TOEFL',min:'80'},{name:'SAT',min:'1200'},{name:'GRE',min:null}]` _before_ applying 0014 using `migrationStatements()` split at the 0014 boundary, then apply 0014 and expect `toeflMin:80, satMin:1200, otherTests:[{name:'GRE',min:null}]`).
 - [ ] **Step 2: Run** `pnpm test tests/unit/db/schema.test.ts` → FAIL (no table/columns).
 - [ ] **Step 3: Implement** values, schema, `pnpm db:generate`, rename the file to `0014_match_data.sql`, append one `UPDATE programs SET requirements = json_set(...)` statement (after `--> statement-breakpoint`) that moves numeric TOEFL / Duolingo / SAT minimums out of `otherTests` (match names case-insensitively: `toefl`, `toefl ibt`, `duolingo`, `sat`) and adds the four keys as null where missing.
 - [ ] **Step 4: Seed.** In `seed-data.ts` add `cityFacts` to the demo data shape and `loadDemoData`: facts for Istanbul (big, mild, medium, lively, many), Ankara (big, cold_winters, lower_concern, some, some), Budapest (big, mild, lower_concern, lively, few); leave London and the Russian city with no row. Competitiveness: the GB university with `rankingQs: 50` → `very_competitive` (basis "Demo: acceptance rate 9%"), the `rankingQs: 100` one → `competitive`, the TR universities → `open`, leave HU unset; one program override (the GB engineering program, `very_competitive`). Minimums: program 102 `satMin: 1200`, one GB program `gradeMin5: 4.5`. Keep every existing id and value unchanged (existing tests depend on them). Add a `seed.test.ts` case `demo data has known and not-confirmed city facts`.
@@ -96,11 +98,13 @@
 ### Task 2: Show the new facts on public pages
 
 **Files:**
+
 - Create: `src/components/CityFacts.astro`
 - Modify: `src/lib/db/catalog.ts` (university page loader), `src/pages/[lang]/universities/[slug].astro`, `src/components/Requirements.astro`, `src/lib/requirements.ts`, i18n ×3
 - Test: `tests/unit/db/catalog.test.ts`, `tests/unit/requirements.test.ts`, `tests/e2e/m2.spec.ts`
 
 **Interfaces:**
+
 - Produces: `export interface Sourced<T> { value: T; sourceUrl: string; lastChecked: string }`, `export interface CityFactsView { size: Sourced<CitySize> | null; climate: Sourced<Climate> | null; safety: Sourced<SafetyLevel> | null; studentLife: Sourced<StudentLife> | null; turkmenStudents: Sourced<TurkmenPresence> | null }` and `export interface CompetitivenessView { level: Competitiveness; basis: string; sourceUrl: string; lastChecked: string }` in `src/lib/db/queries.ts`; `rowToCityFacts(row: typeof cityFacts.$inferSelect | null): CityFactsView` and `toCompetitiveness(row): CompetitivenessView | null` in the same file (Task 7 reuses both).
 - The university page data gains `city: CityFactsView` and `competitiveness: CompetitivenessView | null`.
 
@@ -114,11 +118,13 @@
 ### Task 3: Admin forms and the import format
 
 **Files:**
+
 - Create: `src/lib/admin/city-facts.ts`, `src/lib/admin/competitiveness.ts`
 - Modify: `src/pages/admin/cities.astro`, `src/lib/admin/types/universities.ts`, `src/lib/admin/types/programs.ts`, `src/lib/import/records.ts`, `docs/records.schema.json` (regenerate: `node scripts/import-records.ts --schema`), `docs/data-format.md`, i18n ×3
 - Test: `tests/unit/admin.test.ts`, `tests/unit/import.test.ts`, `tests/e2e/m7.spec.ts`
 
 **Interfaces:**
+
 - Produces: `readCityFacts(values: Record<string,string>, today: string): { row: CityFactsRow; errors: Partial<Record<string, MessageKey>> }` (each fact: empty value clears it; a value needs a valid http(s) source and a date ≤ today, like `readLivingCost`).
   `readCompetitiveness(values, today): { value: {level, basis, sourceUrl, lastChecked} | null; errors }`.
   `suggestCompetitiveness(r: {rankingQs, rankingThe, rankingArwu, rankingMoscow}): Competitiveness | null` — best position ≤ 100 → `very_competitive`, ≤ 500 → `competitive`, any other position → `open`, no ranking → null (thresholds from `tuning.ts` `SUGGEST_VERY = 100`, `SUGGEST_COMPETITIVE = 500`; create `tuning.ts` here).
@@ -132,28 +138,78 @@
 ### Task 4: Answers, validation and step order
 
 **Files:**
+
 - Create/complete: `src/lib/match/answers.ts`
 - Modify: `src/lib/account.ts` (replace `quizSchema`), `src/pages/api/me.ts`, `src/islands/account-client.ts`
 - Test: `tests/unit/match/answers.test.ts`, `tests/unit/auth.test.ts` (if it covers `/api/me`)
 
 **Interfaces:**
+
 - Produces:
   ```ts
-  export const SUBJECTS = ['maths','physics','chemistry','biology','computers','languages','literature','history','art','economics'] as const;
-  export const WORK_KINDS = ['build','care','business','create','computing','rights','teach','research'] as const;
-  export const PRIORITIES = ['cost','ministry','ranking','short','scholarship','safety','turkmen'] as const;
-  export const STUDY_LANGS = ['en','ru','tr','other_after_year','any'] as const;
-  export const ENGLISH_LEVELS = ['beginner','basic','good','fluent'] as const;
-  export const STEPS = ['start','know','majors','subjects','work','countries','place','language','scores','preyear','budget','scholarship','priorities'] as const;
+  export const SUBJECTS = [
+    'maths',
+    'physics',
+    'chemistry',
+    'biology',
+    'computers',
+    'languages',
+    'literature',
+    'history',
+    'art',
+    'economics',
+  ] as const;
+  export const WORK_KINDS = [
+    'build',
+    'care',
+    'business',
+    'create',
+    'computing',
+    'rights',
+    'teach',
+    'research',
+  ] as const;
+  export const PRIORITIES = [
+    'cost',
+    'ministry',
+    'ranking',
+    'short',
+    'scholarship',
+    'safety',
+    'turkmen',
+  ] as const;
+  export const STUDY_LANGS = ['en', 'ru', 'tr', 'other_after_year', 'any'] as const;
+  export const ENGLISH_LEVELS = ['beginner', 'basic', 'good', 'fluent'] as const;
+  export const STEPS = [
+    'start',
+    'know',
+    'majors',
+    'subjects',
+    'work',
+    'countries',
+    'place',
+    'language',
+    'scores',
+    'preyear',
+    'budget',
+    'scholarship',
+    'priorities',
+  ] as const;
   export type StepSlug = (typeof STEPS)[number];
-  export interface MatchAnswers { /* exactly the spec's QuizAnswersV2, section 5.7 */ }
+  export interface MatchAnswers {
+    /* exactly the spec's QuizAnswersV2, section 5.7 */
+  }
   export type Draft = Partial<MatchAnswers> & { version: 2; role: 'student' | 'parent' };
   export const matchAnswersSchema: z.ZodType<MatchAnswers>;
   export const draftSchema: z.ZodType<Draft>;
   export function fromV1(v1: QuizAnswersV1): Draft;
-  export function readStored(value: unknown): Draft | null;           // v2 draft, or v1 converted, else null
-  export function applyStep(draft: Draft, step: StepSlug, form: FormData): { draft: Draft } | { errors: Partial<Record<string, MessageKey>> };
-  export function stepsFor(draft: Draft): StepSlug[];                  // 'majors' or 'subjects'+'work' by knowsMajor
+  export function readStored(value: unknown): Draft | null; // v2 draft, or v1 converted, else null
+  export function applyStep(
+    draft: Draft,
+    step: StepSlug,
+    form: FormData,
+  ): { draft: Draft } | { errors: Partial<Record<string, MessageKey>> };
+  export function stepsFor(draft: Draft): StepSlug[]; // 'majors' or 'subjects'+'work' by knowsMajor
   export function nextStep(draft: Draft, step: StepSlug): StepSlug | 'results';
   export function previousStep(draft: Draft, step: StepSlug): StepSlug | 'start-screen';
   export function isComplete(draft: Draft): draft is MatchAnswers & Draft;
@@ -170,10 +226,12 @@
 ### Task 5: Suggesting majors
 
 **Files:**
+
 - Create: `src/lib/match/interests.ts`
 - Test: `tests/unit/match/interests.test.ts`
 
 **Interfaces:**
+
 - Consumes: `SUBJECTS`, `WORK_KINDS` (Task 4), `FIELDS`.
 - Produces: `export const INTEREST_POINTS: Record<Subject | WorkKind, Partial<Record<Field, number>>>`;
   `export interface SuggestedMajor { field: Field; points: number; because: (Subject | WorkKind)[] }` (`because` = the 1–2 answers that gave this field the most points, strongest first);
@@ -187,36 +245,85 @@
 ### Task 6: Scoring
 
 **Files:**
+
 - Create: `src/lib/match/concordance.ts`, `src/lib/match/score.ts`; extend `src/lib/match/tuning.ts`
 - Test: `tests/unit/match/score.test.ts`, `tests/unit/match/concordance.test.ts`
 
 **Interfaces:**
+
 - Consumes: `MatchAnswers` (Task 4), `SuggestedMajor` (Task 5), `ProgramCard`, `ProviderSummary`, `CityFactsView`, `CompetitivenessView` (Task 2), `ProgramRequirements`.
 - Produces:
   ```ts
   // tuning.ts
-  export const BAND_STRONG = { grade: 4.6, sat: 1350 }; export const BAND_SOLID = { grade: 4.0, sat: 1100 };
-  export const PRIORITY_WEIGHT = 3; export const DEADLINE_SOON_DAYS = 30;
-  export const RESULTS_PAGE_SIZE = 10; export const HOME_MATCHES = 3; export const CANDIDATE_CAP = 500;
+  export const BAND_STRONG = { grade: 4.6, sat: 1350 };
+  export const BAND_SOLID = { grade: 4.0, sat: 1100 };
+  export const PRIORITY_WEIGHT = 3;
+  export const DEADLINE_SOON_DAYS = 30;
+  export const RESULTS_PAGE_SIZE = 10;
+  export const HOME_MATCHES = 3;
+  export const CANDIDATE_CAP = 500;
   // score.ts
   export interface MatchCandidate {
-    program: ProgramCard; requirements: ProgramRequirements;
-    competitiveness: CompetitivenessView | null;   // program's own, else its university's
-    city: CityFactsView; firstYearUsd: number | null;   // confirmed part; null when tuition unknown
-    scholarships: { coverage: Coverage; openToTurkmen: TriState }[];   // open ones linked by program, university or country
-    pathways: { programId: number; level: 'foundation' | 'language'; years: number; ieltsMin: number | null }[];
+    program: ProgramCard;
+    requirements: ProgramRequirements;
+    competitiveness: CompetitivenessView | null; // program's own, else its university's
+    city: CityFactsView;
+    firstYearUsd: number | null; // confirmed part; null when tuition unknown
+    scholarships: { coverage: Coverage; openToTurkmen: TriState }[]; // open ones linked by program, university or country
+    pathways: {
+      programId: number;
+      level: 'foundation' | 'language';
+      years: number;
+      ieltsMin: number | null;
+    }[];
   }
   export type AcademicBand = 'strong' | 'solid' | 'basic' | 'unknown';
   export type Chance = 'good' | 'ambitious' | 'unknown';
-  export type DropReason = 'budget' | 'requirement' | 'pre_year' | 'funding' | 'deadline' | 'competitive';
-  export type ReasonCode = 'budget' | 'direct' | 'language' | 'scholarship' | 'english' | 'big_city' | 'small_city' | 'turkmen' | 'safety' | 'short';
-  export type Warning = { code: 'cost_unknown' } | { code: 'chance_unknown' } | { code: 'needs_pre_year' } | { code: 'deadline_soon'; days: number };
-  export type MatchPath = { kind: 'direct'; totalYears: number } | { kind: 'pathway'; preYearProgramId: number; level: 'foundation' | 'language'; totalYears: number };
-  export interface ScoredProgram { candidate: MatchCandidate; score: number; chance: Chance; path: MatchPath; reasons: ReasonCode[]; warnings: Warning[] }
-  export interface Ranking { ranked: ScoredProgram[]; dropped: Record<DropReason, number> }
+  export type DropReason =
+    'budget' | 'requirement' | 'pre_year' | 'funding' | 'deadline' | 'competitive';
+  export type ReasonCode =
+    | 'budget'
+    | 'direct'
+    | 'language'
+    | 'scholarship'
+    | 'english'
+    | 'big_city'
+    | 'small_city'
+    | 'turkmen'
+    | 'safety'
+    | 'short';
+  export type Warning =
+    | { code: 'cost_unknown' }
+    | { code: 'chance_unknown' }
+    | { code: 'needs_pre_year' }
+    | { code: 'deadline_soon'; days: number };
+  export type MatchPath =
+    | { kind: 'direct'; totalYears: number }
+    | {
+        kind: 'pathway';
+        preYearProgramId: number;
+        level: 'foundation' | 'language';
+        totalYears: number;
+      };
+  export interface ScoredProgram {
+    candidate: MatchCandidate;
+    score: number;
+    chance: Chance;
+    path: MatchPath;
+    reasons: ReasonCode[];
+    warnings: Warning[];
+  }
+  export interface Ranking {
+    ranked: ScoredProgram[];
+    dropped: Record<DropReason, number>;
+  }
   export function academicBand(a: Pick<MatchAnswers, 'grade5' | 'tests'>): AcademicBand;
   export function chanceFor(band: AcademicBand, level: Competitiveness | null): Chance | 'excluded';
-  export function rankPrograms(candidates: MatchCandidate[], answers: MatchAnswers, opts: { today: string; majors: SuggestedMajor[] }): Ranking;
+  export function rankPrograms(
+    candidates: MatchCandidate[],
+    answers: MatchAnswers,
+    opts: { today: string; majors: SuggestedMajor[] },
+  ): Ranking;
   // concordance.ts
   export function ieltsEquivalent(test: 'toefl' | 'duolingo', score: number): number | null;
   export const CONCORDANCE_SOURCES: { toefl: string; duolingo: string };
@@ -225,32 +332,34 @@
 - Concordance: TOEFL iBT → IELTS from ETS's published comparison (0–31 → 4.0, 32–34 → 4.5, 35–45 → 5.0, 46–59 → 5.5, 60–78 → 6.0, 79–93 → 6.5, 94–101 → 7.0, 102–109 → 7.5, 110–114 → 8.0, 115–117 → 8.5, 118–120 → 9.0); Duolingo → IELTS from Duolingo's concordance (10–60 → 4.0 and below, 65–75 → 4.5, 80–90 → 5.0, 95–100 → 5.5, 105–115 → 6.0, 120–125 → 6.5, 130–135 → 7.0, 140 → 7.5, 145–150 → 8.0, 155–160 → 8.5). Verify both tables against the official pages with the `web-fetch` agent before committing and record the URLs in `CONCORDANCE_SOURCES`.
 
 - [ ] **Step 1: Failing tests** (`score.test.ts`, candidates built with a small `candidate(overrides)` factory in the test):
-  `a basic or solid profile never gets a very competitive program` (grade 3.8 and grade 4.2 → dropped `competitive`; grade 4.8 → `ambitious`) — the MIT rule;
-  `competitive is good chance for solid, ambitious for basic`; `open is good chance for everyone`; `unset competitiveness is chance unknown with a warning`;
-  `unknown band treats very competitive as ambitious`;
-  `over budget is dropped; unknown tuition stays, last in its tier, with cost_unknown`;
-  `a published minimum the student misses drops the program; a missing minimum never does`;
-  `TOEFL 95 meets an IELTS 6.5 minimum via concordance`;
-  `failing English with an allowed pathway shows the pathway path and total years`;
-  `prefer direct entry drops pre-year-required programs; if_needed ranks them after direct ones`;
-  `full funding only keeps programs with a full open-to-Turkmen scholarship`;
-  `this year drops passed deadlines; next year keeps them; deadline within 30 days warns`;
-  `priorities weigh three times` (two candidates differing only in cost vs ranking swap order when priorities swap);
-  `unknown facts score zero, never a guess`;
-  `reasons are at most three and only confirmed facts`;
-  `drop counts add up` (sum of `dropped` + `ranked.length` = candidates).
-  `concordance.test.ts`: boundaries of both tables, out-of-range → null.
+      `a basic or solid profile never gets a very competitive program` (grade 3.8 and grade 4.2 → dropped `competitive`; grade 4.8 → `ambitious`) — the MIT rule;
+      `competitive is good chance for solid, ambitious for basic`; `open is good chance for everyone`; `unset competitiveness is chance unknown with a warning`;
+      `unknown band treats very competitive as ambitious`;
+      `over budget is dropped; unknown tuition stays, last in its tier, with cost_unknown`;
+      `a published minimum the student misses drops the program; a missing minimum never does`;
+      `TOEFL 95 meets an IELTS 6.5 minimum via concordance`;
+      `failing English with an allowed pathway shows the pathway path and total years`;
+      `prefer direct entry drops pre-year-required programs; if_needed ranks them after direct ones`;
+      `full funding only keeps programs with a full open-to-Turkmen scholarship`;
+      `this year drops passed deadlines; next year keeps them; deadline within 30 days warns`;
+      `priorities weigh three times` (two candidates differing only in cost vs ranking swap order when priorities swap);
+      `unknown facts score zero, never a guess`;
+      `reasons are at most three and only confirmed facts`;
+      `drop counts add up` (sum of `dropped` + `ranked.length` = candidates).
+      `concordance.test.ts`: boundaries of both tables, out-of-range → null.
 - [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
 - [ ] **Step 5: Commit** `Match scoring: bands, chance, exclusions and ranking`.
 
 ### Task 7: Candidates query
 
 **Files:**
+
 - Create: `src/lib/match/candidates.ts`
 - Modify: `tests/unit/db/query-plans.test.ts`
 - Test: `tests/unit/db/match-candidates.test.ts`
 
 **Interfaces:**
+
 - Consumes: `MatchCandidate` (Task 6), `rowToCityFacts`, `toCompetitiveness` (Task 2), `programSearchQuery` building blocks from `queries.ts` (`mainVisible`, `pick`, `PROGRAM_KEYS`, `UNIVERSITY_KEYS`, `COLLEGE_KEYS`, `toSummary`, `loadTexts`, `textRequest`, `openScholarship`, aliases `pw`, `pre`, `sch`, `sp`, `su`).
 - Produces:
   ```ts
@@ -270,24 +379,45 @@
 ### Task 8: Results
 
 **Files:**
+
 - Create: `src/lib/match/results.ts`
 - Test: `tests/unit/db/match-results.test.ts`
 
 **Interfaces:**
+
 - Consumes: Tasks 5–7.
 - Produces:
   ```ts
-  export interface UniversityInMatches { provider: ProviderSummary; count: number }
-  export type Relaxation = { kind: 'budget'; budgetUsd: number | null; more: number } | { kind: 'pre_year'; more: number } | null;
+  export interface UniversityInMatches {
+    provider: ProviderSummary;
+    count: number;
+  }
+  export type Relaxation =
+    | { kind: 'budget'; budgetUsd: number | null; more: number }
+    | { kind: 'pre_year'; more: number }
+    | null;
   export interface MatchResults {
-    majors: SuggestedMajor[];            // [] on the known-major path
-    programs: ScoredProgram[];           // the requested page slice
-    total: number; hasMore: boolean;
+    majors: SuggestedMajor[]; // [] on the known-major path
+    programs: ScoredProgram[]; // the requested page slice
+    total: number;
+    hasMore: boolean;
     universities: UniversityInMatches[]; // from all ranked programs, most matches first, max 6
     dropped: Record<DropReason, number>;
-    relaxation: Relaxation;              // only when total === 0
+    relaxation: Relaxation; // only when total === 0
   }
-  export async function findMatchResults(db: Db, answers: MatchAnswers, opts: { lang: Lang; today: string; page?: number; pageSize?: number; focusField?: Field | null; cache?: Cache; cacheKeyBase?: string }): Promise<MatchResults>;
+  export async function findMatchResults(
+    db: Db,
+    answers: MatchAnswers,
+    opts: {
+      lang: Lang;
+      today: string;
+      page?: number;
+      pageSize?: number;
+      focusField?: Field | null;
+      cache?: Cache;
+      cacheKeyBase?: string;
+    },
+  ): Promise<MatchResults>;
   ```
 - `focusField` filters the ranked list to one suggested major (the major cards). Relaxation is computed in memory on the same candidates: the next `BUDGET_STEPS` value (then null = no limit), else `preYear: 'yes'`; whichever brings back more programs.
 
@@ -298,11 +428,13 @@
 ### Task 9: Step pages (works with JavaScript off)
 
 **Files:**
+
 - Create: `src/lib/match/cookie.ts`, `src/layouts/MatchLayout.astro`, `src/components/match/OptionCards.astro`, `src/components/match/StepForm.astro`, `src/components/match/PathIllustration.astro`, `src/pages/[lang]/match/index.astro`, `src/pages/[lang]/match/[step].astro`, `src/styles/match.css`
 - Modify: `src/components/Icon.astro` (icons: book, bulb, laptop, compass, briefcase, scales, heart-hand, flask, palette, building, city, tree, globe, wallet, star, shield, people), `src/lib/cache.ts` (null policy for `/match*`), i18n ×3
 - Test: `tests/unit/match/cookie.test.ts`, `tests/unit/cache.test.ts`, `tests/e2e/match.spec.ts`
 
 **Interfaces:**
+
 - Produces: `MATCH_COOKIE = 'clavis_match'`; `readMatchCookie(request: Request): Draft | null` (parses with `readStored`, bad cookie → null); `matchCookieHeader(draft: Draft, { secure: boolean }): string`; `clearMatchCookieHeader(): string`.
 - Routes: `GET /[lang]/match` start screen (with a cookie or saved answers: "See my matches" + "Start over"); `POST /[lang]/match` with `role` (and `intent=restart` clears) → cookie → 303 `/[lang]/match/start`. `GET /[lang]/match/[step]` renders the step prefilled from the cookie (unknown step → 404; no cookie → 303 `/[lang]/match`; a step not on the draft's path → 303 to `firstMissingStep`). `POST /[lang]/match/[step]` → `applyStep`; errors → re-render 422 with an error summary linking to fields; ok → cookie → 303 to `nextStep` (or `/[lang]/match/results`). Back is a plain link to `previousStep`. Skip (optional `scores` only) posts `intent=skip`.
 - The start screen and the results page use the normal `AppShell` (bottom bar shown); only step pages use `MatchLayout`.
@@ -320,11 +452,13 @@
 ### Task 10: Results page and fragment
 
 **Files:**
+
 - Create: `src/pages/[lang]/match/results.astro`, `src/pages/[lang]/match/fragment.ts`, `src/components/match/MatchCard.astro`, `src/components/match/MajorCards.astro`, `src/components/match/UniversitiesInMatches.astro`, `src/components/match/MatchResultsBody.astro`
 - Modify: `src/lib/view.ts` (reason/warning labels), i18n ×3
 - Test: `tests/e2e/match.spec.ts`, `tests/unit/view.test.ts` (create if missing)
 
 **Interfaces:**
+
 - Consumes: `findMatchResults` (Task 8), `readMatchCookie` (Task 9).
 - Produces: `reasonLabel(t, code: ReasonCode, ctx: { languages: string[]; lang: Lang }): string`, `warningLabel(t, w: Warning): string` in `view.ts`; `MatchResultsBody.astro` props `{ lang; answers: MatchAnswers; results: MatchResults; rate: UsdTmtRate | null; compact?: boolean }` (compact = Home: no majors, no universities, no empty-state hints, just cards + links).
 - `GET /[lang]/match/results`: cookie → `isComplete` else 303 to `firstMissingStep`; renders title (`match.results.title.student|parent`), one-line summary + "Change answers" (link to `/[lang]/match/know`), majors (Not-sure path; each card a `<button form="focus" name="focus" value="computing">`), programs, "Show more" (`<button name="page" value="2">`), universities, empty state with the relaxation sentence, footer note, signed-out sign-in prompt. `POST /[lang]/match/results` takes only `page` and `focus` (answers still from the cookie) and renders the same page (PRG not needed: idempotent read).
@@ -338,12 +472,14 @@
 ### Task 11: Device memory island and Home
 
 **Files:**
+
 - Create: `src/islands/MatchMemory.tsx`, `src/islands/HomeMatches.tsx`
 - Modify: `src/pages/[lang]/match/*.astro` (mount `MatchMemory client:idle` with the current draft as a prop), `src/pages/[lang]/index.astro` (replace the quiz section), i18n ×3
 - Delete: `src/islands/QuickQuestions.tsx`, `src/styles/quick-questions.css` (move any shared checkbox/radio styles still used elsewhere into `base.css` first — grep before deleting), `src/pages/[lang]/matches.astro`, `src/components/MatchesList.astro`, `src/lib/matches.ts`, `tests/unit/db/matches.test.ts`; remove the `/matches` branch in `cache.ts` and `matches` imports in `query-plans.test.ts`
 - Test: `tests/e2e/match.spec.ts`, `tests/e2e/m3.spec.ts` (replace quick-question tests), `tests/unit/account-client.test.ts` (create)
 
 **Interfaces:**
+
 - `MatchMemory` props `{ lang: Lang; draft: Draft | null; startPath: string }`: on a step/results page writes `draft` to localStorage (`writeAnswers`) and, when signed in (`GET /api/me`), to the profile (`PUT /api/me`, debounced to results page only). On the start screen with no cookie but stored answers (localStorage, else profile): renders "See my matches" as a form that POSTs the stored draft to `POST /[lang]/match` with `intent=restore` (server validates with `draftSchema`, sets the cookie, 303 to results or `firstMissingStep`). Also adds client-side "max picks" disabling on multi-select steps.
 - `HomeMatches` props `{ lang; fragmentPath; startPath; strings }`: reads stored answers; none → renders nothing (the server-rendered CTA card stays); complete answers → POSTs to the fragment with `limit: HOME_MATCHES` and shows the HTML plus "See all your matches" (restore form) and "Change answers".
 - Home section (server-rendered, no JS needed): card with "Find your match", one line (`match.home.lead`), primary link "Start" → `/[lang]/match`; `HomeMatches client:visible` below it. Keep Home's JS within the existing budget (check `pnpm build` output against the previous QuickQuestions size; HomeMatches must be smaller).
@@ -355,6 +491,7 @@
 ### Task 12: Docs, privacy, review, cleanup
 
 **Files:**
+
 - Modify: `src/pages/[lang]/privacy.astro` + i18n (one line: tests and grade average are kept in a session cookie during the questions, on this device, and in the account after sign-in, only to rank matches; deleting the account removes them), `SPEC.md` (replace "Quick questions (no account)" with a short "Find my match" section summarising routes, questions, matching rules and new data; update the Home, University and Program screen lines and M3's "quick questions + Matches for you" mention), `docs/manual-checks.md` (add: walk the flow in the Telegram Mini App; check tk/ru copy with Eziz)
 - Delete: `docs/superpowers/specs/2026-12-15-match-flow-design.md` and `docs/superpowers/specs/match-mockups/` (Eziz asked to remove the design doc when finished)
 

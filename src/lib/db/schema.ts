@@ -10,6 +10,7 @@
  * - User data cascades from `user`, so deleting an account removes all its rows.
  */
 import { sql, type SQL } from 'drizzle-orm';
+import type { MatchAnswers } from '../match/answers.ts';
 import {
   check,
   index,
@@ -23,6 +24,9 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import {
   BADGE_TYPES,
+  CITY_SIZES,
+  CLIMATES,
+  COMPETITIVENESS,
   COVERAGES,
   ENTITY_TYPES,
   FIELDS,
@@ -34,10 +38,13 @@ import {
   REMINDER_CHANNELS,
   REMINDER_DAYS,
   REPORT_TARGETS,
+  SAFETY_LEVELS,
   SAVED_ITEM_TYPES,
   SHARE_SCOPES,
+  STUDENT_LIFE,
   TRACKER_STAGES,
   TRI_STATES,
+  TURKMEN_PRESENCE,
   UNIVERSITY_TYPES,
   USER_ROLES,
   type Cover,
@@ -67,6 +74,19 @@ const publishNeedsSource = (
   table: string,
   t: { published: AnySQLiteColumn; sourceUrl: AnySQLiteColumn },
 ) => check(`${table}_published_source`, sql`${t.published} = 0 or ${t.sourceUrl} is not null`);
+
+/**
+ * How hard admission is (Find my match), set by an admin from a source: the
+ * level, a short basis ("Acceptance rate 9%"), source and date. All four or
+ * none; the admin form and the importer enforce it (no CHECK here, so adding
+ * the columns didn't rebuild the tables).
+ */
+const competitivenessColumns = () => ({
+  competitiveness: text('competitiveness', { enum: COMPETITIVENESS }),
+  competitivenessBasis: text('competitiveness_basis'),
+  competitivenessSourceUrl: text('competitiveness_source_url'),
+  competitivenessLastChecked: text('competitiveness_last_checked'),
+});
 
 // ---------------------------------------------------------------------------
 // Catalogue
@@ -130,6 +150,7 @@ export const universities = sqliteTable(
     livingCostCurrency: text('living_cost_currency'),
     livingCostLastChecked: text('living_cost_last_checked'),
     livingCostSourceUrl: text('living_cost_source_url'),
+    ...competitivenessColumns(),
     ...publicRecord(),
   },
   (t) => [
@@ -168,6 +189,81 @@ export const cityCosts = sqliteTable(
       sql`${t.livingCostMonthMin} >= 0 and (${t.livingCostMonthMax} is null or ${t.livingCostMonthMax} >= ${t.livingCostMonthMin})`,
     ),
     check('city_costs_currency', sql`length(${t.currency}) = 3`),
+  ],
+);
+
+/** A city fact's three columns: the value, its source and when it was checked. */
+const cityFact = <const T extends readonly [string, ...string[]]>(name: string, values: T) => ({
+  value: text(name, { enum: values }),
+  sourceUrl: text(`${name}_source_url`),
+  lastChecked: text(`${name}_last_checked`),
+});
+
+const SIZE = cityFact('size', CITY_SIZES);
+const CLIMATE = cityFact('climate', CLIMATES);
+const SAFETY = cityFact('safety', SAFETY_LEVELS);
+const STUDENT_LIFE_COL = cityFact('student_life', STUDENT_LIFE);
+const TURKMEN = cityFact('turkmen_students', TURKMEN_PRESENCE);
+
+/**
+ * What a city is like (Find my match, the university page): size, climate,
+ * safety, student life and how many Turkmen students live there. Each fact is
+ * optional and comes with its own source and date; a city without a row, or
+ * a fact left empty, shows "Not confirmed". Separate from `city_costs` so a
+ * city can have facts without a confirmed living cost.
+ */
+export const cityFacts = sqliteTable(
+  'city_facts',
+  {
+    countryCode: text('country_code')
+      .notNull()
+      .references(() => countries.code),
+    /** Spelled as in `universities.city` / `pathway_colleges.city`. */
+    city: text('city').notNull(),
+    size: SIZE.value,
+    sizeSourceUrl: SIZE.sourceUrl,
+    sizeLastChecked: SIZE.lastChecked,
+    climate: CLIMATE.value,
+    climateSourceUrl: CLIMATE.sourceUrl,
+    climateLastChecked: CLIMATE.lastChecked,
+    safety: SAFETY.value,
+    safetySourceUrl: SAFETY.sourceUrl,
+    safetyLastChecked: SAFETY.lastChecked,
+    studentLife: STUDENT_LIFE_COL.value,
+    studentLifeSourceUrl: STUDENT_LIFE_COL.sourceUrl,
+    studentLifeLastChecked: STUDENT_LIFE_COL.lastChecked,
+    turkmenStudents: TURKMEN.value,
+    turkmenStudentsSourceUrl: TURKMEN.sourceUrl,
+    turkmenStudentsLastChecked: TURKMEN.lastChecked,
+  },
+  (t) => [
+    primaryKey({ columns: [t.countryCode, t.city] }),
+    ...(
+      [
+        ['size', t.size, t.sizeSourceUrl, t.sizeLastChecked, CITY_SIZES],
+        ['climate', t.climate, t.climateSourceUrl, t.climateLastChecked, CLIMATES],
+        ['safety', t.safety, t.safetySourceUrl, t.safetyLastChecked, SAFETY_LEVELS],
+        [
+          'student_life',
+          t.studentLife,
+          t.studentLifeSourceUrl,
+          t.studentLifeLastChecked,
+          STUDENT_LIFE,
+        ],
+        [
+          'turkmen_students',
+          t.turkmenStudents,
+          t.turkmenStudentsSourceUrl,
+          t.turkmenStudentsLastChecked,
+          TURKMEN_PRESENCE,
+        ],
+      ] as const
+    ).map(([name, value, source, checked, values]) =>
+      check(
+        `city_facts_${name}`,
+        sql`(${value} is null and ${source} is null and ${checked} is null) or (${oneOf(value, values)} and ${source} is not null and ${checked} is not null)`,
+      ),
+    ),
   ],
 );
 
@@ -227,7 +323,16 @@ export const pathwayColleges = sqliteTable(
 export interface ProgramRequirements {
   /** Minimum IELTS overall band; null = no IELTS requirement or not confirmed. */
   ieltsMin: number | null;
-  /** Other tests, e.g. { name: 'SAT', min: '1200' }. */
+  /**
+   * TOEFL iBT, Duolingo English Test and SAT minimums, and the school grade
+   * average out of 5. Null = none or not confirmed. Rows saved before
+   * migration 0014 may lack the keys: read them with `withMinimums()`.
+   */
+  toeflMin: number | null;
+  duolingoMin: number | null;
+  satMin: number | null;
+  gradeMin5: number | null;
+  /** Other tests, e.g. { name: 'GMAT', min: '600' }. */
   otherTests: { name: string; min: string | null }[];
   documents: DocumentCode[];
 }
@@ -277,6 +382,8 @@ export const programs = sqliteTable(
      * yes = no direct entry; no = direct entry; unknown = not confirmed. Null for pre-year programs.
      */
     preYearRequired: text('pre_year_required', { enum: TRI_STATES }),
+    /** Overrides the university's level (a selective program at an open university). */
+    ...competitivenessColumns(),
     ...publicRecord(),
   },
   (t) => [
@@ -499,13 +606,16 @@ export const verification = sqliteTable(
 // Accounts and tracker
 // ---------------------------------------------------------------------------
 
-/** Answers to the four quick questions, copied from localStorage on sign-in. */
-export interface QuizAnswers {
+/** Answers to the old four quick questions (before Find my match). */
+export interface QuizAnswersV1 {
   countries: string[];
   field: string | null;
   budgetPerYearUsd: number | null;
   englishTest: { name: string; score: string } | null;
 }
+
+/** What `profiles.quiz` may hold: old v1 answers, or Find my match answers. */
+export type StoredQuiz = QuizAnswersV1 | MatchAnswers;
 
 export const profiles = sqliteTable(
   'profiles',
@@ -518,7 +628,7 @@ export const profiles = sqliteTable(
     preferredLang: text('preferred_lang', { enum: ['tk', 'ru', 'en'] })
       .notNull()
       .default('tk'),
-    quiz: text('quiz', { mode: 'json' }).$type<QuizAnswers>(),
+    quiz: text('quiz', { mode: 'json' }).$type<StoredQuiz>(),
     reminderChannel: text('reminder_channel', { enum: REMINDER_CHANNELS })
       .notNull()
       .default('none'),

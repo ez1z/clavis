@@ -21,7 +21,7 @@ import {
   pathwayColleges,
   programs,
   universities,
-  type QuizAnswers,
+  type QuizAnswersV1,
 } from './db/schema.ts';
 import { FIELDS, type Field } from './db/values.ts';
 import {
@@ -84,7 +84,7 @@ export function searchQueryFor(q: MatchQuery): URLSearchParams {
 }
 
 /** Quiz answers (profile / localStorage shape) to a match query. */
-export function matchQueryFromQuiz(quiz: QuizAnswers): MatchQuery {
+export function matchQueryFromQuiz(quiz: QuizAnswersV1): MatchQuery {
   const field = (FIELDS as readonly string[]).includes(quiz.field ?? '')
     ? (quiz.field as Field)
     : null;

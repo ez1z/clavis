@@ -8,7 +8,7 @@ import * as z from 'zod';
 import { LANGS, type Lang } from '../i18n/config.ts';
 import { findReportTarget, type ReportTarget } from './db/catalog.ts';
 import type { Db } from './db/client.ts';
-import { profiles, savedItems, user, verification, type QuizAnswers } from './db/schema.ts';
+import { profiles, savedItems, user, verification, type QuizAnswersV1 } from './db/schema.ts';
 import { REMINDER_CHANNELS, SAVED_ITEM_TYPES, type SavedItemType } from './db/values.ts';
 import { trackTarget, trackTargetSchema, type TrackTarget } from './tracker.ts';
 
@@ -71,9 +71,9 @@ export const quizSchema = z.object({
     })
     .nullable()
     .default(null),
-}) satisfies z.ZodType<QuizAnswers, unknown>;
+}) satisfies z.ZodType<QuizAnswersV1, unknown>;
 
-export async function setQuiz(db: Db, userId: string, quiz: QuizAnswers): Promise<void> {
+export async function setQuiz(db: Db, userId: string, quiz: QuizAnswersV1): Promise<void> {
   await db.update(profiles).set({ quiz }).where(eq(profiles.userId, userId));
 }
 

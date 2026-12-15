@@ -24,6 +24,30 @@ describe('demo data', () => {
     }
   });
 
+  test('demo data has known and not-confirmed city facts and admission levels', () => {
+    const facts = new Map(data.cityFacts.map((f) => [`${f.countryCode}/${f.city}`, f]));
+    expect(facts.get('TR/Istanbul')?.size).toBe('big');
+    expect(facts.get('HU/Budapest')?.turkmenStudents).toBe('few');
+    // A city with no row at all shows "Not confirmed".
+    expect(facts.has('RU/Kazan')).toBe(false);
+    const levels = new Map(data.universities.map((u) => [u.id, u.competitiveness ?? null]));
+    expect(levels.get(7)).toBe('very_competitive');
+    expect(levels.get(8)).toBe('competitive');
+    expect(levels.get(1)).toBe('open');
+    expect(levels.get(6)).toBeNull();
+    // A selective program at an open university.
+    expect(data.programs.find((p) => p.id === 103)?.competitiveness).toBe('competitive');
+    for (const r of [...data.universities, ...data.programs]) {
+      if (r.competitiveness) {
+        expect(r.competitivenessBasis).toMatch(/^Demo: /);
+        expect(r.competitivenessSourceUrl).toMatch(/^https:\/\/example\.com\/demo\//);
+        expect(r.competitivenessLastChecked).toBeTruthy();
+      }
+    }
+    expect(data.programs.find((p) => p.id === 102)?.requirements?.satMin).toBe(1200);
+    expect(data.programs.find((p) => p.id === 702)?.requirements?.gradeMin5).toBe(4.5);
+  });
+
   test('has every level, at universities and at colleges', () => {
     const levels = new Set(data.programs.map((p) => `${p.level}@${p.providerType}`));
     for (const level of [

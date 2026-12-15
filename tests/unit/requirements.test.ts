@@ -3,6 +3,10 @@ import { localRequirements, otherTestsText, parseOtherTests } from '../../src/li
 
 const base = {
   ieltsMin: null,
+  toeflMin: null,
+  duolingoMin: null,
+  satMin: null,
+  gradeMin5: null,
   otherTests: [{ name: 'Russian language', min: 'B1' }],
   documents: [],
 };
