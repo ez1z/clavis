@@ -52,11 +52,16 @@ const explain = !level
       });
 
 // Confirmed city facts only; a fact nobody checked is left out of the line.
+// Facts already given as reasons above aren't repeated.
 const city = [
-  c.city.size ? t(`match.city.${c.city.size.value}` as MessageKey) : null,
+  c.city.size && !reasons.includes('big_city') && !reasons.includes('small_city')
+    ? t(`match.city.${c.city.size.value}` as MessageKey)
+    : null,
   c.city.climate ? t(`match.city.${c.city.climate.value}` as MessageKey) : null,
   c.city.studentLife ? t(`city.studentLife.${c.city.studentLife.value}`) : null,
-  c.city.turkmenStudents ? t(`city.turkmen.${c.city.turkmenStudents.value}`) : null,
+  c.city.turkmenStudents && !reasons.includes('turkmen')
+    ? t(`city.turkmen.${c.city.turkmenStudents.value}`)
+    : null,
 ].filter((s): s is string => s !== null);
 
 const pathText =
@@ -116,7 +121,9 @@ const shownWarnings = warnings.filter((w) => w.code !== 'chance_unknown');
       {money ? t('common.perYear', { amount: money.main }) : t('common.costNotConfirmed')}
     </Fact>
     {c.firstYearUsd !== null && (
-      <Fact term={t('match.card.firstYear')}>{formatUsd(lang, c.firstYearUsd)}</Fact>
+      <Fact term={t('match.card.firstYear')} note={t('match.card.firstYearNote')}>
+        {formatUsd(lang, c.firstYearUsd)}
+      </Fact>
     )}
     <Fact term={t('match.card.path')}>{pathText}</Fact>
   </dl>

@@ -47,6 +47,9 @@ const because = (m: SuggestedMajor) => {
           {icon && <Icon name={icon} />}
           <span class="match-major-name">{t(`field.${m.field}`)}</span>
           <span class="match-major-why">{because(m)}</span>
+          <span class="match-major-go">
+            <Icon name="arrow" />
+          </span>
         </button>
       );
     })}

@@ -360,6 +360,19 @@ test.describe('with JavaScript on', () => {
     expect(
       violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id),
     ).toEqual([]);
+    // The dark theme too (cookie, like the M8 checks).
+    await page
+      .context()
+      .addCookies([{ name: 'clavis_theme', value: 'dark', url: 'http://localhost:4321' }]);
+    await page.goto('/en/match/results');
+    const dark = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      dark.violations
+        .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+        .map((v) => v.id),
+    ).toEqual([]);
     // A step page too.
     await page.goto('/en/match/scores');
     const step = await new AxeBuilder({ page })
