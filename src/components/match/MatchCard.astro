@@ -21,9 +21,11 @@ interface Props {
   scored: ScoredProgram;
   answers: MatchAnswers;
   rate: UsdTmtRate | null;
+  /** Home's compact card has no Save (islands don't hydrate in fetched HTML). */
+  save?: boolean;
 }
 
-const { lang, scored, answers, rate } = Astro.props;
+const { lang, scored, answers, rate, save = true } = Astro.props;
 const t = getTranslations(lang);
 const { candidate: c, chance, path, reasons, warnings } = scored;
 const p = c.program;
@@ -123,7 +125,9 @@ const shownWarnings = warnings.filter((w) => w.code !== 'chance_unknown');
       {shownWarnings.map((w) => warningLabel(t, w)).join(' · ')}
     </p>
   )}
-  <div class="match-card-actions">
-    <Save lang={lang} type="program" id={p.id} />
-  </div>
+  {save && (
+    <div class="match-card-actions">
+      <Save lang={lang} type="program" id={p.id} />
+    </div>
+  )}
 </article>

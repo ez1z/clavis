@@ -61,7 +61,7 @@ const relaxText = !r
       )}
       <div class="match-grid">
         {results.programs.map((scored) => (
-          <MatchCard lang={lang} scored={scored} answers={answers} rate={rate} />
+          <MatchCard lang={lang} scored={scored} answers={answers} rate={rate} save={!compact} />
         ))}
       </div>
       {!compact && results.hasMore && (

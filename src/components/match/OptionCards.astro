@@ -24,12 +24,26 @@ interface Props {
   /** Ids of the hint and error the inputs point to. */
   describedBy?: string | undefined;
   invalid?: boolean;
+  /** Checkboxes: most that may be picked, and "{n} of 3 picked" with {n} left in. */
+  max?: number | undefined;
+  pickedTemplate?: string | undefined;
 }
 
-const { kind, name, look, options, picked, describedBy, invalid = false } = Astro.props;
+const {
+  kind,
+  name,
+  look,
+  options,
+  picked,
+  describedBy,
+  invalid = false,
+  max,
+  pickedTemplate,
+} = Astro.props;
+const limited = kind === 'checkbox' && max !== undefined;
 ---
 
-<div class:list={['match-options', `match-options-${look}`]}>
+<div class:list={['match-options', `match-options-${look}`]} data-max={limited ? max : undefined}>
   {options.map((o, i) => (
     <label class="match-option" for={`m-${name}-${i}`}>
       {o.icon && look === 'cards' && (
@@ -53,3 +67,25 @@ const { kind, name, look, options, picked, describedBy, invalid = false } = Astr
     </label>
   ))}
 </div>
+{limited && (
+  <p class="match-picked text-small text-muted" aria-live="polite" data-template={pickedTemplate} />
+)}
+
+<script>
+  // With JavaScript: "2 of 3 picked", and once the list is full the rest are
+  // disabled until one is unchecked. Without it, the server answers too many.
+  for (const group of document.querySelectorAll<HTMLElement>('[data-max]')) {
+    const max = Number(group.dataset['max']);
+    const status = group.nextElementSibling as HTMLElement | null;
+    const boxes = [...group.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    const update = () => {
+      const n = boxes.filter((box) => box.checked).length;
+      for (const box of boxes) box.disabled = !box.checked && n >= max;
+      if (status?.classList.contains('match-picked')) {
+        status.textContent = (status.dataset['template'] ?? '').replace('{n}', String(n));
+      }
+    };
+    group.addEventListener('change', update);
+    update();
+  }
+</script>

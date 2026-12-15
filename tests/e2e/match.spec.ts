@@ -6,6 +6,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signInByEmail, uniqueEmail } from './account.ts';
 import { fill, msg } from './helpers.ts';
+import { fakeTelegram, fromTelegram, launchUrl, telegramId } from './telegram.ts';
 
 test.use({ javaScriptEnabled: false });
 
@@ -336,6 +337,88 @@ test.describe('with JavaScript on', () => {
         .filter((v) => v.impact === 'serious' || v.impact === 'critical')
         .map((v) => v.id),
     ).toEqual([]);
+  });
+
+  const stored = (page: Page) => page.evaluate(() => localStorage.getItem('clavis.quiz'));
+
+  test('returning visitor gets See my matches and prefilled steps', async ({ page, context }) => {
+    await answerAll(page, known(['computing'], 'any'));
+    await page.goto('/en/match/results');
+    await expect.poll(() => stored(page)).toContain('"computing"');
+    // The browser closed: the session cookie is gone, the device kept the answers.
+    await context.clearCookies();
+    await page.goto('/en/match');
+    await page.getByRole('button', { name: msg('en', 'match.start.seeMatches') }).click();
+    await expect(page).toHaveURL(/\/en\/match\/results$/);
+    await context.clearCookies();
+    await page.goto('/en/match');
+    await page.getByRole('button', { name: msg('en', 'match.start.change') }).click();
+    await expect(page).toHaveURL(/\/match\/start$/);
+    await expect(page.getByLabel(msg('en', 'match.opt.start.next_year'))).toBeChecked();
+  });
+
+  test('Home shows the top 3 after answering', async ({ page }) => {
+    await answerAll(page, known(['computing', 'business'], 'any'));
+    await page.goto('/en/match/results');
+    await expect.poll(() => stored(page)).toContain('"business"');
+    await page.goto('/en');
+    const home = page.locator('.home-matches');
+    await expect(home.locator('.match-card')).toHaveCount(3);
+    await home.getByRole('button', { name: msg('en', 'match.results.seeAll') }).click();
+    await expect(page).toHaveURL(/\/en\/match\/results$/);
+  });
+
+  test('signed in: answers reach the profile, and stay with that account', async ({
+    page,
+  }, info) => {
+    await signInByEmail(page, uniqueEmail(info, 'match-profile'));
+    await answerAll(page, known(['law'], ['GB']));
+    await page.goto('/en/match/results');
+    await expect
+      .poll(
+        async () =>
+          ((await (await page.request.get('/api/me')).json()) as { quiz?: { fields?: string[] } })
+            .quiz?.fields,
+      )
+      .toEqual(['law']);
+    const me = (await (await page.request.get('/api/me')).json()) as { owner: string };
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('clavis.quiz.owner')))
+      .toBe(me.owner);
+    // Signing out forgets them on this device.
+    await page.goto('/en/my/profile');
+    await page.getByRole('button', { name: msg('en', 'profile.signOut') }).click();
+    await expect(page).toHaveURL(/\/en$/);
+    expect(await stored(page)).toBeNull();
+  });
+
+  test('a full list of picks disables the rest', async ({ page }) => {
+    await answerAll(page, [
+      ['start', { start: 'next_year' }],
+      ['know', { knowsMajor: 'yes' }],
+    ]);
+    await page.goto('/en/match/majors');
+    for (const field of ['law', 'arts', 'education']) {
+      await page.getByLabel(msg('en', `field.${field}`)).check();
+    }
+    await expect(page.getByText(fill('en', 'match.picked', { n: 3, max: 3 }))).toBeVisible();
+    await expect(page.getByLabel(msg('en', 'field.medicine'))).toBeDisabled();
+    await page.getByLabel(msg('en', 'field.law')).uncheck();
+    await expect(page.getByLabel(msg('en', 'field.medicine'))).toBeEnabled();
+  });
+
+  test('Telegram Back goes to the previous question', async ({ page }, info) => {
+    await fakeTelegram(page);
+    await page.goto(await launchUrl(telegramId(info), { lang: 'en' }));
+    await expect(page).toHaveURL(/\/en$/);
+    await page.goto('/en/match');
+    await page.getByRole('button', { name: msg('en', 'match.start.student') }).click();
+    await page.getByLabel(msg('en', 'match.opt.start.next_year')).check();
+    await page.getByRole('button', { name: msg('en', 'match.next'), exact: true }).click();
+    await expect(page).toHaveURL(/\/match\/know$/);
+    await fromTelegram(page, 'back_button_pressed');
+    await expect(page).toHaveURL(/\/match\/start$/);
+    await expect(page.getByLabel(msg('en', 'match.opt.start.next_year'))).toBeChecked();
   });
 });
 

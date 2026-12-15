@@ -58,6 +58,22 @@ export const answersSchema = z.unknown().transform((value, ctx) => {
   return z.NEVER;
 });
 
+/**
+ * An opaque tag for the account the answers on a device belong to (from
+ * /api/me), so another account signing in there never imports them. A hash,
+ * so the browser never holds the account id itself.
+ */
+export async function ownerTag(userId: string): Promise<string> {
+  const bytes = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(`clavis-answers:${userId}`),
+  );
+  return [...new Uint8Array(bytes)]
+    .slice(0, 12)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
 export async function setQuiz(db: Db, userId: string, answers: Draft): Promise<void> {
   await db.update(profiles).set({ quiz: answers }).where(eq(profiles.userId, userId));
 }

@@ -19,6 +19,7 @@ import {
   deleteAccount,
   ensureProfile,
   isSaved,
+  ownerTag,
   parsePendingAction,
   setQuiz,
   setSaved,
@@ -432,6 +433,16 @@ describe('Find my match answers on the profile', () => {
     );
     expect(answersSchema.safeParse({ version: 2, role: 'student', grade5: 8 }).success).toBe(false);
     expect(answersSchema.safeParse('quiz').success).toBe(false);
+  });
+});
+
+describe('answers owner tag', () => {
+  test('the same for one account, different for another, and never the id itself', async () => {
+    const a = await ownerTag('user-123');
+    expect(a).toBe(await ownerTag('user-123'));
+    expect(a).not.toBe(await ownerTag('user-124'));
+    expect(a).not.toContain('user-123');
+    expect(a).toMatch(/^[0-9a-f]{24}$/);
   });
 });
 

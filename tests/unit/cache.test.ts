@@ -90,6 +90,9 @@ describe('cachePolicy', () => {
       '/ru/match/scores',
       '/en/match/results',
       '/en/match/results/fragment',
+      '/en/match/fragment',
+      // The old quick-questions fragment is gone.
+      '/en/matches?country=TR',
     ]) {
       expect(policy(path), path).toBeNull();
     }
@@ -102,14 +105,6 @@ describe('cachePolicy', () => {
     expect(a?.query).not.toContain('utm');
     expect(policy('/en/programs/x?ref=1')?.query).toBe('');
     expect(policy('/tk?anything=1')?.query).toBe('');
-  });
-
-  test('Matches for you is cached per canonical set of answers', () => {
-    const a = policy('/en/matches?country=TR&field=law&ielts=6&utm_source=x');
-    const b = policy('/en/matches?ielts=6&field=law&country=TR');
-    expect(a?.ttl).toBe(TTL.search);
-    expect(a?.query).toBe(b?.query);
-    expect(a?.query).not.toContain('utm');
   });
 
   test('only university pages keep their tab', () => {

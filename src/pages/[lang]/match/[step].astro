@@ -8,6 +8,7 @@
 import NotFound from '../../../components/NotFound.astro';
 import OptionCards, { type OptionView } from '../../../components/match/OptionCards.astro';
 import ScoresFields from '../../../components/match/ScoresFields.astro';
+import MatchMemory from '../../../islands/MatchMemory';
 import StepForm, { type StepError } from '../../../components/match/StepForm.astro';
 import { getTranslations, isLang, type MessageKey } from '../../../i18n';
 import AppShell from '../../../layouts/AppShell.astro';
@@ -215,8 +216,11 @@ const progress = t('match.progress', { n: String(n), total: String(path.length) 
           picked={picked(fieldName)}
           describedBy={describedBy || undefined}
           invalid={groupError !== undefined}
+          max={max}
+          pickedTemplate={max ? t('match.picked', { n: '{n}', max: String(max) }) : undefined}
         />
       )}
     </StepForm>
+    <MatchMemory client:idle lang={lang} draft={draft} />
   </MatchLayout>
 )}

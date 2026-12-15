@@ -8,6 +8,7 @@
  */
 import '../../../styles/match.css';
 import MatchResultsBody from '../../../components/match/MatchResultsBody.astro';
+import MatchMemory from '../../../islands/MatchMemory';
 import { getTranslations, isLang, type MessageKey } from '../../../i18n';
 import AppShell from '../../../layouts/AppShell.astro';
 import { signInPath } from '../../../lib/auth/urls';
@@ -114,6 +115,7 @@ const signedIn = hasSessionCookie(Astro.request);
       action={here}
     />
 
+    <MatchMemory client:idle lang={lang} draft={answers} sync />
     <footer class="match-results-foot text-small text-muted">
       <p>{t('match.results.note')}</p>
       {!signedIn && (

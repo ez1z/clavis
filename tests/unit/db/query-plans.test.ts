@@ -21,7 +21,6 @@ import {
   parseUniversityFilters,
 } from '../../../src/lib/search/filters.ts';
 import { savedCheckQuery, savedListQuery } from '../../../src/lib/account.ts';
-import { matchFilters, matchWhere, parseMatchQuery } from '../../../src/lib/matches.ts';
 import {
   availableFieldsQuery,
   candidateDetailQueries,
@@ -29,8 +28,6 @@ import {
   type CoarseFilters,
 } from '../../../src/lib/match/candidates.ts';
 import { CANDIDATE_CAP } from '../../../src/lib/match/tuning.ts';
-import { sql } from 'drizzle-orm';
-import { programs } from '../../../src/lib/db/schema.ts';
 import { createTestDb, TODAY, type TestDb } from './test-db.ts';
 
 let t: TestDb;
@@ -134,25 +131,6 @@ describe('query plans use indexes', () => {
 
   test('study languages for the Language filter', async () => {
     expect(await fullScans(studyLanguagesQuery(t.db))).toEqual([]);
-  });
-
-  test('Matches for you (with the IELTS condition)', async () => {
-    const f = matchFilters(parseMatchQuery(new URLSearchParams('country=TR&field=law&ielts=6')));
-    const required = sql`json_extract(${programs.requirements}, '$.ieltsMin')`;
-    const query = programSearchQuery(
-      t.db,
-      f,
-      TODAY,
-      6,
-      sql`(${required} is null or ${required} <= 6)`,
-    );
-    expect(await fullScans(query)).toEqual([]);
-  });
-
-  test('Matches for you (with the first-year budget)', async () => {
-    const q = parseMatchQuery(new URLSearchParams('country=TR&max_tuition=10000&ielts=6'));
-    const query = programSearchQuery(t.db, matchFilters(q), TODAY, 6, matchWhere(q));
-    expect(await fullScans(query)).toEqual([]);
   });
 
   const NO_FILTERS: CoarseFilters = {

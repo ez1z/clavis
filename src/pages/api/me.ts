@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { isLang, resolveLang } from '../../i18n/config';
-import { answersSchema, ensureProfile, setQuiz } from '../../lib/account';
+import { answersSchema, ensureProfile, ownerTag, setQuiz } from '../../lib/account';
 import { getSignedIn } from '../../lib/auth/server';
 import { getDb } from '../../lib/server';
 
@@ -10,7 +10,8 @@ export const prerender = false;
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
 
 /**
- * `GET /api/me?lang=tk` → `{ signedIn: false }` or `{ signedIn: true, quiz }`.
+ * `GET /api/me?lang=tk` → `{ signedIn: false }` or `{ signedIn: true, owner, quiz }`
+ * (`owner`: an opaque tag, lib/account.ts `ownerTag`).
  * Islands use it to copy the Find my match answers between the device and the
  * profile. No email or other personal data is returned.
  */
@@ -19,7 +20,10 @@ export const GET: APIRoute = async ({ request, url }) => {
   if (!signedIn) return Response.json({ signedIn: false }, { headers: NO_STORE });
   const lang = resolveLang(url.searchParams.get('lang'));
   const profile = await ensureProfile(getDb(), signedIn.user.id, lang);
-  return Response.json({ signedIn: true, quiz: profile.quiz ?? null }, { headers: NO_STORE });
+  return Response.json(
+    { signedIn: true, owner: await ownerTag(signedIn.user.id), quiz: profile.quiz ?? null },
+    { headers: NO_STORE },
+  );
 };
 
 /** `PUT /api/me` with `{ quiz, lang }`: the answers on this device become the profile's. */

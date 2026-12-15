@@ -7,16 +7,15 @@ import SearchBox from '../../components/SearchBox.astro';
 import Icon from '../../components/Icon.astro';
 import Logo from '../../components/Logo.astro';
 import Text from '../../components/Text.astro';
-import { getTranslations, isLang, type MessageKey } from '../../i18n';
+import { getTranslations, isLang } from '../../i18n';
 import NextDeadline from '../../islands/NextDeadline';
-import QuickQuestions from '../../islands/QuickQuestions';
+import HomeMatches from '../../islands/HomeMatches';
 import AppShell from '../../layouts/AppShell.astro';
-import { FIELDS } from '../../lib/db/values';
-import { formatUsd } from '../../lib/format';
-import { BUDGETS } from '../../lib/matches';
-// The matches arrive as HTML from /[lang]/matches; importing the list here puts
-// its card styles on Home.
-import '../../components/MatchesList.astro';
+import { HOME_MATCHES } from '../../lib/match/tuning';
+// The top matches arrive as HTML from /[lang]/match/fragment; importing the card
+// and its styles here puts them on Home.
+import '../../styles/match.css';
+import '../../components/match/MatchCard.astro';
 import { getCountries, getCountriesWithPrograms, searchScholarships } from '../../lib/db/catalog';
 import { getDb, today } from '../../lib/server';
 import { parseScholarshipFilters } from '../../lib/search/filters';
@@ -46,7 +45,6 @@ const [countries, withPrograms, deadlines, threads] = await Promise.all([
 // Only countries you can browse: popular ones first, then any other with programs.
 const browsable = countries.filter((c) => withPrograms.has(c.code));
 const popular = browsable.slice(0, 4);
-const quizCountries = browsable.slice(0, 8).map((c) => ({ value: c.code, label: c.name.text }));
 ---
 
 <AppShell lang={lang} title={t('home.title')}>
@@ -81,38 +79,27 @@ const quizCountries = browsable.slice(0, 8).map((c) => ({ value: c.code, label: 
     </div>
   </div>
 
-  <section class="block quiz-card" aria-labelledby="matches-title">
-    <h2 id="matches-title" class="section-title">
-      {t('quiz.title')}
-    </h2>
-    <QuickQuestions
-      client:visible
+  <section class="block match-home" aria-labelledby="matches-title">
+    <div class="match-home-cta card">
+      <div>
+        <h2 id="matches-title" class="section-title">
+          {t('match.title')}
+        </h2>
+        <p>{t('match.home.lead')}</p>
+      </div>
+      <a class="button" href={`/${lang}/match`}>
+        {t('match.home.start')}
+        <Icon name="arrow" />
+      </a>
+    </div>
+    {/* client:idle, not visible: it renders nothing on the server, so there is no box to watch. */}
+    <HomeMatches
+      client:idle
       lang={lang}
-      searchPath={`/${lang}/search`}
-      matchesPath={`/${lang}/matches`}
-      countries={quizCountries}
-      fields={FIELDS.map((f) => ({ value: f, label: t(`field.${f}` as MessageKey) }))}
-      budgets={BUDGETS.map((b) => ({
-        value: String(b),
-        label: t('quiz.budget.upTo', { amount: formatUsd(lang, b) }),
-      }))}
-      tests={['IELTS', 'TOEFL', 'Duolingo'].map((name) => ({ value: name, label: name }))}
-      strings={{
-        intro: t('quiz.intro'),
-        start: t('quiz.start'),
-        edit: t('quiz.edit'),
-        countries: t('quiz.countries'),
-        field: t('quiz.field'),
-        anyField: t('quiz.anyField'),
-        budget: t('quiz.budget'),
-        anyBudget: t('quiz.budget.any'),
-        english: t('quiz.english'),
-        englishNone: t('quiz.english.none'),
-        score: t('quiz.score'),
-        show: t('quiz.show'),
-        loading: t('quiz.loading'),
-        error: t('quiz.error'),
-      }}
+      fragmentPath={`/${lang}/match/fragment`}
+      restorePath={`/${lang}/match`}
+      limit={HOME_MATCHES}
+      strings={{ seeAll: t('match.results.seeAll'), change: t('match.start.change') }}
     />
   </section>
 
@@ -218,10 +205,29 @@ const quizCountries = browsable.slice(0, 8).map((c) => ({ value: c.code, label: 
   .hero-art {
     display: none;
   }
-  .quiz-card {
+  .match-home-cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
     padding: var(--space-5);
     border-radius: var(--radius-card-large);
     background: var(--brand-soft);
+  }
+  .match-home-cta p {
+    margin: var(--space-2) 0 0;
+    max-width: 48ch;
+    color: var(--ink-muted);
+  }
+  .match-home :global(.home-matches) {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .match-home :global(.home-matches-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
   .chips {
     display: flex;
@@ -379,7 +385,7 @@ const quizCountries = browsable.slice(0, 8).map((c) => ({ value: c.code, label: 
     .hero-art :global(.logo) {
       height: 11rem;
     }
-    .quiz-card {
+    .match-home-cta {
       padding: var(--space-6);
     }
     .trust {

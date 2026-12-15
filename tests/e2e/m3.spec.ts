@@ -242,35 +242,17 @@ test.describe('Profile', () => {
   });
 });
 
-test.describe('Matches for you', () => {
-  test('quick questions show matching programs and are remembered', async ({ page }) => {
+test.describe('Find your match on Home', () => {
+  test.use({ javaScriptEnabled: false });
+  test('without answers, a card links to the start screen', async ({ page }) => {
     await page.goto('/en');
     const section = page.locator('section', {
-      has: page.getByRole('heading', { name: msg('en', 'quiz.title') }),
+      has: page.getByRole('heading', { name: msg('en', 'match.title') }),
     });
-    await expect(section.locator('astro-island:not([ssr])')).toHaveCount(1);
-    await section.getByText(msg('en', 'quiz.start')).click();
-    await section.getByRole('checkbox').first().check();
-    await section.getByRole('button', { name: msg('en', 'quiz.show') }).click();
-    await expect(section.locator('.program-card').first()).toBeVisible();
+    await expect(section.getByText(msg('en', 'match.home.lead'))).toBeVisible();
+    await section.getByRole('link', { name: msg('en', 'match.home.start') }).click();
+    await expect(page).toHaveURL(/\/en\/match$/);
     expect(await hasNoHorizontalOverflow(page)).toBe(true);
-
-    await page.reload();
-    const again = page.locator('section', {
-      has: page.getByRole('heading', { name: msg('en', 'quiz.title') }),
-    });
-    await expect(again.locator('.program-card').first()).toBeVisible();
-    await expect(again.getByText(msg('en', 'quiz.edit'))).toBeVisible();
-  });
-
-  test.describe('JavaScript off', () => {
-    test.use({ javaScriptEnabled: false });
-    test('the questions are a search form', async ({ page }) => {
-      await page.goto('/en');
-      await page.getByText(msg('en', 'quiz.start')).click();
-      await page.getByRole('button', { name: msg('en', 'quiz.show') }).click();
-      await expect(page).toHaveURL(/\/en\/search\?level=bachelor/);
-    });
   });
 });
 
