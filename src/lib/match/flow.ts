@@ -8,7 +8,7 @@ import { getSignedIn } from '../auth/server.ts';
 import { BUILD_ID, getDataVersion, hasSessionCookie } from '../cache.ts';
 import type { Db } from '../db/client.ts';
 import { readStored, type Draft, type StepSlug } from './answers.ts';
-import { draftFor, readMatchCookie } from './cookie.ts';
+import { draftFor, matchCookieHeader, readMatchCookie } from './cookie.ts';
 
 export function matchUrl(lang: Lang, to: StepSlug | 'results' | 'start-screen'): string {
   return to === 'start-screen' ? `/${lang}/match` : `/${lang}/match/${to}`;
@@ -57,4 +57,15 @@ export async function candidateCache(url: URL): Promise<{ cache?: Cache; cacheKe
     cache: (caches as unknown as { default: Cache }).default,
     cacheKeyBase: `${url.origin}/__cache/${BUILD_ID}/v${version}`,
   };
+}
+
+/**
+ * A signed-in visitor using answers begun signed out makes them theirs: the
+ * cookie comes back tagged with their account, so if their session ends
+ * without a sign-out, the next account on this browser can't take them.
+ */
+export function claimCookie(request: Request, who: Visitor, secure: boolean): string | null {
+  const cookie = readMatchCookie(request);
+  if (!who.owner || !cookie || cookie.owner !== '') return null;
+  return matchCookieHeader(cookie.draft, { secure, owner: who.owner });
 }

@@ -4,11 +4,13 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { signInByEmail, uniqueEmail } from './account.ts';
+import { ownIpPerTest, signInByEmail, uniqueEmail } from './account.ts';
 import { fill, msg } from './helpers.ts';
 import { fakeTelegram, fromTelegram, launchUrl, telegramId } from './telegram.ts';
 
 test.use({ javaScriptEnabled: false });
+// Several tests sign in: each gets its own IP for the sign-in rate limits.
+ownIpPerTest();
 
 const next = (page: Page) =>
   page.getByRole('button', { name: msg('en', 'match.next'), exact: true }).click();
@@ -168,6 +170,20 @@ test("another account signing in on this browser doesn't get the answers", async
   await expect(page.getByRole('button', { name: msg('en', 'match.start.student') })).toBeVisible();
   await page.goto('/en/match/know');
   await expect(page).toHaveURL(/\/en\/match$/);
+});
+
+test('answers begun signed out become the account’s once it uses them', async ({ page }, info) => {
+  await start(page);
+  await pick(page, 'match.opt.start.next_year');
+  await next(page);
+  await signInByEmail(page, uniqueEmail(info, 'match-claim-a'));
+  // A sees them: from now on they are A's.
+  await page.goto('/en/match/know');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.context().clearCookies({ name: 'clavis.session_token' });
+  await signInByEmail(page, uniqueEmail(info, 'match-claim-b'));
+  await page.goto('/en/match');
+  await expect(page.getByRole('button', { name: msg('en', 'match.start.student') })).toBeVisible();
 });
 
 test('signing out forgets the answers on this browser', async ({ page }, info) => {

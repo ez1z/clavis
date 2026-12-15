@@ -21,7 +21,7 @@ import {
   type Draft,
 } from '../../../lib/match/answers';
 import { clearMatchCookieHeader, matchCookieHeader } from '../../../lib/match/cookie';
-import { matchUrl, savedAnswers, visitor } from '../../../lib/match/flow';
+import { claimCookie, matchUrl, savedAnswers, visitor } from '../../../lib/match/flow';
 import { getDb } from '../../../lib/server';
 
 export const prerender = false;
@@ -31,6 +31,8 @@ if (!isLang(lang)) return new Response(null, { status: 404 });
 const t = getTranslations(lang);
 const db = getDb();
 const who = await visitor(Astro.request);
+const claim = claimCookie(Astro.request, who, Astro.url.protocol === 'https:');
+if (claim) Astro.response.headers.append('Set-Cookie', claim);
 const saved = await savedAnswers(Astro.request, db, lang, who);
 const secure = Astro.url.protocol === 'https:';
 

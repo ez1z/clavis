@@ -28,7 +28,7 @@ import {
   type StepSlug,
 } from '../../../lib/match/answers';
 import { draftFor, matchCookieHeader, readMatchCookie } from '../../../lib/match/cookie';
-import { matchUrl, visitor } from '../../../lib/match/flow';
+import { claimCookie, matchUrl, visitor } from '../../../lib/match/flow';
 import {
   OPTIONAL_STEPS,
   pickedValues,
@@ -57,6 +57,8 @@ if (known) {
   // Answers another account left in this browser's cookie are not this visitor's.
   const who = await visitor(Astro.request);
   owner = who.owner;
+  const claim = claimCookie(Astro.request, who, Astro.url.protocol === 'https:');
+  if (claim) Astro.response.headers.append('Set-Cookie', claim);
   draft = draftFor(readMatchCookie(Astro.request), who.owner);
   if (!draft) return Astro.redirect(matchUrl(lang, 'start-screen'), 303);
   if (!stepsFor(draft).includes(step)) {
