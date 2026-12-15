@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Draft } from '../../../src/lib/match/answers.ts';
 import {
   clearMatchCookieHeader,
+  draftFor,
   MATCH_COOKIE,
   matchCookieHeader,
   readMatchCookie,
@@ -28,8 +29,19 @@ const requestWith = (setCookie: string, other = 'theme=dark') =>
   });
 
 describe('match cookie', () => {
-  it('round-trips a draft', () => {
-    expect(readMatchCookie(requestWith(matchCookieHeader(draft, { secure: true })))).toEqual(draft);
+  it('round-trips a draft and who it belongs to', () => {
+    const header = matchCookieHeader(draft, { secure: true, owner: 'owner-a' });
+    expect(readMatchCookie(requestWith(header))).toEqual({ draft, owner: 'owner-a' });
+    const anonymous = matchCookieHeader(draft, { secure: true, owner: '' });
+    expect(readMatchCookie(requestWith(anonymous))).toEqual({ draft, owner: '' });
+  });
+
+  it("another account's answers are ignored; nobody's are anyone's", () => {
+    expect(draftFor({ draft, owner: 'owner-a' }, 'owner-a')).toEqual(draft);
+    expect(draftFor({ draft, owner: 'owner-a' }, 'owner-b')).toBeNull();
+    expect(draftFor({ draft, owner: 'owner-a' }, '')).toBeNull();
+    expect(draftFor({ draft, owner: '' }, 'owner-b')).toEqual(draft);
+    expect(draftFor(null, 'owner-b')).toBeNull();
   });
 
   it('bad cookie reads as null', () => {
@@ -44,8 +56,8 @@ describe('match cookie', () => {
   });
 
   it('Secure only when asked; session-only, HttpOnly, whole site', () => {
-    const secure = matchCookieHeader(draft, { secure: true });
-    const local = matchCookieHeader(draft, { secure: false });
+    const secure = matchCookieHeader(draft, { secure: true, owner: '' });
+    const local = matchCookieHeader(draft, { secure: false, owner: '' });
     expect(secure).toContain('; Secure');
     expect(local).not.toContain('Secure');
     for (const header of [secure, local]) {

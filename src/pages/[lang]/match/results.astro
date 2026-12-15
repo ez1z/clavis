@@ -17,7 +17,7 @@ import { getCountries, getUsdTmtRate } from '../../../lib/db/catalog';
 import { FIELDS, type Field } from '../../../lib/db/values';
 import { formatNumber, formatUsd } from '../../../lib/format';
 import { firstMissingStep, isComplete, TESTS } from '../../../lib/match/answers';
-import { candidateCache, matchUrl, savedAnswers } from '../../../lib/match/flow';
+import { candidateCache, matchUrl, savedAnswers, visitor } from '../../../lib/match/flow';
 import { findMatchResults } from '../../../lib/match/results';
 import { RESULTS_PAGE_SIZE } from '../../../lib/match/tuning';
 import { getDb, today } from '../../../lib/server';
@@ -29,7 +29,8 @@ const { lang } = Astro.params;
 if (!isLang(lang)) return new Response(null, { status: 404 });
 const t = getTranslations(lang);
 const db = getDb();
-const answers = await savedAnswers(Astro.request, db, lang);
+const who = await visitor(Astro.request);
+const answers = await savedAnswers(Astro.request, db, lang, who);
 if (!answers) return Astro.redirect(matchUrl(lang, 'start-screen'), 303);
 if (!isComplete(answers)) {
   return Astro.redirect(matchUrl(lang, firstMissingStep(answers) ?? 'start'), 303);
@@ -115,7 +116,7 @@ const signedIn = hasSessionCookie(Astro.request);
       action={here}
     />
 
-    <MatchMemory client:idle lang={lang} draft={answers} sync />
+    <MatchMemory client:idle lang={lang} draft={answers} owner={who.owner} sync />
     <footer class="match-results-foot text-small text-muted">
       <p>{t('match.results.note')}</p>
       {!signedIn && (

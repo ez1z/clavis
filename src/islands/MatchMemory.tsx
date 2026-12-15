@@ -20,6 +20,12 @@ interface Props {
   lang: string;
   /** The answers this page shows (null on a start screen without any). */
   draft: Draft | null;
+  /**
+   * Whose they are, from the server: '' when signed out, else the account's
+   * owner tag. Never guessed in the browser, so a failed request can't leave
+   * an account's answers on the device untagged.
+   */
+  owner?: string;
   /** Results page: also copy the answers to the profile. */
   sync?: boolean;
   /** Start screen: offer answers kept on this device. */
@@ -29,21 +35,25 @@ interface Props {
   } | null;
 }
 
-export default function MatchMemory({ lang, draft, sync = false, restore = null }: Props) {
+export default function MatchMemory({
+  lang,
+  draft,
+  owner = '',
+  sync = false,
+  restore = null,
+}: Props) {
   const [stored, setStored] = useState<Draft | null>(null);
 
   useEffect(() => {
     let live = true;
     void (async () => {
       if (draft) {
-        // Only ask who is signed in when it matters (an owner to keep, or a profile to update).
-        const me = sync || readOwner() ? await fetchMe(lang) : null;
-        const owner = me?.signedIn ? (me.owner ?? '') : '';
         writeAnswers(draft, owner);
-        if (sync && me?.signedIn) await saveToProfile(draft, lang);
+        if (sync && owner) await saveToProfile(draft, lang);
         return;
       }
       if (!restore || !readAnswers()) return;
+      // Answers tagged with an account are offered only to that account.
       const me = readOwner() ? await fetchMe(lang) : null;
       const mine = answersFor(me);
       if (live && mine) setStored(mine);
@@ -51,7 +61,7 @@ export default function MatchMemory({ lang, draft, sync = false, restore = null 
     return () => {
       live = false;
     };
-  }, [draft, lang, restore, sync]);
+  }, [draft, lang, owner, restore, sync]);
 
   if (!restore || !stored) return null;
   return (

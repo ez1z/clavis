@@ -153,6 +153,23 @@ test('match pages are private and out of search engines', async ({ page }) => {
   expect(await step.text()).toContain('<meta name="robots" content="noindex">');
 });
 
+test("another account signing in on this browser doesn't get the answers", async ({
+  page,
+}, info) => {
+  await signInByEmail(page, uniqueEmail(info, 'match-a'));
+  await start(page);
+  await pick(page, 'match.opt.start.next_year');
+  await next(page);
+  // A's session ends without a sign-out (it expired, or the Mini App signed
+  // someone else in); B signs in. The match cookie still holds A's answers.
+  await page.context().clearCookies({ name: 'clavis.session_token' });
+  await signInByEmail(page, uniqueEmail(info, 'match-b'));
+  await page.goto('/en/match');
+  await expect(page.getByRole('button', { name: msg('en', 'match.start.student') })).toBeVisible();
+  await page.goto('/en/match/know');
+  await expect(page).toHaveURL(/\/en\/match$/);
+});
+
 test('signing out forgets the answers on this browser', async ({ page }, info) => {
   await signInByEmail(page, uniqueEmail(info, 'match-signout'));
   await start(page);

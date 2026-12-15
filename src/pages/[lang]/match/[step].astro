@@ -27,8 +27,8 @@ import {
   type Draft,
   type StepSlug,
 } from '../../../lib/match/answers';
-import { matchCookieHeader, readMatchCookie } from '../../../lib/match/cookie';
-import { matchUrl } from '../../../lib/match/flow';
+import { draftFor, matchCookieHeader, readMatchCookie } from '../../../lib/match/cookie';
+import { matchUrl, visitor } from '../../../lib/match/flow';
 import {
   OPTIONAL_STEPS,
   pickedValues,
@@ -51,9 +51,13 @@ const step = param as StepSlug;
 let draft: Draft | null = null;
 let errors: Partial<Record<string, MessageKey>> = {};
 let posted: FormData | null = null;
+let owner = '';
 
 if (known) {
-  draft = readMatchCookie(Astro.request);
+  // Answers another account left in this browser's cookie are not this visitor's.
+  const who = await visitor(Astro.request);
+  owner = who.owner;
+  draft = draftFor(readMatchCookie(Astro.request), who.owner);
   if (!draft) return Astro.redirect(matchUrl(lang, 'start-screen'), 303);
   if (!stepsFor(draft).includes(step)) {
     return Astro.redirect(matchUrl(lang, firstMissingStep(draft) ?? 'start'), 303);
@@ -65,7 +69,7 @@ if (known) {
     if ('draft' in result) {
       const secure = Astro.url.protocol === 'https:';
       return redirectWithCookies(matchUrl(lang, nextStep(result.draft, step)), [
-        matchCookieHeader(result.draft, { secure }),
+        matchCookieHeader(result.draft, { secure, owner: who.owner }),
       ]);
     }
     errors = result.errors;
@@ -221,6 +225,6 @@ const progress = t('match.progress', { n: String(n), total: String(path.length) 
         />
       )}
     </StepForm>
-    <MatchMemory client:idle lang={lang} draft={draft} />
+    <MatchMemory client:idle lang={lang} draft={draft} owner={owner} />
   </MatchLayout>
 )}
