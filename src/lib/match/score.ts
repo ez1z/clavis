@@ -51,17 +51,19 @@ export const DROP_REASONS = [
   'competitive',
 ] as const;
 export type DropReason = (typeof DROP_REASONS)[number];
-export type ReasonCode =
-  | 'budget'
-  | 'direct'
-  | 'language'
-  | 'scholarship'
-  | 'english'
-  | 'big_city'
-  | 'small_city'
-  | 'turkmen'
-  | 'safety'
-  | 'short';
+export const REASON_CODES = [
+  'budget',
+  'direct',
+  'language',
+  'scholarship',
+  'english',
+  'big_city',
+  'small_city',
+  'turkmen',
+  'safety',
+  'short',
+] as const;
+export type ReasonCode = (typeof REASON_CODES)[number];
 export type Warning =
   | { code: 'cost_unknown' }
   | { code: 'chance_unknown' }

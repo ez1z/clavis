@@ -1,0 +1,92 @@
+---
+/**
+ * The results (design 5.6): majors (not-sure path), ranked program cards with
+ * "Show more", the universities they belong to, or when nothing is left, the
+ * one change that brings most back. `compact` is Home's card: programs only.
+ */
+import MajorCards from './MajorCards.astro';
+import MatchCard from './MatchCard.astro';
+import UniversitiesInMatches from './UniversitiesInMatches.astro';
+import { getTranslations, type Lang } from '../../i18n';
+import type { Field } from '../../lib/db/values';
+import { formatUsd, type UsdTmtRate } from '../../lib/format';
+import type { MatchAnswers } from '../../lib/match/answers';
+import type { MatchResults } from '../../lib/match/results';
+
+interface Props {
+  lang: Lang;
+  answers: MatchAnswers;
+  results: MatchResults;
+  rate: UsdTmtRate | null;
+  compact?: boolean;
+  focus?: Field | null;
+  /** Pages shown so far ("Show more" asks for the next). */
+  page?: number;
+  /** Where the major and "Show more" buttons post. */
+  action?: string;
+}
+
+const {
+  lang,
+  answers,
+  results,
+  rate,
+  compact = false,
+  focus = null,
+  page = 1,
+  action = '',
+} = Astro.props;
+const t = getTranslations(lang);
+const r = results.relaxation;
+const relaxText = !r
+  ? null
+  : r.kind === 'pre_year'
+    ? t('match.results.relaxPreYear', { n: r.more })
+    : r.budgetUsd === null
+      ? t('match.results.relaxNoLimit', { n: r.more })
+      : t('match.results.relaxBudget', { n: r.more, amount: formatUsd(lang, r.budgetUsd) });
+---
+
+<div class:list={['match-results-body', { 'match-results-compact': compact }]}>
+  {!compact && results.majors.length > 0 && (
+    <MajorCards lang={lang} majors={results.majors} focus={focus} action={action} />
+  )}
+  {results.total > 0 ? (
+    <section class="match-programs" aria-labelledby={compact ? undefined : 'match-programs-title'}>
+      {!compact && (
+        <div class="match-programs-head">
+          <h2 id="match-programs-title">{t('match.results.programs')}</h2>
+          <span class="text-muted">{t('match.results.count', { n: results.total })}</span>
+        </div>
+      )}
+      <div class="match-grid">
+        {results.programs.map((scored) => (
+          <MatchCard lang={lang} scored={scored} answers={answers} rate={rate} />
+        ))}
+      </div>
+      {!compact && results.hasMore && (
+        <form method="post" action={action} class="match-more">
+          {focus && <input type="hidden" name="focus" value={focus} />}
+          <button
+            class="button button-secondary"
+            type="submit"
+            name="page"
+            value={String(page + 1)}
+          >
+            {t('match.results.showMore')}
+          </button>
+        </form>
+      )}
+    </section>
+  ) : (
+    !compact && (
+      <section class="match-empty card">
+        <h2>{t('match.results.emptyTitle')}</h2>
+        <p>{relaxText ?? t('match.results.emptyText')}</p>
+      </section>
+    )
+  )}
+  {!compact && results.universities.length > 0 && (
+    <UniversitiesInMatches lang={lang} universities={results.universities} />
+  )}
+</div>

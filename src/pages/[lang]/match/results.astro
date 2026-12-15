@@ -1,15 +1,26 @@
 ---
 /**
- * Find my match results (design 5.6). Personal, so never cached. Without
- * answers it sends the visitor to the start screen; with unfinished ones, to
- * the first question still open.
+ * Find my match results (design 5.6). Answers come from the flow's cookie (or
+ * the signed-in profile); without them, to the start screen; unfinished, to
+ * the first open question. POST only carries `page` and `focus` (the major
+ * cards and "Show more" are form buttons, since answers never go in the URL):
+ * a read, so no redirect. Personal, so never cached.
  */
 import '../../../styles/match.css';
-import { getTranslations, isLang } from '../../../i18n';
+import MatchResultsBody from '../../../components/match/MatchResultsBody.astro';
+import { getTranslations, isLang, type MessageKey } from '../../../i18n';
 import AppShell from '../../../layouts/AppShell.astro';
-import { firstMissingStep, isComplete } from '../../../lib/match/answers';
-import { matchUrl, savedAnswers } from '../../../lib/match/flow';
-import { getDb } from '../../../lib/server';
+import { signInPath } from '../../../lib/auth/urls';
+import { hasSessionCookie } from '../../../lib/cache';
+import { getCountries, getUsdTmtRate } from '../../../lib/db/catalog';
+import { FIELDS, type Field } from '../../../lib/db/values';
+import { formatNumber, formatUsd } from '../../../lib/format';
+import { firstMissingStep, isComplete, TESTS } from '../../../lib/match/answers';
+import { candidateCache, matchUrl, savedAnswers } from '../../../lib/match/flow';
+import { findMatchResults } from '../../../lib/match/results';
+import { RESULTS_PAGE_SIZE } from '../../../lib/match/tuning';
+import { getDb, today } from '../../../lib/server';
+import { listText } from '../../../lib/view';
 
 export const prerender = false;
 
@@ -22,16 +33,95 @@ if (!answers) return Astro.redirect(matchUrl(lang, 'start-screen'), 303);
 if (!isComplete(answers)) {
   return Astro.redirect(matchUrl(lang, firstMissingStep(answers) ?? 'start'), 303);
 }
+
+let page = 1;
+let focus: Field | null = null;
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const asked = Number(form.get('page') ?? 1);
+  page = Number.isInteger(asked) && asked >= 1 && asked <= 50 ? asked : 1;
+  const field = String(form.get('focus') ?? '');
+  focus = (FIELDS as readonly string[]).includes(field) ? (field as Field) : null;
+}
+
+const [results, rate, countries] = await Promise.all([
+  // "Show more" without JavaScript shows everything so far: pages 1 to n at once.
+  findMatchResults(db, answers, {
+    lang,
+    today: today(),
+    page: 1,
+    pageSize: page * RESULTS_PAGE_SIZE,
+    focusField: focus,
+    ...(await candidateCache(Astro.url)),
+  }),
+  getUsdTmtRate(db),
+  answers.countries === 'any' ? Promise.resolve([]) : getCountries(db, lang),
+]);
+
+// "Computing · Türkiye, Hungary · up to $10,000 · IELTS 6.5"
+const summary = [
+  answers.knowsMajor
+    ? listText(
+        lang,
+        answers.fields.map((f) => t(`field.${f}`)),
+      )
+    : null,
+  answers.countries === 'any'
+    ? t('match.results.anywhere')
+    : listText(
+        lang,
+        answers.countries.map((code) => countries.find((c) => c.code === code)?.name.text ?? code),
+      ),
+  answers.budgetUsd !== null
+    ? t('match.results.upTo', { amount: formatUsd(lang, answers.budgetUsd) })
+    : null,
+  ...TESTS.flatMap((test) => {
+    const score = answers.tests[test];
+    return score === undefined
+      ? []
+      : [`${t(`match.scores.${test}` as MessageKey)} ${formatNumber(lang, score)}`];
+  }),
+  answers.grade5 !== null
+    ? t('match.results.grade', { grade: formatNumber(lang, answers.grade5) })
+    : null,
+]
+  .filter((s): s is string => Boolean(s))
+  .join(' · ');
 const title = t(`match.results.title.${answers.role}`);
+const here = matchUrl(lang, 'results');
+const signedIn = hasSessionCookie(Astro.request);
 ---
 
-<AppShell lang={lang} title={title} noindex>
+<AppShell lang={lang} title={title} noindex signedIn={signedIn}>
   <div class="match-results">
-    <h1>{title}</h1>
-    <form method="post" action={matchUrl(lang, 'start-screen')}>
-      <button class="button button-secondary" type="submit" name="intent" value="edit">
-        {t('match.start.change')}
-      </button>
-    </form>
+    <header class="match-results-head">
+      <h1>{title}</h1>
+      <p class="match-summary">{summary}</p>
+      <form method="post" action={matchUrl(lang, 'start-screen')}>
+        <button class="button button-quiet match-change" type="submit" name="intent" value="edit">
+          {t('match.start.change')}
+        </button>
+      </form>
+    </header>
+
+    <MatchResultsBody
+      lang={lang}
+      answers={answers}
+      results={results}
+      rate={rate}
+      focus={focus}
+      page={page}
+      action={here}
+    />
+
+    <footer class="match-results-foot text-small text-muted">
+      <p>{t('match.results.note')}</p>
+      {!signedIn && (
+        <p>
+          {t('match.results.signIn')}{' '}
+          <a href={signInPath(lang, { next: here })}>{t('match.results.signInLink')}</a>
+        </p>
+      )}
+    </footer>
   </div>
 </AppShell>

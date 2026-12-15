@@ -10,10 +10,12 @@ import {
   formatNumber,
   formatTmt,
   formatUsd,
+  languageName,
   overTuitionCap,
   usdToTmt,
   type UsdTmtRate,
 } from './format.ts';
+import type { ReasonCode, Warning } from './match/score.ts';
 import { tkList } from './tk-intl.ts';
 
 export function levelLabel(t: Translate, level: ProgramLevel): string {
@@ -174,4 +176,25 @@ export function livingCostDetail(
     amount,
     city: living.city,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Find my match
+// ---------------------------------------------------------------------------
+
+/** A reason chip on a match card ("Fits your budget", "Taught in English"). */
+export function reasonLabel(
+  t: Translate,
+  code: ReasonCode,
+  ctx: { language: string; lang: Lang },
+): string {
+  if (code === 'language')
+    return t('match.reason.language', { language: languageName(ctx.lang, ctx.language) });
+  return t(`match.reason.${code}` as MessageKey);
+}
+
+/** A warning on a match card ("Cost not confirmed", "Deadline in 12 days"). */
+export function warningLabel(t: Translate, w: Warning): string {
+  if (w.code === 'deadline_soon') return t('match.warning.deadline_soon', { days: String(w.days) });
+  return t(`match.warning.${w.code}` as MessageKey);
 }

@@ -2,6 +2,7 @@
  * Find my match, step pages with JavaScript off (design 5.8): every step is a
  * plain form that posts and redirects; answers ride in a session cookie.
  */
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signInByEmail, uniqueEmail } from './account.ts';
 import { fill, msg } from './helpers.ts';
@@ -165,4 +166,212 @@ test('signing out forgets the answers on this browser', async ({ page }, info) =
   await expect(page.getByRole('button', { name: msg('en', 'match.start.continue') })).toHaveCount(
     0,
   );
+});
+
+// ---------------------------------------------------------------------------
+// Results
+// ---------------------------------------------------------------------------
+
+type Fields = Record<string, string | string[]>;
+
+/** Answers every step by posting its form (the cookie is shared with the page). */
+async function answerAll(page: Page, steps: [string, Fields][], role = 'student') {
+  const post = async (path: string, fields: Fields) => {
+    const body = new URLSearchParams();
+    for (const [name, value] of Object.entries(fields)) {
+      for (const v of Array.isArray(value) ? value : [value]) body.append(name, v);
+    }
+    const response = await page.request.post(path, {
+      data: body.toString(),
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Origin: 'http://localhost:4321',
+      },
+      maxRedirects: 0,
+    });
+    expect(response.status(), `${path}: ${await response.text()}`).toBe(303);
+  };
+  await post('/en/match', { role });
+  for (const [step, fields] of steps) await post(`/en/match/${step}`, fields);
+}
+
+const COMMON: [string, Fields][] = [
+  ['place', { place: 'any' }],
+  ['language', { languages: 'any' }],
+];
+const known = (
+  fields: string[],
+  countries: string[] | 'any',
+  extra: Partial<Record<string, Fields>> = {},
+) =>
+  [
+    ['start', { start: 'next_year' }],
+    ['know', { knowsMajor: 'yes' }],
+    ['majors', { fields }],
+    ['countries', { countries: countries === 'any' ? 'any' : countries }],
+    ...COMMON,
+    ['scores', extra['scores'] ?? { intent: 'skip' }],
+    ['preyear', extra['preyear'] ?? { preYear: 'yes' }],
+    ['budget', extra['budget'] ?? { budget: 'unsure' }],
+    ['scholarship', { scholarship: 'no' }],
+    ['priorities', { priorities: 'cost' }],
+  ] as [string, Fields][];
+
+test('not-sure path shows Majors for you and ranked programs with reasons', async ({ page }) => {
+  await answerAll(page, [
+    ['start', { start: 'next_year' }],
+    ['know', { knowsMajor: 'no' }],
+    ['subjects', { subjects: ['maths', 'computers'] }],
+    ['work', { work: 'computing' }],
+    ['countries', { countries: 'any' }],
+    ...COMMON,
+    ['scores', { intent: 'skip' }],
+    ['preyear', { preYear: 'yes' }],
+    ['budget', { budget: 'unsure' }],
+    ['scholarship', { scholarship: 'no' }],
+    ['priorities', { priorities: 'short' }],
+  ]);
+  await page.goto('/en/match/results');
+  await expect(
+    page.getByRole('heading', { level: 2, name: msg('en', 'match.results.majors') }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: new RegExp(msg('en', 'field.computing')) }),
+  ).toBeVisible();
+  const cards = page.locator('.match-card');
+  expect(await cards.count()).toBeGreaterThan(0);
+  await expect(
+    page.locator('.match-reasons').getByText(msg('en', 'match.reason.direct')).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: msg('en', 'match.results.universities') }),
+  ).toBeVisible();
+});
+
+test('the chance pill explains itself', async ({ page }) => {
+  await answerAll(page, known(['business'], ['GB'], { scores: { toggles: '1', grade5: '4,2' } }));
+  await page.goto('/en/match/results');
+  const card = page.locator('.match-card', { hasText: 'Business Management' });
+  const pill = card.locator('details.match-chance summary');
+  await expect(pill).toHaveText(msg('en', 'match.chance.good'));
+  await pill.click();
+  await expect(card.locator('details.match-chance')).toContainText('4.2');
+  await expect(card.locator('details.match-chance')).toContainText(
+    msg('en', 'admission.competitive'),
+  );
+});
+
+test('a weak profile never sees the very competitive demo program', async ({ page }) => {
+  await answerAll(
+    page,
+    known(['engineering'], ['GB'], { scores: { toggles: '1', grade5: '3.9' } }),
+  );
+  await page.goto('/en/match/results');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Mechanical Engineering' })).toHaveCount(0);
+  // A strong profile sees it, as ambitious.
+  await answerAll(
+    page,
+    known(['engineering'], ['GB'], { scores: { toggles: '1', grade5: '4.8' } }),
+  );
+  await page.goto('/en/match/results');
+  const card = page.locator('.match-card', { hasText: 'Mechanical Engineering' });
+  await expect(card.locator('details.match-chance summary')).toHaveText(
+    msg('en', 'match.chance.ambitious'),
+  );
+});
+
+test('major focus works without JavaScript', async ({ page }) => {
+  await answerAll(page, [
+    ['start', { start: 'next_year' }],
+    ['know', { knowsMajor: 'no' }],
+    ['subjects', { subjects: ['biology', 'economics'] }],
+    ['work', { work: 'care' }],
+    ['countries', { countries: 'any' }],
+    ...COMMON,
+    ['scores', { intent: 'skip' }],
+    ['preyear', { preYear: 'yes' }],
+    ['budget', { budget: 'unsure' }],
+    ['scholarship', { scholarship: 'no' }],
+    ['priorities', {}],
+  ]);
+  await page.goto('/en/match/results');
+  const all = await page.locator('.match-card').count();
+  await page.getByRole('button', { name: new RegExp(msg('en', 'field.medicine')) }).click();
+  const focused = page.locator('.match-card');
+  expect(await focused.count()).toBeGreaterThan(0);
+  expect(await focused.count()).toBeLessThan(all);
+  await expect(
+    page.getByRole('button', { name: msg('en', 'match.results.allMajors') }),
+  ).toBeVisible();
+});
+
+test('empty state suggests a bigger budget', async ({ page }) => {
+  await answerAll(page, known(['social_sciences'], ['TR'], { budget: { budget: '5000' } }));
+  await page.goto('/en/match/results');
+  await expect(page.getByText(msg('en', 'match.results.emptyTitle'))).toBeVisible();
+  await expect(page.getByText(/\$10,000/)).toBeVisible();
+});
+
+test.describe('with JavaScript on', () => {
+  // axe runs in the page.
+  test.use({ javaScriptEnabled: true });
+
+  test('results: no serious axe issues', async ({ page }) => {
+    await answerAll(page, known(['business', 'computing'], 'any'));
+    await page.goto('/en/match/results');
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id),
+    ).toEqual([]);
+    // A step page too.
+    await page.goto('/en/match/scores');
+    const step = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze();
+    expect(
+      step.violations
+        .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+        .map((v) => v.id),
+    ).toEqual([]);
+  });
+});
+
+test("Home's fragment: top matches as HTML from posted answers, never cached", async ({
+  request,
+}) => {
+  const answers = {
+    version: 2,
+    role: 'student',
+    start: 'next_year',
+    knowsMajor: true,
+    fields: ['computing'],
+    subjects: [],
+    work: [],
+    countries: 'any',
+    place: 'any',
+    languages: ['any'],
+    tests: { ielts: 7 },
+    englishLevel: null,
+    grade5: 4.5,
+    preYear: 'yes',
+    budgetUsd: null,
+    scholarship: 'no',
+    priorities: [],
+  };
+  const response = await request.post('/en/match/fragment', { data: { answers, limit: 2 } });
+  expect(response.status()).toBe(200);
+  expect(response.headers()['cache-control']).toBe('private, no-store');
+  expect(response.headers()['x-robots-tag']).toBe('noindex');
+  const html = await response.text();
+  expect(html.match(/class="card match-card"/g)?.length).toBe(2);
+  expect(html).not.toContain('<html');
+  const bad = await request.post('/en/match/fragment', {
+    data: { answers: { ...answers, grade5: 9 }, limit: 2 },
+  });
+  expect(bad.status()).toBe(400);
+  const tooMany = await request.post('/en/match/fragment', { data: { answers, limit: 50 } });
+  expect(tooMany.status()).toBe(400);
 });
