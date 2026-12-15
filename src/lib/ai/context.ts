@@ -8,6 +8,7 @@ import { ownerTag } from '../account.ts';
 import { getSignedIn } from '../auth/server.ts';
 import { getDataVersion, hasSessionCookie } from '../cache.ts';
 import { candidateCache, savedAnswers } from '../match/flow.ts';
+import { limitKeyForIp } from '../ip.ts';
 import { clientIp, getDb, today } from '../server.ts';
 import { aiEnabled } from './gemini.ts';
 import type { Lang } from '../../i18n/config.ts';
@@ -29,7 +30,7 @@ export async function handleAi(
   if (!aiEnabled(env as unknown as Parameters<typeof aiEnabled>[0])) {
     return { ok: false, error: 'off' };
   }
-  const ip = clientIp(request);
+  const ip = limitKeyForIp(clientIp(request));
   const limit = await env.AI_LIMITER.limit({ key: `ai:${ip}` });
   if (!limit.success) return { ok: false, error: 'rate' };
 

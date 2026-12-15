@@ -10,7 +10,6 @@ import '../../styles/ai.css';
 import AiAnswer from '../../components/AiAnswer.astro';
 import { getTranslations, isLang } from '../../i18n';
 import AppShell from '../../layouts/AppShell.astro';
-import { safeNextPath } from '../../lib/auth/next';
 import { signInPath } from '../../lib/auth/urls';
 import { hasSessionCookie } from '../../lib/cache';
 import { handleAi } from '../../lib/ai/context';
@@ -25,7 +24,7 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
 
 // Only the form posts here; a plain visit goes back where it came from.
 if (Astro.request.method !== 'POST') {
-  return Astro.redirect(safeNextPath(Astro.url.searchParams.get('back')) ?? `/${lang}`, 303);
+  return Astro.redirect(`/${lang}`, 303);
 }
 
 const t = getTranslations(lang);

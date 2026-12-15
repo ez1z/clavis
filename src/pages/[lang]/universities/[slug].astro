@@ -217,7 +217,11 @@ const allPrograms = page ? [...page.bachelors, ...page.preYears] : [];
         kind="record"
         variant="record"
         target={{ type: 'university', slug: u.slug }}
-        back={`${Astro.url.pathname}${Astro.url.search}`}
+        back={
+          Astro.locals.canonicalQuery
+            ? `${Astro.url.pathname}?${Astro.locals.canonicalQuery}`
+            : Astro.url.pathname
+        }
       />
 
       <div class="tabs-and-panel">

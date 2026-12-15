@@ -196,7 +196,11 @@ const pathLabel = (path: PathOption) => {
         kind="record"
         variant="record"
         target={{ type: 'program', slug: p.slug }}
-        back={`${Astro.url.pathname}${Astro.url.search}`}
+        back={
+          Astro.locals.canonicalQuery
+            ? `${Astro.url.pathname}?${Astro.locals.canonicalQuery}`
+            : Astro.url.pathname
+        }
       />
 
       <section aria-labelledby="path-title" class="card path-card">
