@@ -108,6 +108,33 @@ describe('getUniversityPage', () => {
     expect(page?.preYears.map((p) => p.id)).toEqual(expect.arrayContaining([602, 1201]));
   });
 
+  test('university page carries city facts and admission level', async () => {
+    const istanbul = await getUniversityPage(t.db, 'demo-university-1', {
+      lang: 'en',
+      today: TODAY,
+    });
+    expect(istanbul?.city.size?.value).toBe('big');
+    expect(istanbul?.city.turkmenStudents?.value).toBe('many');
+    expect(istanbul?.city.size?.sourceUrl).toMatch(/^https:\/\/example\.com\/demo\//);
+    expect(istanbul?.competitiveness?.level).toBe('open');
+    const budapest = await getUniversityPage(t.db, 'demo-university-6', {
+      lang: 'en',
+      today: TODAY,
+    });
+    expect(budapest?.competitiveness).toBeNull();
+    expect(budapest?.city.size?.value).toBe('big');
+    // Budapest has only some facts confirmed.
+    expect(budapest?.city.climate).toBeNull();
+    const kazan = await getUniversityPage(t.db, 'demo-university-5', { lang: 'en', today: TODAY });
+    expect(kazan?.city).toEqual({
+      size: null,
+      climate: null,
+      safety: null,
+      studentLife: null,
+      turkmenStudents: null,
+    });
+  });
+
   test('an unpublished university is not found', async () => {
     expect(await getUniversityPage(t.db, 'demo-university-9', opts)).toBeNull();
   });

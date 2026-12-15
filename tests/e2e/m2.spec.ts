@@ -158,6 +158,37 @@ test.describe('Find a program', () => {
   });
 });
 
+test.describe('University facts', () => {
+  test('university page shows The city and Admission', async ({ page }) => {
+    await page.goto('/en/universities/demo-university-1');
+    const summary = page.locator('.summary');
+    await expect(summary.getByText(msg('en', 'admission.title'), { exact: true })).toBeVisible();
+    await expect(summary.getByText(msg('en', 'admission.open'))).toBeVisible();
+    await page.getByRole('link', { name: msg('en', 'university.tab.overview') }).click();
+    const city = page.locator('.city-facts');
+    await expect(city.getByRole('heading', { name: msg('en', 'city.title') })).toBeVisible();
+    await expect(city.getByText(msg('en', 'city.size.big'))).toBeVisible();
+    await expect(city.getByText(msg('en', 'city.turkmen.many'))).toBeVisible();
+    await expect(
+      city.getByRole('link', { name: msg('en', 'common.source') }).first(),
+    ).toHaveAttribute('href', /^https:\/\/example\.com\/demo\//);
+  });
+
+  test('program requirements list the SAT minimum', async ({ page }) => {
+    await page.goto('/en/programs/demo-u1-computer-engineering');
+    await expect(page.getByText(fill('en', 'requirements.sat', { score: '1,200' }))).toBeVisible();
+  });
+
+  test('a city with no facts says Not confirmed', async ({ page }) => {
+    await page.goto('/en/universities/demo-university-5?tab=overview');
+    const city = page.locator('.city-facts');
+    await expect(city.getByText(msg('en', 'common.notConfirmed'))).toHaveCount(5);
+    await expect(
+      page.locator('.summary').getByText(msg('en', 'common.notConfirmed')),
+    ).toBeVisible();
+  });
+});
+
 test.describe('Compare', () => {
   test("compares paths to a bachelor's side by side", async ({ page }) => {
     await page.goto('/en/search?level=bachelor');

@@ -32,10 +32,14 @@ import {
   PROGRAM_KEYS,
   pw,
   rankingPosition,
+  rowToCityFacts,
   scholarshipSummaryKeys,
   textRequest,
+  toCompetitiveness,
   toProvider,
   toSummary,
+  type CityFactsView,
+  type CompetitivenessView,
   UNIVERSITY_KEYS,
   type LocalText,
   type ProgramSummary,
@@ -48,6 +52,7 @@ import {
 } from './queries.ts';
 import {
   cityCosts,
+  cityFacts,
   countries,
   currencyRates,
   documentSteps,
@@ -130,6 +135,10 @@ export interface UniversityPage {
     /** R2 key of the header photo (/files/photos/…), or null. */
     photoKey: string | null;
   };
+  /** What its city is like (`city_facts`); unconfirmed facts are null. */
+  city: CityFactsView;
+  /** How hard admission is; null = not confirmed. */
+  competitiveness: CompetitivenessView | null;
   /** Its bachelor's programs, by name. */
   bachelors: ProgramListItem[];
   /** Its own foundation and language programs, then college pre-years that lead into its bachelor's. */
@@ -163,7 +172,7 @@ export async function getUniversityPage(
   if (!u) return null;
 
   // Promise.all, not db.batch: see getProgramWithPathways.
-  const [own, into, outOf, uniWide, linked] = await Promise.all([
+  const [own, into, outOf, uniWide, linked, facts] = await Promise.all([
     db
       .select(pick(programs, LIST_KEYS))
       .from(programs)
@@ -217,6 +226,11 @@ export async function getUniversityPage(
           eq(scholarships.published, true),
         ),
       ),
+    db
+      .select()
+      .from(cityFacts)
+      .where(and(eq(cityFacts.countryCode, u.countryCode), eq(cityFacts.city, u.city)))
+      .limit(1),
   ]);
 
   const self = { university: pick(u, UNIVERSITY_KEYS), college: null };
@@ -371,6 +385,8 @@ export async function getUniversityPage(
       type: u.type,
       website: u.website,
     },
+    city: rowToCityFacts(facts[0]),
+    competitiveness: toCompetitiveness(u),
     bachelors,
     preYears,
     scholarships: found,

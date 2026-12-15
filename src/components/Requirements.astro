@@ -3,6 +3,7 @@ import { getTranslations, type Lang, type MessageKey } from '../i18n';
 import type { ProgramRequirements } from '../lib/db/schema';
 import { DOCUMENTS } from '../lib/db/values';
 import { formatNumber } from '../lib/format';
+import { minimumLines } from '../lib/requirements';
 
 /** English test, other tests and documents for one program. Unknown is said, not guessed. */
 interface Props {
@@ -13,7 +14,12 @@ const { lang, requirements: r } = Astro.props;
 const t = getTranslations(lang);
 // Only documents we have words for; anything else in the data is left out, never shown raw.
 const documents = r.documents.filter((d) => (DOCUMENTS as readonly string[]).includes(d));
-const empty = r.ieltsMin === null && r.otherTests.length === 0 && documents.length === 0;
+const minimums = minimumLines(r);
+const empty =
+  r.ieltsMin === null &&
+  minimums.length === 0 &&
+  r.otherTests.length === 0 &&
+  documents.length === 0;
 ---
 
 {empty ? (
@@ -29,6 +35,9 @@ const empty = r.ieltsMin === null && r.otherTests.length === 0 && documents.leng
               ? t('requirements.noEnglishTest')
               : t('requirements.ielts', { score: formatNumber(lang, r.ieltsMin) })}
           </li>
+          {minimums.map((m) => (
+            <li>{t(`requirements.${m.test}`, { score: formatNumber(lang, m.min) })}</li>
+          ))}
           {r.otherTests.map((test) => (
             <li>
               {test.min === null

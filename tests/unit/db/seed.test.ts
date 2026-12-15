@@ -135,4 +135,24 @@ describe('loading the demo data', () => {
       .first<{ value: string }>();
     expect(setting?.value).toBe('2027-03-01');
   });
+
+  test('loading again clears tracker items that point at demo records', async () => {
+    await loadDemoData(t.db, data);
+    await t.d1
+      .prepare(
+        `insert into user (id, name, email) values ('seed-test', 'Seed test', 'seed@example.com')`,
+      )
+      .run();
+    await t.d1
+      .prepare(`insert into tracker_items (user_id, program_id) values ('seed-test', 101)`)
+      .run();
+    await t.d1
+      .prepare(`insert into tracker_items (user_id, scholarship_id) values ('seed-test', ?)`)
+      .bind(data.scholarships[0]?.id)
+      .run();
+    await loadDemoData(t.db, data);
+    expect(await count('tracker_items')).toBe(0);
+    // The student's account stays; only items pointing at the replaced records go.
+    expect(await count('user')).toBe(1);
+  });
 });

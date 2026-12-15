@@ -37,6 +37,7 @@ import type { ProgramFilters, UniversityFilters } from '../search/filters.ts';
 import type { Db } from './client.ts';
 import { toFtsQuery } from './search-index.ts';
 import {
+  type cityFacts,
   pathwayColleges,
   pathways,
   programs,
@@ -48,6 +49,9 @@ import {
   type ProgramRequirements,
 } from './schema.ts';
 import type {
+  CitySize,
+  Climate,
+  Competitiveness,
   Cover,
   Coverage,
   EntityType,
@@ -55,7 +59,10 @@ import type {
   MinistryStatus,
   ProgramLevel,
   ProviderType,
+  SafetyLevel,
+  StudentLife,
   TriState,
+  TurkmenPresence,
 } from './values.ts';
 
 export const PAGE_SIZE = 20;
@@ -170,6 +177,78 @@ export interface ScholarshipSummary {
   openToTurkmen: TriState;
   /** How it applies to the program: linked to it directly, or valid at its whole university. */
   via: 'program' | 'university';
+}
+
+/** A fact with its source and the date it was checked (city facts, admission level). */
+export interface Sourced<T> {
+  value: T;
+  sourceUrl: string;
+  lastChecked: string;
+}
+
+/** What a city is like; a fact nobody confirmed yet is null ("Not confirmed"). */
+export interface CityFactsView {
+  size: Sourced<CitySize> | null;
+  climate: Sourced<Climate> | null;
+  safety: Sourced<SafetyLevel> | null;
+  studentLife: Sourced<StudentLife> | null;
+  turkmenStudents: Sourced<TurkmenPresence> | null;
+}
+
+export const NO_CITY_FACTS: CityFactsView = {
+  size: null,
+  climate: null,
+  safety: null,
+  studentLife: null,
+  turkmenStudents: null,
+};
+
+/** How hard admission is, with what it's based on. */
+export interface CompetitivenessView {
+  level: Competitiveness;
+  basis: string;
+  sourceUrl: string;
+  lastChecked: string;
+}
+
+function sourced<T>(
+  value: T | null,
+  sourceUrl: string | null,
+  lastChecked: string | null,
+): Sourced<T> | null {
+  return value === null || sourceUrl === null || lastChecked === null
+    ? null
+    : { value, sourceUrl, lastChecked };
+}
+
+export function rowToCityFacts(
+  row: typeof cityFacts.$inferSelect | null | undefined,
+): CityFactsView {
+  if (!row) return NO_CITY_FACTS;
+  return {
+    size: sourced(row.size, row.sizeSourceUrl, row.sizeLastChecked),
+    climate: sourced(row.climate, row.climateSourceUrl, row.climateLastChecked),
+    safety: sourced(row.safety, row.safetySourceUrl, row.safetyLastChecked),
+    studentLife: sourced(row.studentLife, row.studentLifeSourceUrl, row.studentLifeLastChecked),
+    turkmenStudents: sourced(
+      row.turkmenStudents,
+      row.turkmenStudentsSourceUrl,
+      row.turkmenStudentsLastChecked,
+    ),
+  };
+}
+
+/** The four competitiveness columns of a university or program; null unless all are set. */
+export function toCompetitiveness(row: {
+  competitiveness: Competitiveness | null;
+  competitivenessBasis: string | null;
+  competitivenessSourceUrl: string | null;
+  competitivenessLastChecked: string | null;
+}): CompetitivenessView | null {
+  const { competitiveness: level, competitivenessBasis: basis } = row;
+  const { competitivenessSourceUrl: sourceUrl, competitivenessLastChecked: lastChecked } = row;
+  if (level === null || basis === null || sourceUrl === null || lastChecked === null) return null;
+  return { level, basis, sourceUrl, lastChecked };
 }
 
 export interface ProgramPage {
