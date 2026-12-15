@@ -112,7 +112,7 @@ export function firstYearKnownUsd(): SQL {
 }
 
 /** Visible bachelor's programs passing the coarse filters, Ministry-approved first. */
-export function matchCandidatesQuery(db: Db, f: CoarseFilters) {
+export function matchCandidatesQuery(db: Db, f: CoarseFilters, only?: SQL) {
   const country = sql`coalesce(${universities.countryCode}, ${pathwayColleges.countryCode})`;
   const languageYear = db
     .select({ one: sql`1` })
@@ -162,6 +162,7 @@ export function matchCandidatesQuery(db: Db, f: CoarseFilters) {
         f.countries.length > 0 ? inArray(country, f.countries) : undefined,
         f.fields.length > 0 ? inArray(programs.field, f.fields) : undefined,
         language,
+        only,
       ),
     )
     .orderBy(desc(sql`coalesce(${universities.ministryStatus} = 'approved', 0)`), asc(programs.id))
@@ -235,8 +236,9 @@ async function queryCandidates(
   db: Db,
   f: CoarseFilters,
   { lang, today }: { lang: Lang; today: string },
+  only?: SQL,
 ): Promise<MatchCandidate[]> {
-  const rows = await matchCandidatesQuery(db, f);
+  const rows = await matchCandidatesQuery(db, f, only);
   if (rows.length === 0) return [];
   const countryOf = (r: (typeof rows)[number]) =>
     r.university?.countryCode ?? r.college?.countryCode ?? '';
@@ -302,6 +304,24 @@ async function queryCandidates(
         })),
     };
   });
+}
+
+/**
+ * The bachelor's programs of one record (a program by id, or all of a
+ * university's), with no coarse filters, for "Does this fit me?". Not cached:
+ * it is a handful of rows, read by primary key and index.
+ */
+export function loadRecordCandidates(
+  db: Db,
+  scope: { programId: number } | { universityId: number },
+  opts: { lang: Lang; today: string },
+): Promise<MatchCandidate[]> {
+  const none: CoarseFilters = { countries: [], fields: [], languages: [], otherLanguages: false };
+  const only =
+    'programId' in scope
+      ? eq(programs.id, scope.programId)
+      : eq(programs.universityId, scope.universityId);
+  return queryCandidates(db, none, opts, only);
 }
 
 /** Candidates, from the cache when one is given (keyed by data version, language, filters and day). */

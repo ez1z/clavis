@@ -1,0 +1,64 @@
+---
+/**
+ * The AI review button for a page: the AiReview island, with every string
+ * worked out on the server. Identical for every visitor, so it can sit on
+ * cached pages: no per-user state here (the island changes its label in the
+ * browser). Renders nothing when AI is off (no key and no local fake).
+ */
+import { env } from 'cloudflare:workers';
+import { getTranslations, type Lang } from '../i18n';
+import AiReview, { type AiReviewProps } from '../islands/AiReview';
+import { aiEnabled } from '../lib/ai/gemini';
+
+interface Props {
+  lang: Lang;
+  kind: AiReviewProps['kind'];
+  variant: AiReviewProps['variant'];
+  target?: AiReviewProps['target'];
+  /** Where the no-JavaScript page's Back link goes (a path on this site). */
+  back: string;
+}
+const { lang, kind, variant, target = null, back } = Astro.props;
+const t = getTranslations(lang);
+const enabled = aiEnabled(env as unknown as Parameters<typeof aiEnabled>[0]);
+const strings = {
+  tag: t('ai.tag'),
+  fitButton: t('ai.fit.button'),
+  summaryButton: t('ai.summary.button'),
+  reviewButton: t('ai.review.button'),
+  nextButton: t('ai.next.button'),
+  reviewTitle: t('ai.review.title'),
+  reviewHint: t('ai.review.hint'),
+  nextTitle: t('ai.next.title'),
+  nextHint: t('ai.next.hint'),
+  titles: {
+    match_review: t('ai.review.title'),
+    record_fit: t('ai.fit.title'),
+    record_summary: t('ai.summary.title'),
+    tracker_next: t('ai.next.title'),
+  },
+  points: t('ai.points'),
+  warnings: t('ai.warnings'),
+  steps: t('ai.steps'),
+  loading: t('ai.loading'),
+  footer: t('ai.footer'),
+  errorTitle: t('ai.error.title'),
+  errorText: t('ai.error.text'),
+  limitTitle: t('ai.limit.title'),
+  limitText: t('ai.limit.text'),
+  offText: t('ai.off.text'),
+  again: t('ai.again'),
+};
+---
+
+{enabled && (
+  <AiReview
+    client:visible
+    lang={lang}
+    kind={kind}
+    variant={variant}
+    target={target}
+    back={back}
+    strings={strings}
+  />
+)}

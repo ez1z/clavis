@@ -1,6 +1,7 @@
 ---
 import ThreadList from '../../../components/ThreadList.astro';
 import { threadsTagged } from '../../../lib/discussions';
+import AiBox from '../../../components/AiBox.astro';
 import Breadcrumb from '../../../components/Breadcrumb.astro';
 import CapFlag from '../../../components/CapFlag.astro';
 import CompareToggle from '../../../components/CompareToggle.astro';
@@ -189,6 +190,14 @@ const pathLabel = (path: PathOption) => {
           </p>
         ))}
       </SummaryBox>
+      <AiBox
+        slot="side"
+        lang={lang}
+        kind="record"
+        variant="record"
+        target={{ type: 'program', slug: p.slug }}
+        back={`${Astro.url.pathname}${Astro.url.search}`}
+      />
 
       <section aria-labelledby="path-title" class="card path-card">
         <h2 id="path-title" class="section-title">

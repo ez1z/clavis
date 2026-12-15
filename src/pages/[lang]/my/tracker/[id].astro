@@ -6,6 +6,7 @@
  * Each form returns to its own anchor so the page doesn't jump to the top.
  */
 import '../../../../styles/tracker.css';
+import AiBox from '../../../../components/AiBox.astro';
 import Breadcrumb from '../../../../components/Breadcrumb.astro';
 import PathSteps from '../../../../components/PathSteps.astro';
 import Text from '../../../../components/Text.astro';
@@ -91,6 +92,14 @@ const typeLabel = item
               : t('tracker.error.generic')}
         </p>
       )}
+
+      <AiBox
+        lang={lang}
+        kind="tracker_next"
+        variant="next"
+        target={{ trackerId: item.id }}
+        back={here}
+      />
 
       <section id="stage" class="card block" aria-labelledby="stage-title">
         <h3 id="stage-title" class="section-title">
