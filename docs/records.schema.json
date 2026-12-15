@@ -160,6 +160,35 @@
             },
             "additionalProperties": false
           },
+          "admission": {
+            "description": "How hard admission is, only from a published source. Leave out when not confirmed: rankings alone are not a source.",
+            "type": "object",
+            "properties": {
+              "level": {
+                "type": "string",
+                "enum": ["open", "competitive", "very_competitive"]
+              },
+              "basis": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "What the level rests on, e.g. \"Acceptance rate 9%\"."
+              },
+              "source_url": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https?:\\/\\/\\S+$",
+                "description": "The page the basis is published on."
+              },
+              "last_checked": {
+                "description": "Defaults to the import day.",
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            },
+            "required": ["level", "basis", "source_url"],
+            "additionalProperties": false
+          },
           "source_url": {
             "description": "The official page the facts were checked on. Needed before an admin can publish.",
             "anyOf": [
@@ -419,6 +448,56 @@
                   }
                 ]
               },
+              "toefl_min": {
+                "description": "TOEFL iBT.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 120
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "duolingo_min": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 160
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sat_min": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 400,
+                    "maximum": 1600
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "grade_min": {
+                "description": "School grade average on the 5-point scale of Turkmenistan.",
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 2,
+                    "maximum": 5
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "other_tests": {
                 "maxItems": 10,
                 "type": "array",
@@ -467,6 +546,35 @@
                 }
               }
             },
+            "additionalProperties": false
+          },
+          "admission": {
+            "description": "Only when this program is harder (or easier) to get into than the university's level.",
+            "type": "object",
+            "properties": {
+              "level": {
+                "type": "string",
+                "enum": ["open", "competitive", "very_competitive"]
+              },
+              "basis": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "What the level rests on, e.g. \"Acceptance rate 9%\"."
+              },
+              "source_url": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https?:\\/\\/\\S+$",
+                "description": "The page the basis is published on."
+              },
+              "last_checked": {
+                "description": "Defaults to the import day.",
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            },
+            "required": ["level", "basis", "source_url"],
             "additionalProperties": false
           },
           "source_url": {
@@ -731,6 +839,141 @@
           }
         },
         "required": ["slug", "name", "provider", "country", "coverage"],
+        "additionalProperties": false
+      }
+    },
+    "city_facts": {
+      "default": [],
+      "description": "What cities are like. Only cities with no facts in Clavis yet; each fact is shown with its source on the university pages in that city.",
+      "maxItems": 2000,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2 code of a country already in Clavis, e.g. \"TR\"."
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Spelled exactly as on the universities in that city."
+          },
+          "size": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": ["big", "city", "small_town"]
+              },
+              "source_url": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https?:\\/\\/\\S+$",
+                "description": "A full http(s) address."
+              },
+              "last_checked": {
+                "description": "Defaults to the import day.",
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            },
+            "required": ["value", "source_url"],
+            "additionalProperties": false
+          },
+          "climate": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": ["cold_winters", "mild", "hot"]
+              },
+              "source_url": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https?:\\/\\/\\S+$",
+                "description": "A full http(s) address."
+              },
+              "last_checked": {
+                "description": "Defaults to the import day.",
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            },
+            "required": ["value", "source_url"],
+            "additionalProperties": false
+          },
+          "safety": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": ["lower_concern", "medium", "higher_concern"]
+              },
+              "source_url": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https?:\\/\\/\\S+$",
+                "description": "A full http(s) address."
+              },
+              "last_checked": {
+                "description": "Defaults to the import day.",
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            },
+            "required": ["value", "source_url"],
+            "additionalProperties": false
+          },
+          "student_life": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": ["lively", "some", "quiet"]
+              },
+              "source_url": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https?:\\/\\/\\S+$",
+                "description": "A full http(s) address."
+              },
+              "last_checked": {
+                "description": "Defaults to the import day.",
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            },
+            "required": ["value", "source_url"],
+            "additionalProperties": false
+          },
+          "turkmen_students": {
+            "description": "How many students from Turkmenistan study there. Leave out when no source says.",
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": ["many", "some", "few"]
+              },
+              "source_url": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https?:\\/\\/\\S+$",
+                "description": "A full http(s) address."
+              },
+              "last_checked": {
+                "description": "Defaults to the import day.",
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            },
+            "required": ["value", "source_url"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["country", "city"],
         "additionalProperties": false
       }
     }

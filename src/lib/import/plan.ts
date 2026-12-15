@@ -15,6 +15,7 @@ import { sqlValue } from '../backup.ts';
 import type { ProgramLevel } from '../db/values.ts';
 import {
   recordsFile,
+  type CityFactsRecord,
   type CollegeRecord,
   type ProgramRecord,
   type RecordsFile,
@@ -22,7 +23,8 @@ import {
   type UniversityRecord,
 } from './records.ts';
 
-export type ImportType = 'university' | 'college' | 'program' | 'pathway' | 'scholarship';
+export type ImportType =
+  'university' | 'college' | 'program' | 'pathway' | 'scholarship' | 'city_facts';
 
 /** What the target database already holds. `null` = unknown (writing a file for another database). */
 export interface ImportTarget {
@@ -34,6 +36,8 @@ export interface ImportTarget {
   scholarships: Set<string>;
   /** `from-slug>to-slug` */
   pathways: Set<string>;
+  /** `CC/City` of cities that have facts */
+  cityFacts: Set<string>;
 }
 
 export interface ImportReport {
@@ -49,7 +53,9 @@ export interface ImportPlan {
   statements: string[];
 }
 
-const TABLE: Record<Exclude<ImportType, 'pathway'>, string> = {
+type RecordImportType = Exclude<ImportType, 'pathway' | 'city_facts'>;
+
+const TABLE: Record<RecordImportType, string> = {
   university: 'universities',
   college: 'pathway_colleges',
   program: 'programs',
@@ -57,9 +63,9 @@ const TABLE: Record<Exclude<ImportType, 'pathway'>, string> = {
 };
 
 const v = sqlValue;
-const idOf = (type: Exclude<ImportType, 'pathway'>, slug: string) =>
+const idOf = (type: RecordImportType, slug: string) =>
   `(SELECT id FROM ${TABLE[type]} WHERE slug = ${v(slug)})`;
-const textIdOf = (type: Exclude<ImportType, 'pathway'>, slug: string) =>
+const textIdOf = (type: RecordImportType, slug: string) =>
   `(SELECT CAST(id AS TEXT) FROM ${TABLE[type]} WHERE slug = ${v(slug)})`;
 
 function insert(table: string, row: Record<string, string>): string {
@@ -67,7 +73,7 @@ function insert(table: string, row: Record<string, string>): string {
 }
 
 function translationRows(
-  type: Exclude<ImportType, 'pathway'>,
+  type: RecordImportType,
   slug: string,
   field: string,
   values: { tk?: string | string[] | undefined; ru?: string | string[] | undefined } | undefined,
@@ -98,6 +104,39 @@ function auditRow(type: ImportType, entityId: string, source: string | undefined
     entity_id: entityId,
     diff: v(JSON.stringify({ file, ...(source ? { source } : {}) })),
   });
+}
+
+/** The admission level columns: all four, or all NULL. */
+const admissionColumns = (
+  a:
+    | { level: string; basis: string; source_url: string; last_checked?: string | undefined }
+    | undefined,
+  today: string,
+) => ({
+  competitiveness: v(a?.level ?? null),
+  competitiveness_basis: v(a?.basis ?? null),
+  competitiveness_source_url: v(a?.source_url ?? null),
+  competitiveness_last_checked: v(a ? (a.last_checked ?? today) : null),
+});
+
+const CITY_FACT_COLUMNS = [
+  'size',
+  'climate',
+  'safety',
+  'student_life',
+  'turkmen_students',
+] as const;
+
+function cityFactsSql(c: CityFactsRecord, today: string): string {
+  const row: Record<string, string> = { country_code: v(c.country), city: v(c.city) };
+  for (const name of CITY_FACT_COLUMNS) {
+    const f = c[name];
+    row[name] = v(f?.value ?? null);
+    row[`${name}_source_url`] = v(f?.source_url ?? null);
+    row[`${name}_last_checked`] = v(f ? (f.last_checked ?? today) : null);
+  }
+  // A --sql file may meet a city that got facts since: it never changes them.
+  return insert('city_facts', row).replace('INSERT INTO', 'INSERT OR IGNORE INTO');
 }
 
 const facts = (
@@ -147,7 +186,7 @@ export function planImport(
     program: new Map<string, ProgramLevel>(),
     scholarship: new Set<string>(),
   };
-  const existing = (type: Exclude<ImportType, 'pathway'>, slug: string): boolean => {
+  const existing = (type: RecordImportType, slug: string): boolean => {
     if (!target) return false;
     if (type === 'program') return target.programs.has(slug);
     return (
@@ -160,7 +199,7 @@ export function planImport(
   };
 
   function claim<T extends { slug: string }>(
-    type: Exclude<ImportType, 'pathway'>,
+    type: RecordImportType,
     list: T[],
     group: string,
   ): T[] {
@@ -180,6 +219,25 @@ export function planImport(
     });
     return kept;
   }
+
+  const cityKeys = new Set<string>();
+  const cityFacts = data.city_facts.filter((c, i) => {
+    const key = `${c.country}/${c.city}`;
+    if (cityKeys.has(key)) {
+      problem(`city_facts[${i}].city`, `"${key}" appears twice in this file`);
+      return false;
+    }
+    cityKeys.add(key);
+    if (target?.cityFacts.has(key)) {
+      report.skipped.push({ type: 'city_facts', key, reason: 'exists' });
+      return false;
+    }
+    if (CITY_FACT_COLUMNS.every((name) => c[name] === undefined)) {
+      problem(`city_facts[${i}]`, 'give at least one fact');
+      return false;
+    }
+    return true;
+  });
 
   const universities = claim('university', data.universities, 'universities');
   const colleges = claim('college', data.colleges, 'colleges');
@@ -288,6 +346,10 @@ export function planImport(
     });
   });
 
+  cityFacts.forEach((c) =>
+    checkCountry(`city_facts[${data.city_facts.indexOf(c)}].country`, c.country),
+  );
+
   if (report.problems.length > 0) {
     report.skipped = [];
     report.assumed = [];
@@ -295,7 +357,7 @@ export function planImport(
   }
 
   const statements: string[] = [];
-  const add = (type: Exclude<ImportType, 'pathway'>, slug: string, rows: string[]) => {
+  const add = (type: RecordImportType, slug: string, rows: string[]) => {
     statements.push(...rows, auditRow(type, textIdOf(type, slug), data.source, file));
   };
 
@@ -318,6 +380,12 @@ export function planImport(
     );
   }
   for (const s of scholarships) add('scholarship', s.slug, scholarshipSql(s, today));
+  for (const c of cityFacts) {
+    statements.push(
+      cityFactsSql(c, today),
+      auditRow('city_facts', v(`${c.country}/${c.city}`), data.source, file),
+    );
+  }
 
   report.created = [
     ...universities.map((r) => ({ type: 'university' as const, key: r.slug })),
@@ -325,6 +393,7 @@ export function planImport(
     ...programs.map((r) => ({ type: 'program' as const, key: r.slug })),
     ...pathways.map((r) => ({ type: 'pathway' as const, key: `${r.from}>${r.to}` })),
     ...scholarships.map((r) => ({ type: 'scholarship' as const, key: r.slug })),
+    ...cityFacts.map((r) => ({ type: 'city_facts' as const, key: `${r.country}/${r.city}` })),
   ];
   return { report, statements };
 }
@@ -344,6 +413,7 @@ function universitySql(u: UniversityRecord, today: string): string[] {
       ranking_the: v(u.rankings?.the ?? null),
       ranking_arwu: v(u.rankings?.arwu ?? null),
       ranking_moscow: v(u.rankings?.moscow ?? null),
+      ...admissionColumns(u.admission, today),
       ...facts(u, today),
     }),
     ...translationRows('university', u.slug, 'name', u.name),
@@ -379,6 +449,10 @@ function tuitionUsdSql(p: ProgramRecord): string {
 function programSql(p: ProgramRecord, today: string): string[] {
   const requirements = {
     ieltsMin: p.requirements?.ielts_min ?? null,
+    toeflMin: p.requirements?.toefl_min ?? null,
+    duolingoMin: p.requirements?.duolingo_min ?? null,
+    satMin: p.requirements?.sat_min ?? null,
+    gradeMin5: p.requirements?.grade_min ?? null,
     otherTests: (p.requirements?.other_tests ?? []).map((t) => ({
       name: t.name,
       min: t.min ?? null,
@@ -403,6 +477,7 @@ function programSql(p: ProgramRecord, today: string): string[] {
       requirements: v(JSON.stringify(requirements)),
       application_deadline: v(p.application_deadline ?? null),
       pre_year_required: v(p.level === 'bachelor' ? (p.pre_year_required ?? 'unknown') : null),
+      ...admissionColumns(p.admission, today),
       ...facts(p, today),
     }),
     ...translationRows('program', p.slug, 'name', p.name),
@@ -448,19 +523,19 @@ function scholarshipSql(s: ScholarshipRecord, today: string): string[] {
 
 /** What the local database holds, for planImport. */
 export async function loadImportTarget(d1: D1Database): Promise<ImportTarget> {
-  const [countries, universities, colleges, programs, scholarships, pathways] = await d1.batch<
-    Record<string, string>
-  >([
-    d1.prepare('SELECT code AS k FROM countries'),
-    d1.prepare('SELECT slug AS k FROM universities'),
-    d1.prepare('SELECT slug AS k FROM pathway_colleges'),
-    d1.prepare('SELECT slug AS k, level FROM programs'),
-    d1.prepare('SELECT slug AS k FROM scholarships'),
-    d1.prepare(
-      `SELECT f.slug || '>' || t.slug AS k FROM pathways p
+  const [countries, universities, colleges, programs, scholarships, pathways, cityFacts] =
+    await d1.batch<Record<string, string>>([
+      d1.prepare('SELECT code AS k FROM countries'),
+      d1.prepare('SELECT slug AS k FROM universities'),
+      d1.prepare('SELECT slug AS k FROM pathway_colleges'),
+      d1.prepare('SELECT slug AS k, level FROM programs'),
+      d1.prepare('SELECT slug AS k FROM scholarships'),
+      d1.prepare(
+        `SELECT f.slug || '>' || t.slug AS k FROM pathways p
        JOIN programs f ON f.id = p.from_program_id JOIN programs t ON t.id = p.to_program_id`,
-    ),
-  ]);
+      ),
+      d1.prepare(`SELECT country_code || '/' || city AS k FROM city_facts`),
+    ]);
   const keys = (r: D1Result<Record<string, string>> | undefined) =>
     new Set((r?.results ?? []).map((row) => String(row['k'])));
   return {
@@ -472,6 +547,7 @@ export async function loadImportTarget(d1: D1Database): Promise<ImportTarget> {
     ),
     scholarships: keys(scholarships),
     pathways: keys(pathways),
+    cityFacts: keys(cityFacts),
   };
 }
 

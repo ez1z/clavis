@@ -20,7 +20,7 @@ import {
   type DocumentCode,
 } from '../../db/values.ts';
 import { formatMonth, isCurrencyCode, tuitionToUsd } from '../../format.ts';
-import { getTranslations } from '../../../i18n/index.ts';
+import { getTranslations, type MessageKey } from '../../../i18n/index.ts';
 import { auditInsert, diffOf } from '../audit.ts';
 import { providerOptions } from '../choices.ts';
 import {
@@ -48,9 +48,24 @@ import {
   type RecordType,
 } from '../record-type.ts';
 import { deleteTexts, readTexts, textStatements } from '../texts.ts';
-import { otherTestsText, parseOtherTests } from '../../requirements.ts';
+import { otherTestsText, parseOtherTests, withMinimums } from '../../requirements.ts';
+import {
+  COMPETITIVENESS_FIELDS,
+  competitivenessColumns,
+  competitivenessValues,
+  readCompetitiveness,
+} from '../competitiveness.ts';
+import { admissionSection } from './universities.ts';
 
 type Level = (typeof PROGRAM_LEVELS)[number];
+
+/** Test and grade minimums: form name, label, range and step (whole numbers or decimals). */
+const MINIMUMS = [
+  ['toefl_min', 'admin.field.toeflMin', 0, 120, '1'],
+  ['duolingo_min', 'admin.field.duolingoMin', 10, 160, '1'],
+  ['sat_min', 'admin.field.satMin', 400, 1600, '1'],
+  ['grade_min', 'admin.field.gradeMin', 2, 5, '0.1'],
+] as const satisfies readonly (readonly [string, MessageKey, number, number, string])[];
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 export { otherTestsText, parseOtherTests };
@@ -128,8 +143,16 @@ export const programsAdmin: RecordType = {
       application_deadline: '',
       pre_year_required: 'unknown',
       ielts_min: '',
+      toefl_min: '',
+      duolingo_min: '',
+      sat_min: '',
+      grade_min: '',
       other_tests: { en: '', tk: '', ru: '' },
       documents: [],
+      competitiveness: '',
+      competitiveness_basis: '',
+      competitiveness_source_url: '',
+      competitiveness_last_checked: '',
       source_url: '',
       last_checked: today,
       published: false,
@@ -140,6 +163,8 @@ export const programsAdmin: RecordType = {
     const [p] = await db.select().from(programs).where(eq(programs.id, id)).limit(1);
     if (!p) return null;
     const texts = await readTexts(db, 'program', id, ['name', 'other_tests']);
+    const r = withMinimums(p.requirements);
+    const num = (n: number | null) => (n === null ? '' : String(n));
     return {
       name: { en: p.name, ...(texts['name'] ?? { tk: '', ru: '' }) },
       slug: p.slug,
@@ -154,12 +179,17 @@ export const programsAdmin: RecordType = {
       intakes: p.intakes.map(String),
       application_deadline: p.applicationDeadline ?? '',
       pre_year_required: p.preYearRequired ?? '',
-      ielts_min: p.requirements.ieltsMin === null ? '' : String(p.requirements.ieltsMin),
+      ielts_min: num(r.ieltsMin),
+      toefl_min: num(r.toeflMin),
+      duolingo_min: num(r.duolingoMin),
+      sat_min: num(r.satMin),
+      grade_min: num(r.gradeMin5),
       other_tests: {
         en: otherTestsText(p.requirements.otherTests),
         ...(texts['other_tests'] ?? { tk: '', ru: '' }),
       },
       documents: [...p.requirements.documents],
+      ...competitivenessValues(p),
       source_url: p.sourceUrl ?? '',
       last_checked: p.lastChecked,
       published: p.published,
@@ -274,6 +304,14 @@ export const programsAdmin: RecordType = {
             min: 0,
             max: 9,
           },
+          ...MINIMUMS.map(([name, label, min, max, step]) => ({
+            kind: 'number' as const,
+            name,
+            label,
+            min,
+            max,
+            step,
+          })),
           {
             kind: 'translated',
             name: 'other_tests',
@@ -290,6 +328,7 @@ export const programsAdmin: RecordType = {
           },
         ],
       },
+      admissionSection(t, 'admin.hint.programCompetitiveness'),
       {
         legend: 'admin.section.record',
         fields: [
@@ -335,7 +374,19 @@ export const programsAdmin: RecordType = {
       last_checked: lastCheckedOnSave(form, today),
       published: flag(form, 'published'),
     };
-    const values: FormValues = { name, other_tests: otherTestsIn, ...v };
+    const minimumText: Record<string, string> = Object.fromEntries(
+      MINIMUMS.map(([n]) => [n, text(form, n)]),
+    );
+    const admissionText: Record<string, string> = Object.fromEntries(
+      COMPETITIVENESS_FIELDS.map((n) => [n, text(form, n)]),
+    );
+    const values: FormValues = {
+      name,
+      other_tests: otherTestsIn,
+      ...v,
+      ...minimumText,
+      ...admissionText,
+    };
     const errors: FormErrors = {};
     checkPublicRecord(
       {
@@ -381,6 +432,15 @@ export const programsAdmin: RecordType = {
     }
     const ielts = optionalNumber(v.ielts_min, 0, 9);
     if (ielts === undefined) errors['ielts_min'] = { key: 'admin.error.number' };
+    const minimum: Record<string, number | null> = {};
+    for (const [name, , min, max, step] of MINIMUMS) {
+      const raw = minimumText[name] ?? '';
+      const value = step === '1' ? optionalInt(raw, min, max) : optionalNumber(raw, min, max);
+      if (value === undefined) errors[name] = { key: 'admin.error.number' };
+      else minimum[name] = value;
+    }
+    const admission = readCompetitiveness(admissionText, today);
+    for (const [key, message] of Object.entries(admission.errors)) errors[key] = { key: message };
     const documents = v.documents.filter((d): d is DocumentCode =>
       (DOCUMENTS as readonly string[]).includes(d),
     );
@@ -440,16 +500,16 @@ export const programsAdmin: RecordType = {
           intakes: [...new Set(intakes)].sort((a, b) => a - b),
           requirements: {
             ieltsMin: ielts ?? null,
-            // The four minimums get their own fields in the admin form (plan Task 3).
-            toeflMin: null,
-            duolingoMin: null,
-            satMin: null,
-            gradeMin5: null,
+            toeflMin: minimum['toefl_min'] ?? null,
+            duolingoMin: minimum['duolingo_min'] ?? null,
+            satMin: minimum['sat_min'] ?? null,
+            gradeMin5: minimum['grade_min'] ?? null,
             otherTests,
             documents,
           },
           applicationDeadline: v.application_deadline || null,
           preYearRequired: (v.pre_year_required || null) as (typeof TRI_STATES)[number] | null,
+          ...competitivenessColumns(admission.value),
           sourceUrl: v.source_url || null,
           lastChecked: v.last_checked,
           published: v.published,

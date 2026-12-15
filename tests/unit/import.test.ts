@@ -80,7 +80,11 @@ describe('planImport', () => {
     });
     expect(JSON.parse(String(program?.['requirements']))).toEqual({
       ieltsMin: 6,
-      otherTests: [{ name: 'SAT', min: '1100' }],
+      toeflMin: null,
+      duolingoMin: null,
+      satMin: 1100,
+      gradeMin5: 4,
+      otherTests: [],
       documents: ['passport', 'school_certificate', 'transcript', 'motivation_letter'],
     });
 
@@ -199,6 +203,168 @@ describe('planImport', () => {
         tuition_per_year_usd: 9000,
       },
     ]);
+  });
+
+  it('imports admission levels and test minimums', async () => {
+    const admission = {
+      level: 'very_competitive',
+      basis: 'Acceptance rate 8%',
+      source_url: 'https://example.org/admission',
+    };
+    const plan = planImport(
+      minimal({
+        universities: [
+          {
+            slug: 'import-admission-u',
+            name: { en: 'Import Admission University' },
+            country: 'TR',
+            city: 'Bursa',
+            admission,
+          },
+        ],
+        programs: [
+          {
+            slug: 'import-admission-p',
+            name: { en: 'Import Admission Program' },
+            university: 'import-admission-u',
+            level: 'bachelor',
+            language_of_study: 'en',
+            duration_years: 4,
+            admission: { ...admission, level: 'competitive', last_checked: '2026-11-01' },
+            requirements: {
+              ielts_min: 6,
+              toefl_min: 80,
+              duolingo_min: 110,
+              sat_min: 1200,
+              grade_min: 4.5,
+            },
+          },
+        ],
+      }),
+      await loadImportTarget(t.d1),
+      { today: TODAY },
+    );
+    expect(plan.report.problems).toEqual([]);
+    await run(plan.statements);
+    const u = await t.d1
+      .prepare(
+        `SELECT competitiveness, competitiveness_basis, competitiveness_source_url,
+                competitiveness_last_checked FROM universities WHERE slug = 'import-admission-u'`,
+      )
+      .first();
+    expect(u).toEqual({
+      competitiveness: 'very_competitive',
+      competitiveness_basis: 'Acceptance rate 8%',
+      competitiveness_source_url: 'https://example.org/admission',
+      competitiveness_last_checked: TODAY,
+    });
+    const p = await t.d1
+      .prepare(
+        `SELECT competitiveness, competitiveness_last_checked, requirements FROM programs
+         WHERE slug = 'import-admission-p'`,
+      )
+      .first<{
+        competitiveness: string;
+        competitiveness_last_checked: string;
+        requirements: string;
+      }>();
+    expect(p?.competitiveness).toBe('competitive');
+    expect(p?.competitiveness_last_checked).toBe('2026-11-01');
+    expect(JSON.parse(p?.requirements ?? '{}')).toMatchObject({
+      ieltsMin: 6,
+      toeflMin: 80,
+      duolingoMin: 110,
+      satMin: 1200,
+      gradeMin5: 4.5,
+    });
+  });
+
+  it('refuses an admission level without its basis and source', () => {
+    const plan = planImport(
+      minimal({
+        universities: [
+          {
+            slug: 'import-admission-bad',
+            name: { en: 'Bad' },
+            country: 'TR',
+            city: 'Bursa',
+            admission: { level: 'open' },
+          },
+        ],
+      }),
+      null,
+      { today: TODAY },
+    );
+    expect(plan.report.problems.map((p) => p.path)).toEqual(
+      expect.arrayContaining([
+        'universities[0].admission.basis',
+        'universities[0].admission.source_url',
+      ]),
+    );
+  });
+
+  it('imports city facts, each with its own source', async () => {
+    const plan = planImport(
+      minimal({
+        city_facts: [
+          {
+            country: 'TR',
+            city: 'Bursa',
+            size: { value: 'big', source_url: 'https://example.org/bursa' },
+            turkmen_students: {
+              value: 'some',
+              source_url: 'https://example.org/bursa-students',
+              last_checked: '2026-10-10',
+            },
+          },
+        ],
+      }),
+      await loadImportTarget(t.d1),
+      { today: TODAY },
+    );
+    expect(plan.report.problems).toEqual([]);
+    expect(plan.report.created).toContainEqual({ type: 'city_facts', key: 'TR/Bursa' });
+    await run(plan.statements);
+    const row = await t.d1
+      .prepare(`SELECT * FROM city_facts WHERE country_code = 'TR' AND city = 'Bursa'`)
+      .first();
+    expect(row).toMatchObject({
+      size: 'big',
+      size_source_url: 'https://example.org/bursa',
+      size_last_checked: TODAY,
+      climate: null,
+      turkmen_students: 'some',
+      turkmen_students_last_checked: '2026-10-10',
+    });
+  });
+
+  it('rejects a city fact without a source, and a city that already has facts', async () => {
+    const bad = planImport(
+      minimal({ city_facts: [{ country: 'TR', city: 'Bursa', safety: { value: 'medium' } }] }),
+      null,
+      { today: TODAY },
+    );
+    expect(bad.report.problems.map((p) => p.path)).toEqual(['city_facts[0].safety.source_url']);
+    // Istanbul has facts in the demo seed: an import never changes them.
+    const existing = planImport(
+      minimal({
+        city_facts: [
+          {
+            country: 'TR',
+            city: 'Istanbul',
+            safety: { value: 'medium', source_url: 'https://example.org/i' },
+          },
+        ],
+      }),
+      await loadImportTarget(t.d1),
+      { today: TODAY },
+    );
+    expect(existing.report.skipped).toContainEqual({
+      type: 'city_facts',
+      key: 'TR/Istanbul',
+      reason: 'exists',
+    });
+    expect(existing.statements).toEqual([]);
   });
 
   it('reports every problem and writes nothing', async () => {

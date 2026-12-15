@@ -11,6 +11,7 @@ import { getTranslations } from '../../i18n';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { afterAdminWrite } from '../../lib/admin/after-save';
 import { auditInsert } from '../../lib/admin/audit';
+import { CITY_FACTS, readCityFacts } from '../../lib/admin/city-facts';
 import { text } from '../../lib/admin/form';
 import { requireAdmin } from '../../lib/admin/guard';
 import {
@@ -20,7 +21,8 @@ import {
 } from '../../lib/admin/living-costs';
 import { runBatch } from '../../lib/admin/record-type';
 import { loadTexts } from '../../lib/db/queries';
-import { cityCosts, pathwayColleges, universities } from '../../lib/db/schema';
+import { cityCosts, cityFacts, pathwayColleges, universities } from '../../lib/db/schema';
+import type { MessageKey } from '../../i18n';
 import { getDb, today } from '../../lib/server';
 
 export const prerender = false;
@@ -35,7 +37,7 @@ const keyOf = (country: string, city: string) => `${country}/${city}`;
 const anchorOf = (country: string, city: string) =>
   `${country}-${city.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
-const [uniCities, collegeCities, costRows] = await Promise.all([
+const [uniCities, collegeCities, costRows, factRows] = await Promise.all([
   db
     .selectDistinct({ country: universities.countryCode, city: universities.city })
     .from(universities),
@@ -43,6 +45,7 @@ const [uniCities, collegeCities, costRows] = await Promise.all([
     .selectDistinct({ country: pathwayColleges.countryCode, city: pathwayColleges.city })
     .from(pathwayColleges),
   db.select().from(cityCosts).orderBy(asc(cityCosts.countryCode), asc(cityCosts.city)),
+  db.select().from(cityFacts),
 ]);
 const cities = new Map<string, { country: string; city: string }>();
 for (const c of [
@@ -56,15 +59,67 @@ const rows = [...cities.values()].sort(
 );
 const costOf = (country: string, city: string) =>
   costRows.find((r) => r.countryCode === country && r.city === city);
+const factsOf = (country: string, city: string) =>
+  factRows.find((r) => r.countryCode === country && r.city === city);
 
 let errorsFor: string | null = null;
 let errors: LivingCostErrors = {};
 let posted: LivingCostValues | null = null;
 let formError = false;
+// City facts form (a second form per city): its own errors and posted values.
+let factErrorsFor: string | null = null;
+let factErrors: Record<string, MessageKey> = {};
+let factsPosted: Record<string, string> | null = null;
+const FACT_NAMES = CITY_FACTS.flatMap((f) => [
+  f.name,
+  `${f.name}_source_url`,
+  `${f.name}_last_checked`,
+]);
 
-if (Astro.request.method === 'POST') {
+const form = Astro.request.method === 'POST' ? await Astro.request.formData() : null;
+if (form && text(form, 'form') === 'facts') {
   const limit = await env.WRITE_LIMITER.limit({ key: `write:${adminId}` });
-  const form = await Astro.request.formData();
+  const country = text(form, 'country');
+  const city = text(form, 'city');
+  const key = keyOf(country, city);
+  factErrorsFor = key;
+  if (!limit.success || !cities.has(key)) formError = true;
+  factsPosted = Object.fromEntries(FACT_NAMES.map((n) => [n, text(form, n)]));
+  const read = readCityFacts(factsPosted, today());
+  factErrors = read.errors;
+  if (!formError && Object.keys(factErrors).length === 0) {
+    const before = factsOf(country, city) ?? null;
+    const empty = CITY_FACTS.every((f) => read.row[f.column] === null);
+    await runBatch(db, [
+      empty
+        ? db
+            .delete(cityFacts)
+            .where(and(eq(cityFacts.countryCode, country), eq(cityFacts.city, city)))
+        : db
+            .insert(cityFacts)
+            .values({ countryCode: country, city, ...read.row })
+            .onConflictDoUpdate({ target: [cityFacts.countryCode, cityFacts.city], set: read.row }),
+      auditInsert(db, {
+        adminId,
+        action: before && empty ? 'delete' : before ? 'update' : 'create',
+        entityType: 'city_facts',
+        entityId: key,
+        diff: Object.fromEntries(
+          CITY_FACTS.map((f) => [f.name, [before?.[f.column] ?? null, read.row[f.column] ?? null]]),
+        ),
+      }),
+    ]);
+    await afterAdminWrite(db, env.KV, { catalogue: false });
+    const anchor = anchorOf(country, city);
+    return Astro.redirect(
+      `/admin/cities?saved=${encodeURIComponent(anchor)}-facts#${anchor}-facts`,
+      303,
+    );
+  }
+}
+
+if (form && text(form, 'form') !== 'facts') {
+  const limit = await env.WRITE_LIMITER.limit({ key: `write:${adminId}` });
   const country = text(form, 'country');
   const city = text(form, 'city');
   const key = keyOf(country, city);
@@ -143,6 +198,20 @@ const valuesOf = (country: string, city: string): LivingCostValues => {
     sourceUrl: r?.sourceUrl ?? '',
   };
 };
+const factValuesOf = (country: string, city: string): Record<string, string> => {
+  if (factsPosted && factErrorsFor === keyOf(country, city)) return factsPosted;
+  const r = factsOf(country, city);
+  return Object.fromEntries(
+    CITY_FACTS.flatMap((f) => {
+      const row = r as Record<string, string | null> | undefined;
+      return [
+        [f.name, row?.[f.column] ?? ''],
+        [`${f.name}_source_url`, row?.[`${f.column}SourceUrl`] ?? ''],
+        [`${f.name}_last_checked`, row?.[`${f.column}LastChecked`] ?? ''],
+      ];
+    }),
+  );
+};
 const FIELDS = [
   ['min', 'admin.field.livingCostMin', 'numeric'],
   ['max', 'admin.field.livingCostMax', 'numeric'],
@@ -173,47 +242,122 @@ const NAMES: Record<keyof LivingCostValues, string> = {
       const e = errorsFor === keyOf(country, city) ? errors : {};
       const p = `${anchorOf(country, city)}-`;
       return (
-        <form method="post" class="form" id={anchorOf(country, city)} novalidate>
-          <input type="hidden" name="country" value={country} />
-          <input type="hidden" name="city" value={city} />
-          <fieldset>
-            <legend>
-              {city}, {names.name('country', country, country).text}
-            </legend>
-            {saved === anchorOf(country, city) && (
-              <p class="notice notice-success" role="status">
-                {t('admin.saved')}
-              </p>
-            )}
-            <div class="pair">
-              {FIELDS.map(([name, label, kind]) => (
-                <div class="field">
-                  <label for={`${p}${name}`}>{t(label)}</label>
-                  <input
-                    id={`${p}${name}`}
-                    class="input"
-                    name={NAMES[name]}
-                    type={kind === 'numeric' ? 'text' : kind}
-                    inputmode={kind === 'numeric' ? 'numeric' : undefined}
-                    maxlength={name === 'currency' ? '3' : undefined}
-                    autocapitalize={name === 'currency' ? 'characters' : undefined}
-                    value={v[name]}
-                    aria-invalid={e[name] ? 'true' : undefined}
-                    aria-describedby={e[name] ? `${p}${name}-error` : undefined}
-                  />
-                  {e[name] && (
-                    <p id={`${p}${name}-error`} class="form-error">
-                      {t(e[name])}
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
-            <button class="button" type="submit">
-              {t('admin.save')}
-            </button>
-          </fieldset>
-        </form>
+        <>
+          <form method="post" class="form" id={anchorOf(country, city)} novalidate>
+            <input type="hidden" name="country" value={country} />
+            <input type="hidden" name="city" value={city} />
+            <fieldset>
+              <legend>
+                {city}, {names.name('country', country, country).text}
+              </legend>
+              {saved === anchorOf(country, city) && (
+                <p class="notice notice-success" role="status">
+                  {t('admin.saved')}
+                </p>
+              )}
+              <div class="pair">
+                {FIELDS.map(([name, label, kind]) => (
+                  <div class="field">
+                    <label for={`${p}${name}`}>{t(label)}</label>
+                    <input
+                      id={`${p}${name}`}
+                      class="input"
+                      name={NAMES[name]}
+                      type={kind === 'numeric' ? 'text' : kind}
+                      inputmode={kind === 'numeric' ? 'numeric' : undefined}
+                      maxlength={name === 'currency' ? '3' : undefined}
+                      autocapitalize={name === 'currency' ? 'characters' : undefined}
+                      value={v[name]}
+                      aria-invalid={e[name] ? 'true' : undefined}
+                      aria-describedby={e[name] ? `${p}${name}-error` : undefined}
+                    />
+                    {e[name] && (
+                      <p id={`${p}${name}-error`} class="form-error">
+                        {t(e[name])}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <button class="button" type="submit">
+                {t('admin.save')}
+              </button>
+            </fieldset>
+          </form>
+          <form method="post" class="form" id={`${anchorOf(country, city)}-facts`} novalidate>
+            <input type="hidden" name="form" value="facts" />
+            <input type="hidden" name="country" value={country} />
+            <input type="hidden" name="city" value={city} />
+            <fieldset>
+              <legend>
+                {city}: {t('admin.cities.facts')}
+              </legend>
+              <p class="muted-note">{t('admin.cities.factsHint')}</p>
+              {saved === `${anchorOf(country, city)}-facts` && (
+                <p class="notice notice-success" role="status">
+                  {t('admin.saved')}
+                </p>
+              )}
+              {CITY_FACTS.map((fact) => {
+                const fv = factValuesOf(country, city);
+                const fe = factErrorsFor === keyOf(country, city) ? factErrors : {};
+                const fid = (name: string) => `${p}${name}`;
+                const inputs = [
+                  [`${fact.name}_source_url`, 'admin.field.sourceUrl', 'url'],
+                  [`${fact.name}_last_checked`, 'admin.field.lastChecked', 'date'],
+                ] as const;
+                return (
+                  <div class="pair">
+                    <div class="field">
+                      <label for={fid(fact.name)}>{t(fact.label)}</label>
+                      <select
+                        id={fid(fact.name)}
+                        class="input"
+                        name={fact.name}
+                        aria-invalid={fe[fact.name] ? 'true' : undefined}
+                        aria-describedby={fe[fact.name] ? `${fid(fact.name)}-error` : undefined}
+                      >
+                        <option value="">{t('admin.notSet')}</option>
+                        {fact.values.map((value) => (
+                          <option value={value} selected={fv[fact.name] === value}>
+                            {t(`${fact.label}.${value}` as MessageKey)}
+                          </option>
+                        ))}
+                      </select>
+                      {fe[fact.name] && (
+                        <p id={`${fid(fact.name)}-error`} class="form-error">
+                          {t(fe[fact.name] as MessageKey)}
+                        </p>
+                      )}
+                    </div>
+                    {inputs.map(([name, label, kind]) => (
+                      <div class="field">
+                        <label for={fid(name)}>{t(label)}</label>
+                        <input
+                          id={fid(name)}
+                          class="input"
+                          name={name}
+                          type={kind}
+                          value={fv[name]}
+                          aria-invalid={fe[name] ? 'true' : undefined}
+                          aria-describedby={fe[name] ? `${fid(name)}-error` : undefined}
+                        />
+                        {fe[name] && (
+                          <p id={`${fid(name)}-error`} class="form-error">
+                            {t(fe[name] as MessageKey)}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+              <button class="button" type="submit">
+                {t('admin.save')}
+              </button>
+            </fieldset>
+          </form>
+        </>
       );
     })}
   </div>

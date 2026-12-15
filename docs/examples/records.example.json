@@ -45,7 +45,8 @@
       "pre_year_required": "unknown",
       "requirements": {
         "ielts_min": 6,
-        "other_tests": [{ "name": "SAT", "min": "1100" }],
+        "sat_min": 1100,
+        "grade_min": 4,
         "documents": ["passport", "school_certificate", "transcript", "motivation_letter"]
       },
       "source_url": "https://example.org/university-a/computing"

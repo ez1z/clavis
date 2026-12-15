@@ -24,6 +24,11 @@ import {
 } from '../../src/lib/admin/queues.ts';
 import { programsInCurrency, setRateStatements } from '../../src/lib/admin/currency-rates.ts';
 import { RECORD_TYPES } from '../../src/lib/admin/types/index.ts';
+import { readCityFacts } from '../../src/lib/admin/city-facts.ts';
+import {
+  readCompetitiveness,
+  suggestCompetitiveness,
+} from '../../src/lib/admin/competitiveness.ts';
 import { parseOtherTests } from '../../src/lib/admin/types/programs.ts';
 import {
   mistakeReports,
@@ -379,6 +384,184 @@ describe('record forms', () => {
       TODAY,
     );
     expect(found.rows.map((r) => r.title)).toHaveLength(1);
+  });
+});
+
+describe('match data in admin', () => {
+  const noRankings = { rankingQs: null, rankingThe: null, rankingArwu: null, rankingMoscow: null };
+
+  it('city facts need a source and date per fact', () => {
+    const read = readCityFacts({ size: 'big', climate: 'mild', climate_source_url: 'nope' }, TODAY);
+    expect(read.errors['size_source_url']).toBe('admin.error.url');
+    expect(read.errors['climate_source_url']).toBe('admin.error.url');
+    const future = readCityFacts(
+      { size: 'big', size_source_url: 'https://example.org/s', size_last_checked: '2099-01-01' },
+      TODAY,
+    );
+    expect(future.errors['size_last_checked']).toBe('admin.error.date');
+    const bad = readCityFacts(
+      { safety: 'scary', safety_source_url: 'https://example.org/s' },
+      TODAY,
+    );
+    expect(bad.errors['safety']).toBe('admin.error.choice');
+  });
+
+  it('an empty city fact clears it; a set one keeps its source and date', () => {
+    const read = readCityFacts(
+      {
+        size: 'big',
+        size_source_url: 'https://example.org/size',
+        size_last_checked: '',
+        climate: '',
+        climate_source_url: 'https://example.org/ignored',
+      },
+      TODAY,
+    );
+    expect(read.errors).toEqual({});
+    expect(read.row).toMatchObject({
+      size: 'big',
+      sizeSourceUrl: 'https://example.org/size',
+      sizeLastChecked: TODAY,
+      climate: null,
+      climateSourceUrl: null,
+      climateLastChecked: null,
+      safety: null,
+    });
+  });
+
+  it('competitiveness needs a basis and a source; empty means not confirmed', () => {
+    expect(readCompetitiveness({}, TODAY)).toEqual({ value: null, errors: {} });
+    const missing = readCompetitiveness({ competitiveness: 'competitive' }, TODAY);
+    expect(missing.errors).toMatchObject({
+      competitiveness_basis: 'admin.error.required',
+      competitiveness_source_url: 'admin.error.url',
+    });
+    expect(
+      readCompetitiveness(
+        {
+          competitiveness: 'very_competitive',
+          competitiveness_basis: 'Acceptance rate 7%',
+          competitiveness_source_url: 'https://example.org/admissions',
+        },
+        TODAY,
+      ),
+    ).toEqual({
+      value: {
+        level: 'very_competitive',
+        basis: 'Acceptance rate 7%',
+        sourceUrl: 'https://example.org/admissions',
+        lastChecked: TODAY,
+      },
+      errors: {},
+    });
+    expect(readCompetitiveness({ competitiveness: 'easy' }, TODAY).errors['competitiveness']).toBe(
+      'admin.error.choice',
+    );
+  });
+
+  it('competitiveness suggestion from rankings', () => {
+    expect(suggestCompetitiveness({ ...noRankings, rankingQs: 50 })).toBe('very_competitive');
+    expect(suggestCompetitiveness({ ...noRankings, rankingQs: 100 })).toBe('very_competitive');
+    expect(suggestCompetitiveness({ ...noRankings, rankingThe: 300 })).toBe('competitive');
+    expect(suggestCompetitiveness({ ...noRankings, rankingQs: 600, rankingArwu: 450 })).toBe(
+      'competitive',
+    );
+    expect(suggestCompetitiveness({ ...noRankings, rankingMoscow: 600 })).toBe('open');
+    expect(suggestCompetitiveness(noRankings)).toBeNull();
+  });
+
+  it('suggestion is never saved without the admin choosing it', async () => {
+    const unis = RECORD_TYPES.universities;
+    // Demo University 4: no admission level yet; QS 300 and Moscow 150.
+    const loaded = await unis.load(db.db, 4);
+    expect(loaded?.['competitiveness']).toBe('');
+    expect(loaded?.['competitiveness_suggestion']).toBe('competitive');
+    const fields: Record<string, string> = {};
+    for (const [key, value] of Object.entries(loaded ?? {})) {
+      if (typeof value === 'string') fields[key] = value;
+      else if (value === true) fields[key] = 'on';
+      else if (value && typeof value === 'object' && !Array.isArray(value)) {
+        for (const [l, text] of Object.entries(value)) fields[`${key}_${l}`] = String(text);
+      }
+    }
+    const parsed = unis.parse(
+      form({ ...fields, last_checked_was: fields['last_checked'] ?? '' }),
+      TODAY,
+    );
+    expect(parsed.errors).toEqual({});
+    expect((await parsed.save(db.db, ADMIN, 4, loaded)).ok).toBe(true);
+    const [u] = await db.db.select().from(universities).where(eq(universities.id, 4));
+    expect(u?.competitiveness).toBeNull();
+
+    const chosen = unis.parse(
+      form({
+        ...fields,
+        last_checked_was: fields['last_checked'] ?? '',
+        competitiveness: 'competitive',
+        competitiveness_basis: 'Acceptance rate 30%',
+        competitiveness_source_url: 'https://example.org/u4/admission',
+      }),
+      TODAY,
+    );
+    expect(chosen.errors).toEqual({});
+    expect((await chosen.save(db.db, ADMIN, 4, loaded)).ok).toBe(true);
+    const [after] = await db.db.select().from(universities).where(eq(universities.id, 4));
+    expect(after).toMatchObject({
+      competitiveness: 'competitive',
+      competitivenessBasis: 'Acceptance rate 30%',
+      competitivenessLastChecked: TODAY,
+    });
+  });
+
+  it('a program saves its test minimums (decimal comma too) and its own admission level', async () => {
+    const programs_ = RECORD_TYPES.programs;
+    const base = {
+      name_en: 'Minimums Test Program',
+      name_tk: '',
+      name_ru: '',
+      slug: 'minimums-test-program',
+      provider: 'university:1',
+      level: 'bachelor',
+      field: 'computing',
+      language_of_study: 'en',
+      duration_years: '4',
+      pre_year_required: 'no',
+      ielts_min: '6',
+      toefl_min: '80',
+      duolingo_min: '',
+      sat_min: '1200',
+      grade_min: '4,5',
+      last_checked: TODAY,
+      last_checked_was: TODAY,
+    };
+    const tooHigh = programs_.parse(form({ ...base, sat_min: '1700', grade_min: '6' }), TODAY);
+    expect(tooHigh.errors['sat_min']?.key).toBe('admin.error.number');
+    expect(tooHigh.errors['grade_min']?.key).toBe('admin.error.number');
+
+    const parsed = programs_.parse(
+      form({
+        ...base,
+        competitiveness: 'very_competitive',
+        competitiveness_basis: 'Ten places a year',
+        competitiveness_source_url: 'https://example.org/p/admission',
+      }),
+      TODAY,
+    );
+    expect(parsed.errors).toEqual({});
+    const saved = await parsed.save(db.db, ADMIN, null, null);
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) return;
+    const [row] = await db.db.select().from(programs).where(eq(programs.id, saved.id));
+    expect(row?.requirements).toMatchObject({
+      ieltsMin: 6,
+      toeflMin: 80,
+      duolingoMin: null,
+      satMin: 1200,
+      gradeMin5: 4.5,
+    });
+    expect(row?.competitiveness).toBe('very_competitive');
+    const loaded = await programs_.load(db.db, saved.id);
+    expect(loaded).toMatchObject({ toefl_min: '80', sat_min: '1200', grade_min: '4.5' });
   });
 });
 

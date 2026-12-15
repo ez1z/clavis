@@ -41,9 +41,18 @@ const errorOf = (name: string) => {
   return e ? t(e.key, e.params) : null;
 };
 const id = (name: string) => `f-${name}`;
+/** The suggested option's label, while the field is still empty. */
+const suggestionOf = (field: Field): string | null => {
+  if (!field.suggestion || str(field.name) !== '') return null;
+  const value = str(field.suggestion.from);
+  if (!value) return null;
+  const option = 'options' in field ? field.options.find((o) => o.value === value) : undefined;
+  return t(field.suggestion.label, { value: option?.label ?? value });
+};
 const describedBy = (field: Field) =>
   [
     field.hint ? `${id(field.name)}-hint` : null,
+    suggestionOf(field) ? `${id(field.name)}-suggestion` : null,
     errors[field.name] ? `${id(field.name)}-error` : null,
   ]
     .filter(Boolean)
@@ -251,6 +260,11 @@ const imageLabels = {
         {field.hint && (
           <p id={`${id(field.name)}-hint`} class="muted-note">
             {t(field.hint)}
+          </p>
+        )}
+        {suggestionOf(field) && (
+          <p id={`${id(field.name)}-suggestion`} class="muted-note">
+            {suggestionOf(field)}
           </p>
         )}
         {errorOf(field.name) && (

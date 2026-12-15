@@ -3,12 +3,19 @@
  * the four ranking columns) on the same form.
  */
 import { and, asc, eq, like, lt, or, type SQL } from 'drizzle-orm';
-import { getTranslations, type MessageKey } from '../../../i18n/index.ts';
+import { getTranslations, type MessageKey, type Translate } from '../../../i18n/index.ts';
 import { savedItems, universities } from '../../db/schema.ts';
-import { MINISTRY_STATUSES, UNIVERSITY_TYPES } from '../../db/values.ts';
+import { COMPETITIVENESS, MINISTRY_STATUSES, UNIVERSITY_TYPES } from '../../db/values.ts';
 import { auditInsert, diffOf } from '../audit.ts';
 import { countryOptions } from '../choices.ts';
 import { PUBLIC_IMAGE_KEY } from '../images.ts';
+import {
+  COMPETITIVENESS_FIELDS,
+  competitivenessColumns,
+  competitivenessValues,
+  readCompetitiveness,
+  suggestCompetitiveness,
+} from '../competitiveness.ts';
 import { readLivingCost } from '../living-costs.ts';
 import {
   checkPublicRecord,
@@ -23,6 +30,7 @@ import {
   translated,
   type FormErrors,
   type FormValues,
+  type Section,
   type Translated,
 } from '../form.ts';
 import {
@@ -43,6 +51,33 @@ const RANKINGS = [
 ] as const satisfies readonly (readonly [string, MessageKey])[];
 
 const intText = (n: number | null) => (n === null ? '' : String(n));
+
+/** Admission level fields (universities and programs share them). */
+export function admissionSection(t: Translate, hint: MessageKey): Section {
+  return {
+    legend: 'admin.section.admission',
+    fields: [
+      {
+        kind: 'select',
+        name: 'competitiveness',
+        label: 'admin.field.competitiveness',
+        hint,
+        options: COMPETITIVENESS.map((value) => ({ value, label: t(`admission.${value}`) })),
+        blank: 'admin.notSet',
+        suggestion: { from: 'competitiveness_suggestion', label: 'admin.hint.suggested' },
+      },
+      {
+        kind: 'text',
+        name: 'competitiveness_basis',
+        label: 'admin.field.competitivenessBasis',
+        placeholder: 'Acceptance rate 9%',
+        maxLength: 200,
+      },
+      { kind: 'url', name: 'competitiveness_source_url', label: 'admin.field.sourceUrl' },
+      { kind: 'date', name: 'competitiveness_last_checked', label: 'admin.field.lastChecked' },
+    ],
+  };
+}
 
 export const universitiesAdmin: RecordType = {
   type: 'universities',
@@ -107,6 +142,10 @@ export const universitiesAdmin: RecordType = {
       living_cost_currency: '',
       living_cost_last_checked: '',
       living_cost_source_url: '',
+      competitiveness: '',
+      competitiveness_basis: '',
+      competitiveness_source_url: '',
+      competitiveness_last_checked: '',
       source_url: '',
       last_checked: today,
       published: false,
@@ -137,6 +176,9 @@ export const universitiesAdmin: RecordType = {
       living_cost_currency: u.livingCostCurrency ?? '',
       living_cost_last_checked: u.livingCostLastChecked ?? '',
       living_cost_source_url: u.livingCostSourceUrl ?? '',
+      ...competitivenessValues(u),
+      // Shown under an empty level as a starting point; never read back on save.
+      competitiveness_suggestion: suggestCompetitiveness(u) ?? '',
       source_url: u.sourceUrl ?? '',
       last_checked: u.lastChecked,
       published: u.published,
@@ -199,6 +241,7 @@ export const universitiesAdmin: RecordType = {
           })),
         ],
       },
+      admissionSection(t, 'admin.hint.competitiveness'),
       {
         legend: 'admin.section.livingCost',
         fields: [
@@ -273,7 +316,8 @@ export const universitiesAdmin: RecordType = {
       living_cost_source_url: text(form, 'living_cost_source_url'),
     };
     const rankingText = Object.fromEntries(RANKINGS.map(([n]) => [n, text(form, n)]));
-    const values: FormValues = { name, ...v, ...rankingText, ...living };
+    const admissionText = Object.fromEntries(COMPETITIVENESS_FIELDS.map((n) => [n, text(form, n)]));
+    const values: FormValues = { name, ...v, ...rankingText, ...living, ...admissionText };
     const errors: FormErrors = {};
     checkPublicRecord(
       {
@@ -328,6 +372,8 @@ export const universitiesAdmin: RecordType = {
       errors[LIVING_FIELDS[key as keyof typeof LIVING_FIELDS]] = { key: message };
     }
     const lc = livingCost.row;
+    const admission = readCompetitiveness(admissionText, today);
+    for (const [key, message] of Object.entries(admission.errors)) errors[key] = { key: message };
 
     return {
       values,
@@ -354,6 +400,7 @@ export const universitiesAdmin: RecordType = {
           livingCostCurrency: lc?.currency ?? null,
           livingCostLastChecked: lc?.lastChecked ?? null,
           livingCostSourceUrl: lc?.sourceUrl ?? null,
+          ...competitivenessColumns(admission.value),
           sourceUrl: v.source_url || null,
           lastChecked: v.last_checked,
           published: v.published,
