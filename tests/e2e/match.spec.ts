@@ -3,6 +3,7 @@
  * plain form that posts and redirects; answers ride in a session cookie.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { signInByEmail, uniqueEmail } from './account.ts';
 import { fill, msg } from './helpers.ts';
 
 test.use({ javaScriptEnabled: false });
@@ -148,4 +149,20 @@ test('match pages are private and out of search engines', async ({ page }) => {
   const step = await page.request.get('/en/match/start');
   expect(step.headers()['cache-control']).toBe('private, no-store');
   expect(await step.text()).toContain('<meta name="robots" content="noindex">');
+});
+
+test('signing out forgets the answers on this browser', async ({ page }, info) => {
+  await signInByEmail(page, uniqueEmail(info, 'match-signout'));
+  await start(page);
+  await pick(page, 'match.opt.start.next_year');
+  await next(page);
+  await page.goto('/en/match');
+  await expect(page.getByRole('button', { name: msg('en', 'match.start.continue') })).toBeVisible();
+  await page.goto('/en/my/profile');
+  await page.getByRole('button', { name: msg('en', 'profile.signOut') }).click();
+  await page.goto('/en/match');
+  await expect(page.getByRole('button', { name: msg('en', 'match.start.student') })).toBeVisible();
+  await expect(page.getByRole('button', { name: msg('en', 'match.start.continue') })).toHaveCount(
+    0,
+  );
 });
