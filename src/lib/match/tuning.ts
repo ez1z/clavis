@@ -4,6 +4,6 @@
  */
 
 /** Admin suggestion from rankings: best position up to this is "very competitive"… */
-export const SUGGEST_VERY_COMPETITIVE = 100;
+export const SUGGEST_VERY = 100;
 /** …up to this "competitive"; any other ranked position "open". */
 export const SUGGEST_COMPETITIVE = 500;

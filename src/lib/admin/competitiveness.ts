@@ -5,7 +5,7 @@
  */
 import type { MessageKey } from '../../i18n/index.ts';
 import { COMPETITIVENESS, type Competitiveness } from '../db/values.ts';
-import { SUGGEST_COMPETITIVE, SUGGEST_VERY_COMPETITIVE } from '../match/tuning.ts';
+import { SUGGEST_COMPETITIVE, SUGGEST_VERY } from '../match/tuning.ts';
 import { isDate, isHttpUrl } from './form.ts';
 
 export const COMPETITIVENESS_FIELDS = [
@@ -82,7 +82,7 @@ export function suggestCompetitiveness(r: {
   );
   if (positions.length === 0) return null;
   const best = Math.min(...positions);
-  if (best <= SUGGEST_VERY_COMPETITIVE) return 'very_competitive';
+  if (best <= SUGGEST_VERY) return 'very_competitive';
   if (best <= SUGGEST_COMPETITIVE) return 'competitive';
   return 'open';
 }
