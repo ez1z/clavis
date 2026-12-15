@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { isLang } from '../../../i18n/config';
 import { handleAi } from '../../../lib/ai/context';
 import { ERROR_STATUS } from '../../../lib/ai/request';
+import { readLimited } from '../../../lib/body';
 
 export const prerender = false;
 
@@ -24,8 +25,8 @@ export const POST: APIRoute = async ({ request }) => {
   }
   let body: unknown;
   try {
-    const text = await request.text();
-    if (text.length > MAX_BODY) return json({ error: 'invalid' }, 413);
+    const text = await readLimited(request, MAX_BODY);
+    if (text === null) return json({ error: 'invalid' }, 413);
     body = JSON.parse(text);
   } catch {
     return json({ error: 'invalid' }, 400);

@@ -14,9 +14,17 @@ import { signInPath } from '../../lib/auth/urls';
 import { hasSessionCookie } from '../../lib/cache';
 import { handleAi } from '../../lib/ai/context';
 import { ERROR_STATUS, requestFromForm } from '../../lib/ai/request';
+import { readLimited } from '../../lib/body';
 import { noticeFor } from '../../lib/ai/view';
 
 export const prerender = false;
+
+const MAX_FORM = 4_000;
+const formFrom = (text: string) => {
+  const form = new FormData();
+  for (const [name, value] of new URLSearchParams(text)) form.append(name, value);
+  return form;
+};
 
 const { lang } = Astro.params;
 if (!isLang(lang)) return new Response(null, { status: 404 });
@@ -28,7 +36,9 @@ if (Astro.request.method !== 'POST') {
 }
 
 const t = getTranslations(lang);
-const form = await Astro.request.formData().catch(() => null);
+// The form is a few short fields; read no more than that (src/lib/body.ts).
+const raw = await readLimited(Astro.request, MAX_FORM).catch(() => null);
+const form = raw === null ? null : formFrom(raw);
 const { input, back } = form ? requestFromForm(lang, form) : { input: null, back: `/${lang}` };
 const outcome = input
   ? await handleAi(Astro.request, lang, input, Astro.response.headers)
