@@ -43,7 +43,8 @@ export function parseAnswer(raw: unknown): Answer | null {
  * A number as written: digits, with a space, comma or dot between groups of
  * three ("12 000", "12,000", "12.000") or before decimals ("6,5", "6.5").
  */
-const NUMBER = /[1-9]\d{0,2}(?:[ ,.\u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?/g;
+// (?!\d) keeps "15 2026" from reading as "15 202" and "6".
+const NUMBER = /[1-9]\d{0,2}(?:[ ,.\u00a0\u202f]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?/g;
 const SPACE = /[ \u00a0\u202f]/;
 const GROUPED = /^([1-9]\d{0,2})((?:[ ,.\u00a0\u202f]\d{3})+)([.,]\d+)?$/;
 
@@ -60,25 +61,38 @@ function readings(token: string): string[][] {
   const [, lead, groups, decimals] = grouped;
   const whole = lead + (groups ?? '').replace(/[ ,.\u00a0\u202f]/g, '');
   const out = [[key(Number(decimals ? `${whole}.${decimals.slice(1)}` : whole))]];
-  const integerPart = decimals ? token.slice(0, -decimals.length) : token;
-  if (SPACE.test(integerPart)) out.push(integerPart.split(SPACE).map((n) => key(Number(n))));
+  // Two numbers side by side never have decimals or a part starting with 0:
+  // "4 000" is only four thousand, so an invented cost can't pass as "4" and "0".
+  if (!decimals && SPACE.test(token)) {
+    const parts = token.split(SPACE);
+    if (!parts.some((n) => n.startsWith('0'))) out.push(parts.map((n) => key(Number(n))));
+  }
   return out;
 }
 
-/** Every number the facts contain (the data version is bookkeeping, not a fact). */
+/**
+ * Every number in the facts' values. Keys are skipped ("grade_min_5" is not a
+ * fact), and so is the data version (bookkeeping).
+ */
 export function factNumbers(factsJson: string): Set<string> {
-  let text = factsJson;
-  try {
-    const parsed: unknown = JSON.parse(factsJson);
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      text = JSON.stringify({ ...(parsed as Record<string, unknown>), data_version: undefined });
-    }
-  } catch {
-    // Not JSON: take its text as it is.
-  }
   const set = new Set<string>();
-  for (const token of text.matchAll(NUMBER)) {
-    for (const reading of readings(token[0])) for (const n of reading) set.add(n);
+  const addText = (text: string) => {
+    for (const token of text.matchAll(NUMBER)) {
+      for (const reading of readings(token[0])) for (const n of reading) set.add(n);
+    }
+  };
+  const walk = (value: unknown): void => {
+    if (typeof value === 'number') set.add(key(value));
+    else if (typeof value === 'string') addText(value);
+    else if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === 'object') {
+      for (const [k, v] of Object.entries(value)) if (k !== 'data_version') walk(v);
+    }
+  };
+  try {
+    walk(JSON.parse(factsJson));
+  } catch {
+    addText(factsJson);
   }
   return set;
 }

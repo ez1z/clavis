@@ -91,9 +91,13 @@ export async function generate(
       return { ok: false, error: 'http' };
     }
     const data = (await response.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
+      candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
     };
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    // A thinking model may put its reasoning in parts of its own: keep only the answer.
+    const text = (data.candidates?.[0]?.content?.parts ?? [])
+      .filter((part) => !part.thought && typeof part.text === 'string')
+      .map((part) => part.text)
+      .join('');
     return typeof text === 'string' && text !== ''
       ? { ok: true, text }
       : { ok: false, error: 'empty' };

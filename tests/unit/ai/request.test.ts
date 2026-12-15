@@ -6,7 +6,12 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { lastFakeRequest, resetFakeRequest } from '../../../src/lib/ai/gemini.ts';
-import { requestFromForm, runAiRequest, type AiContext } from '../../../src/lib/ai/request.ts';
+import {
+  requestFromForm,
+  runAiRequest,
+  usableAnswers,
+  type AiContext,
+} from '../../../src/lib/ai/request.ts';
 import { ensureProfile } from '../../../src/lib/account.ts';
 import { getProgramPageById } from '../../../src/lib/db/queries.ts';
 import { aiAnswers, aiUsage, user } from '../../../src/lib/db/schema.ts';
@@ -115,6 +120,16 @@ describe('mode of a record review', () => {
     expect(await runAiRequest(halfHeld, record(program()))).toMatchObject({
       mode: 'record_summary',
     });
+  });
+
+  it('signed in, the account answers win over answers on this device', async () => {
+    const held = { ...complete };
+    const serverAnswers = async () => held;
+    expect(await usableAnswers({ serverAnswers, userId: 'u1' }, complete)).toBe(held);
+    expect(await usableAnswers({ serverAnswers, userId: null }, complete)).not.toBe(held);
+    // Signed in without complete answers in the account: this device's are used.
+    const none = async () => null;
+    expect(await usableAnswers({ serverAnswers: none, userId: 'u1' }, complete)).not.toBeNull();
   });
 
   it('a university with answers is scored on its bachelor programs', async () => {

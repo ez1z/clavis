@@ -13,6 +13,8 @@ import '../styles/ai.css';
 import { useEffect, useState } from 'react';
 import { draftFromDevice, firstMissingStep, type Draft } from '../lib/match/draft';
 import { noticeFor } from '../lib/ai/view';
+import type { Lang } from '../i18n/config';
+import { signInPath } from '../lib/auth/urls';
 import { answersFor, fetchMe, readAnswers, readOwner } from './account-client';
 
 interface Answer {
@@ -120,6 +122,11 @@ export default function AiReview({ lang, kind, variant, target, back, strings: s
         }),
       });
       const data = (await response.json()) as { answer?: Answer; mode?: Mode; error?: string };
+      // Signed out meanwhile (tracker): sign in and come back, like the page without JavaScript.
+      if (data.error === 'auth') {
+        window.location.assign(signInPath(lang as Lang, { next: back }));
+        return;
+      }
       if (response.ok && data.answer && data.mode) {
         setState({ kind: 'answer', answer: data.answer, mode: data.mode });
       } else {

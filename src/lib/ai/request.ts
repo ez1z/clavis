@@ -97,11 +97,17 @@ export interface AiContext {
 
 /** The answers a review may use, or null when none are complete. */
 export async function usableAnswers(
-  ctx: Pick<AiContext, 'serverAnswers'>,
+  ctx: Pick<AiContext, 'serverAnswers' | 'userId'>,
   fromDevice: unknown,
 ): Promise<MatchAnswers | null> {
   const device = fromDevice === undefined ? null : readStored(fromDevice);
-  if (device && isComplete(device)) return device;
+  const fromThisDevice = device && isComplete(device) ? device : null;
+  // Signed in, the account's answers win: this device may hold older ones.
+  if (ctx.userId) {
+    const held = await ctx.serverAnswers();
+    return held && isComplete(held) ? held : fromThisDevice;
+  }
+  if (fromThisDevice) return fromThisDevice;
   const held = await ctx.serverAnswers();
   return held && isComplete(held) ? held : null;
 }

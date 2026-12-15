@@ -54,6 +54,23 @@ describe('number guard', () => {
     expect(grounded('No numbers here at all.', {})).toBe(true);
   });
 
+  it('does not let an invented thousands figure pass as small facts', () => {
+    const f = { total_years: 4, open_scholarships: 0 };
+    expect(grounded('About $4 000 a year.', f)).toBe(false);
+    expect(grounded('About $4 000.99 a year.', f)).toBe(false);
+    expect(grounded('Costs $4 000.', { cost_usd: 4000 })).toBe(true);
+  });
+
+  it('reads a day and a year side by side as two numbers', () => {
+    expect(grounded('Apply by May 15 2026.', { deadline: 'May 15, 2026' })).toBe(true);
+    expect(grounded('Apply by 15 2026.', { day: 15, year: 2026 })).toBe(true);
+  });
+
+  it('takes numbers from values only, never from key names', () => {
+    expect(grounded('IELTS 5 is enough.', { grade_min_5: null, ielts_min: 6 })).toBe(false);
+    expect(grounded('Version 7.', {})).toBe(false);
+  });
+
   it('is strict about small numbers used as ordinals', () => {
     expect(grounded('Step 1: check the deadline.', { total_years: 4 })).toBe(false);
     expect(grounded('3 things to do.', { total_years: 4 })).toBe(false);

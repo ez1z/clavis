@@ -37,6 +37,19 @@ describe('aiEnabled and fake mode', () => {
 });
 
 describe('generate', () => {
+  it('keeps only the answer parts when a thinking model adds its reasoning', async () => {
+    const parts = [
+      { text: 'thinking...', thought: true },
+      { text: '{"summary":' },
+      { text: '"x"}' },
+    ];
+    const out = await generate({ GEMINI_API_KEY: 'k', GEMINI_MODEL: 'm-1' }, request, {
+      fetch: (async () =>
+        Response.json({ candidates: [{ content: { parts } }] })) as unknown as typeof fetch,
+    });
+    expect(out).toEqual({ ok: true, text: '{"summary":"x"}' });
+  });
+
   it('posts to the model with the key header, JSON mode and the schema', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ candidates: [{ content: { parts: [{ text: '{"summary":"x"}' }] } }] }),
