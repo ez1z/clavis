@@ -13,7 +13,7 @@ export interface AiEnv {
   SITE_URL?: string;
 }
 
-export const DEFAULT_MODEL = 'gemini-2.5-flash-lite';
+export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 export const TIMEOUT_MS = 15_000;
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 

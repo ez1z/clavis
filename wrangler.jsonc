@@ -62,7 +62,7 @@
     // AI reviews (src/lib/ai). GEMINI_FAKE lets dev and tests run without a key; it only
     // works on localhost. Model and caps: confirm the current free-tier model and its
     // daily request limit in Google's table before deploy; keep AI_DAILY_CAP below it.
-    "GEMINI_MODEL": "gemini-2.5-flash-lite",
+    "GEMINI_MODEL": "gemini-3.5-flash-lite",
     "AI_DAILY_CAP": "200",
     "AI_USER_DAILY": "15",
     "AI_IP_DAILY": "5",
@@ -101,7 +101,9 @@
         "DEV_MAILBOX": "",
         // GEMINI_API_KEY is a Wrangler secret (DEPLOY.md). Confirm the model and its free
         // daily limit in Google's table before deploy; keep AI_DAILY_CAP below that limit.
-        "GEMINI_MODEL": "gemini-2.5-flash-lite",
+        // Not gemini-2.5-flash-lite: since late 2026 Google serves it only to keys that used
+        // 2.5 models before, and answers 404 to new keys (2026-12-18).
+        "GEMINI_MODEL": "gemini-3.5-flash-lite",
         "AI_DAILY_CAP": "200",
         "AI_USER_DAILY": "15",
         "AI_IP_DAILY": "5",
