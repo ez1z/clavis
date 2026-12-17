@@ -39,6 +39,7 @@
   "signIn.error.telegram-expired": "Этот вход через Telegram устарел. Попробуйте снова.",
   "signIn.error.telegram-taken": "Этот аккаунт Telegram уже привязан к другому аккаунту Clavis.",
   "signIn.error.google": "Не удалось войти через Google. Попробуйте снова.",
+  "signIn.error.google-taken": "Этот аккаунт Google уже привязан к другому аккаунту Clavis. Войдите через Google, чтобы открыть тот аккаунт.",
   "signIn.error.generic": "Что-то пошло не так. Попробуйте снова.",
   "signIn.telegram.title": "Войти через Telegram",
   "signIn.telegram.body": "Нажмите кнопку и подтвердите вход в Telegram. Clavis получает ваш Telegram ID, больше ничего не хранится.",
