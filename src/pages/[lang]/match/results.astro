@@ -8,6 +8,7 @@
  */
 import '../../../styles/match.css';
 import AiBox from '../../../components/AiBox.astro';
+import '../../../styles/ai-sections.css';
 import MatchResultsBody from '../../../components/match/MatchResultsBody.astro';
 import MatchMemory from '../../../islands/MatchMemory';
 import { getTranslations, isLang, type MessageKey } from '../../../i18n';
@@ -115,7 +116,7 @@ const signedIn = hasSessionCookie(Astro.request);
       </form>
     </header>
 
-    {results.total > 0 && <AiBox lang={lang} kind="match_review" variant="review" back={here} />}
+    {results.total > 0 && <AiBox lang={lang} variant="review" back={here} />}
 
     <MatchResultsBody
       lang={lang}

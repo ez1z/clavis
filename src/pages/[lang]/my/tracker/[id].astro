@@ -7,6 +7,7 @@
  */
 import '../../../../styles/tracker.css';
 import AiBox from '../../../../components/AiBox.astro';
+import '../../../../styles/ai-sections.css';
 import Breadcrumb from '../../../../components/Breadcrumb.astro';
 import PathSteps from '../../../../components/PathSteps.astro';
 import Text from '../../../../components/Text.astro';
@@ -93,13 +94,7 @@ const typeLabel = item
         </p>
       )}
 
-      <AiBox
-        lang={lang}
-        kind="tracker_next"
-        variant="next"
-        target={{ trackerId: item.id }}
-        back={here}
-      />
+      <AiBox lang={lang} variant="next" target={{ trackerId: item.id }} back={here} />
 
       <section id="stage" class="card block" aria-labelledby="stage-title">
         <h3 id="stage-title" class="section-title">

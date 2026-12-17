@@ -12,50 +12,29 @@ import { aiEnabled } from '../lib/ai/gemini';
 
 interface Props {
   lang: Lang;
-  kind: AiReviewProps['kind'];
   variant: AiReviewProps['variant'];
   target?: AiReviewProps['target'];
   /** Where the no-JavaScript page's Back link goes (a path on this site). */
   back: string;
 }
-const { lang, kind, variant, target = null, back } = Astro.props;
+const { lang, variant, target = null, back } = Astro.props;
 const t = getTranslations(lang);
 const enabled = aiEnabled(env as unknown as Parameters<typeof aiEnabled>[0]);
-const strings = {
-  tag: t('ai.tag'),
-  fitButton: t('ai.fit.button'),
-  summaryButton: t('ai.summary.button'),
-  reviewButton: t('ai.review.button'),
-  nextButton: t('ai.next.button'),
-  reviewTitle: t('ai.review.title'),
-  reviewHint: t('ai.review.hint'),
-  nextTitle: t('ai.next.title'),
-  nextHint: t('ai.next.hint'),
-  titles: {
-    match_review: t('ai.review.title'),
-    record_fit: t('ai.fit.title'),
-    record_summary: t('ai.summary.title'),
-    tracker_next: t('ai.next.title'),
-  },
-  points: t('ai.points'),
-  warnings: t('ai.warnings'),
-  steps: t('ai.steps'),
-  loading: t('ai.loading'),
-  footer: t('ai.footer'),
-  errorTitle: t('ai.error.title'),
-  errorText: t('ai.error.text'),
-  limitTitle: t('ai.limit.title'),
-  limitText: t('ai.limit.text'),
-  offText: t('ai.off.text'),
-  again: t('ai.again'),
-};
+// Only the strings the button needs: the props are serialized into the page. The
+// answer's words come on the first tap (/api/ai/strings).
+const tag = t('ai.tag');
+const strings: AiReviewProps['strings'] =
+  variant === 'review'
+    ? { tag, button: t('ai.review.button'), title: t('ai.review.title'), hint: t('ai.review.hint') }
+    : variant === 'next'
+      ? { tag, button: t('ai.next.button'), title: t('ai.next.title'), hint: t('ai.next.hint') }
+      : { tag, fitButton: t('ai.fit.button'), summaryButton: t('ai.summary.button') };
 ---
 
 {enabled && (
   <AiReview
     client:visible
     lang={lang}
-    kind={kind}
     variant={variant}
     target={target}
     back={back}

@@ -36,25 +36,7 @@ const action = serializePendingAction({ kind: 'save', item: { type, id } });
     telegramHref: telegramBotUsername() ? telegramPath(lang, { next: back, action }) : null,
     googleAction: googleEnabled() ? googlePath(lang) : null,
     emailCodes: emailEnabled(),
-    strings: {
-      title: t('signIn.title'),
-      why: t('signIn.why.save'),
-      telegram: t('signIn.telegram'),
-      email: t('signIn.email'),
-      google: t('signIn.google'),
-      or: t('signIn.or'),
-      emailLabel: t('signIn.emailLabel'),
-      codeLabel: t('signIn.codeLabel'),
-      codeSent: t('signIn.codeSent', { email: '{email}' }),
-      verify: t('signIn.verify'),
-      resend: t('signIn.resend'),
-      otherEmail: t('signIn.otherEmail'),
-      close: t('signIn.close'),
-      privacy: t('signIn.privacy'),
-      errorEmail: t('signIn.error.email'),
-      errorCode: t('signIn.error.code'),
-      errorRate: t('signIn.error.rate'),
-      errorGeneric: t('signIn.error.generic'),
-    },
+    // The rest of the sheet's words come when it opens (/api/sign-in/strings).
+    why: t('signIn.why.save'),
   }}
 />

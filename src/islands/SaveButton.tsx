@@ -8,11 +8,17 @@
  */
 import '../styles/save.css';
 import { lazy, Suspense } from 'preact/compat';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { copyAnswersToProfile } from './account-client';
-import type { SignInSheetProps } from './SignInSheet';
+import type { SignInSheetProps, SignInStrings } from './SignInSheet';
 
 const SignInSheet = lazy(() => import('./SignInSheet'));
+
+async function fetchSheetWords(lang: string): Promise<Omit<SignInStrings, 'why'>> {
+  const response = await fetch(`/api/sign-in/strings?lang=${encodeURIComponent(lang)}`);
+  if (!response.ok) throw new Error('strings');
+  return (await response.json()) as Omit<SignInStrings, 'why'>;
+}
 
 export interface SaveButtonProps {
   lang: string;
@@ -21,11 +27,15 @@ export interface SaveButtonProps {
   /** This page's path, to come back to. */
   back: string;
   labels: { save: string; saved: string; error: string };
-  sheet: Omit<SignInSheetProps, 'onClose' | 'onSignedIn'>;
+  /** The sheet's props; its words come when it opens, except the line that says why. */
+  sheet: Omit<SignInSheetProps, 'onClose' | 'onSignedIn' | 'strings'> & { why: string };
 }
 
 export default function SaveButton(props: SaveButtonProps) {
   const { lang, type, id, back, labels, sheet } = props;
+  const { why, ...sheetProps } = sheet;
+  const formRef = useRef<HTMLFormElement>(null);
+  const [words, setWords] = useState<Omit<SignInStrings, 'why'> | null>(null);
   const [saved, setSaved] = useState(false);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,6 +54,25 @@ export default function SaveButton(props: SaveButtonProps) {
       .catch(() => undefined);
     return () => controller.abort();
   }, [type, id]);
+
+  // Opening the sheet loads its words; if that fails, the form goes the way it does without JavaScript.
+  useEffect(() => {
+    if (!sheetOpen || words) return;
+    let live = true;
+    fetchSheetWords(lang).then(
+      (text) => {
+        if (live) setWords(text);
+      },
+      () => {
+        if (!live) return;
+        setSheetOpen(false);
+        formRef.current?.submit();
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [sheetOpen, words, lang]);
 
   async function save(next: boolean): Promise<'ok' | 'auth' | 'error'> {
     try {
@@ -92,7 +121,7 @@ export default function SaveButton(props: SaveButtonProps) {
 
   return (
     <>
-      <form method="post" action="/api/save" class="save-form" onSubmit={onSubmit}>
+      <form method="post" action="/api/save" class="save-form" onSubmit={onSubmit} ref={formRef}>
         <input type="hidden" name="type" value={type} />
         <input type="hidden" name="id" value={String(id)} />
         <input type="hidden" name="saved" value={saved ? '0' : '1'} />
@@ -121,10 +150,11 @@ export default function SaveButton(props: SaveButtonProps) {
           </span>
         )}
       </form>
-      {sheetOpen && (
+      {sheetOpen && words && (
         <Suspense fallback={null}>
           <SignInSheet
-            {...sheet}
+            {...sheetProps}
+            strings={{ ...words, why }}
             onClose={() => setSheetOpen(false)}
             onSignedIn={() => void onSignedIn()}
           />

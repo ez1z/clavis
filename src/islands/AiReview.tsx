@@ -10,48 +10,26 @@
  * me" becomes "Does this fit me?" once complete answers are found.
  */
 import '../styles/ai.css';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { draftFromDevice, firstMissingStep, type Draft } from '../lib/match/draft';
-import { noticeFor } from '../lib/ai/view';
+import type { Answer, Mode, ResultState, ResultStrings } from './AiResult';
 import type { Lang } from '../i18n/config';
 import { signInPath } from '../lib/auth/urls';
 import { answersFor, fetchMe, readAnswers, readOwner } from './account-client';
 
-interface Answer {
-  summary: string;
-  points: string[];
-  warnings: string[];
-  next: string[];
-}
-type Mode = 'match_review' | 'record_fit' | 'record_summary' | 'tracker_next';
-
 export interface AiStrings {
   tag: string;
-  fitButton: string;
-  summaryButton: string;
-  reviewButton: string;
-  nextButton: string;
-  reviewTitle: string;
-  reviewHint: string;
-  nextTitle: string;
-  nextHint: string;
-  titles: Record<Mode, string>;
-  points: string;
-  warnings: string;
-  steps: string;
-  loading: string;
-  footer: string;
-  errorTitle: string;
-  errorText: string;
-  limitTitle: string;
-  limitText: string;
-  offText: string;
-  again: string;
+  /** Record button: fit and summary labels. */
+  fitButton?: string;
+  summaryButton?: string;
+  /** Match review and tracker sections. */
+  button?: string;
+  title?: string;
+  hint?: string;
 }
 
 export interface AiReviewProps {
   lang: string;
-  kind: 'match_review' | 'record' | 'tracker_next';
   variant: 'record' | 'review' | 'next';
   target: { type: 'program' | 'university'; slug: string } | { trackerId: number } | null;
   /** This page's path, to come back to without JavaScript. */
@@ -59,11 +37,8 @@ export interface AiReviewProps {
   strings: AiStrings;
 }
 
-type State =
-  | { kind: 'idle' }
-  | { kind: 'loading' }
-  | { kind: 'answer'; answer: Answer; mode: Mode }
-  | { kind: 'error'; error: string };
+type State = ResultState;
+type ResultView = typeof import('./AiResult').default;
 
 const HINT_COOKIE = /(?:^|;\s*)clavis_in=1(?:;|$)/;
 
@@ -92,9 +67,22 @@ async function findAnswers(lang: string): Promise<{ device: Draft | null; fit: b
   return { device: null, fit: complete(profile) };
 }
 
-export default function AiReview({ lang, kind, variant, target, back, strings: s }: AiReviewProps) {
+async function fetchWords(lang: string): Promise<ResultStrings> {
+  const response = await fetch(`/api/ai/strings?lang=${encodeURIComponent(lang)}`);
+  if (!response.ok) throw new Error('strings');
+  return (await response.json()) as ResultStrings;
+}
+
+const KINDS = { record: 'record', review: 'match_review', next: 'tracker_next' } as const;
+
+export default function AiReview({ lang, variant, target, back, strings: s }: AiReviewProps) {
+  const kind = KINDS[variant];
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [fit, setFit] = useState(false);
+  const [View, setView] = useState<ResultView | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [pending, setPending] = useState(false);
+  const [words, setWords] = useState<ResultStrings | null>(null);
 
   useEffect(() => {
     if (kind !== 'record') return;
@@ -108,6 +96,21 @@ export default function AiReview({ lang, kind, variant, target, back, strings: s
   }, [kind, lang]);
 
   async function write() {
+    // The answer's code, styles and words load now, on the first tap; the button shows it is busy
+    // meanwhile. If that fails, the form goes the way it does without JavaScript.
+    setPending(true);
+    if (!View || !words) {
+      try {
+        const [mod, text] = await Promise.all([import('./AiResult'), fetchWords(lang)]);
+        setView(() => mod.default);
+        setWords(text);
+      } catch {
+        setPending(false);
+        formRef.current?.submit();
+        return;
+      }
+    }
+    setPending(false);
     setState({ kind: 'loading' });
     try {
       const found = kind === 'record' ? await findAnswers(lang) : null;
@@ -139,18 +142,18 @@ export default function AiReview({ lang, kind, variant, target, back, strings: s
 
   function onSubmit(event: Event) {
     event.preventDefault();
-    if (state.kind !== 'loading') void write();
+    if (state.kind !== 'loading' && !pending) void write();
   }
 
   const label =
     variant === 'review'
-      ? s.reviewButton
+      ? s.button
       : variant === 'next'
-        ? s.nextButton
+        ? s.button
         : fit
           ? s.fitButton
           : s.summaryButton;
-  const busy = state.kind === 'loading';
+  const busy = state.kind === 'loading' || pending;
 
   const form = (
     <form
@@ -158,6 +161,7 @@ export default function AiReview({ lang, kind, variant, target, back, strings: s
       action={`/${lang}/ai`}
       class={variant === 'review' ? 'ai-review__form' : 'ai-form'}
       onSubmit={onSubmit}
+      ref={formRef}
     >
       <input type="hidden" name="kind" value={kind} />
       {target && 'type' in target && (
@@ -170,7 +174,11 @@ export default function AiReview({ lang, kind, variant, target, back, strings: s
         <input type="hidden" name="trackerId" value={String(target.trackerId)} />
       )}
       <input type="hidden" name="back" value={back} />
-      <button type="submit" class="ai-trigger" aria-busy={busy || undefined}>
+      <button
+        type="submit"
+        class="button button-secondary ai-trigger"
+        aria-busy={busy || undefined}
+      >
         {label}
         {variant === 'record' && <span class="ai-tag">{s.tag}</span>}
       </button>
@@ -179,17 +187,7 @@ export default function AiReview({ lang, kind, variant, target, back, strings: s
 
   const result = (
     <div class="ai-result" aria-live="polite">
-      {state.kind === 'loading' && (
-        <div class="ai-card ai-loading" role="status" aria-busy="true">
-          <p class="ai-loading__label">{s.loading}</p>
-          <span class="ai-loading__bar" aria-hidden="true" />
-          <span class="ai-loading__bar ai-loading__bar--short" aria-hidden="true" />
-        </div>
-      )}
-      {state.kind === 'answer' && <Card answer={state.answer} mode={state.mode} s={s} />}
-      {state.kind === 'error' && (
-        <Notice kind={noticeFor(state.error)} s={s} onAgain={() => void write()} />
-      )}
+      {View && words && <View state={state} s={words} onAgain={() => void write()} />}
     </div>
   );
 
@@ -199,9 +197,9 @@ export default function AiReview({ lang, kind, variant, target, back, strings: s
         <div class="ai-review__bar">
           <div class="ai-review__copy">
             <h2 id="ai-review-title" class="ai-review__title">
-              {s.reviewTitle} <span class="ai-tag">{s.tag}</span>
+              {s.title} <span class="ai-tag">{s.tag}</span>
             </h2>
-            <p class="ai-review__hint">{s.reviewHint}</p>
+            <p class="ai-review__hint">{s.hint}</p>
           </div>
           {form}
         </div>
@@ -214,11 +212,11 @@ export default function AiReview({ lang, kind, variant, target, back, strings: s
       <section class="ai-next" aria-labelledby="ai-next-title">
         <div class="ai-next__head">
           <h2 id="ai-next-title" class="ai-next__title">
-            {s.nextTitle}
+            {s.title}
           </h2>
           <span class="ai-tag">{s.tag}</span>
         </div>
-        <p class="ai-next__hint">{s.nextHint}</p>
+        <p class="ai-next__hint">{s.hint}</p>
         {form}
         {result}
       </section>
@@ -229,84 +227,5 @@ export default function AiReview({ lang, kind, variant, target, back, strings: s
       {form}
       {result}
     </>
-  );
-}
-
-/** The same markup as AiAnswer.astro. */
-function Card({ answer, mode, s }: { answer: Answer; mode: Mode; s: AiStrings }) {
-  return (
-    <section class="ai-card">
-      <div class="ai-card__head">
-        <h2 class="ai-card__title">{s.titles[mode]}</h2>
-        <span class="ai-tag">{s.tag}</span>
-      </div>
-      <p class="ai-card__summary">{answer.summary}</p>
-      {answer.points.length > 0 && (
-        <>
-          <h3 class="ai-card__label">{s.points}</h3>
-          <ul class="ai-card__list ai-card__list--points">
-            {answer.points.map((line) => (
-              <li>{line}</li>
-            ))}
-          </ul>
-        </>
-      )}
-      {answer.warnings.length > 0 && (
-        <>
-          <h3 class="ai-card__label">{s.warnings}</h3>
-          <ul class="ai-card__list ai-card__list--warnings">
-            {answer.warnings.map((line) => (
-              <li>{line}</li>
-            ))}
-          </ul>
-        </>
-      )}
-      {answer.next.length > 0 && (
-        <>
-          <h3 class="ai-card__label">{s.steps}</h3>
-          <ol class="ai-card__list ai-card__list--steps">
-            {answer.next.map((line) => (
-              <li>{line}</li>
-            ))}
-          </ol>
-        </>
-      )}
-      <p class="ai-card__foot">{s.footer}</p>
-    </section>
-  );
-}
-
-function Notice({
-  kind,
-  s,
-  onAgain,
-}: {
-  kind: 'limit' | 'off' | 'error';
-  s: AiStrings;
-  onAgain: () => void;
-}) {
-  if (kind === 'limit') {
-    return (
-      <div class="ai-notice ai-notice--limit" role="status">
-        <p class="ai-notice__title">{s.limitTitle}</p>
-        <p class="ai-notice__text">{s.limitText}</p>
-      </div>
-    );
-  }
-  if (kind === 'off') {
-    return (
-      <div class="ai-notice ai-notice--limit" role="status">
-        <p class="ai-notice__text">{s.offText}</p>
-      </div>
-    );
-  }
-  return (
-    <div class="ai-notice ai-notice--error" role="alert">
-      <p class="ai-notice__title">{s.errorTitle}</p>
-      <p class="ai-notice__text">{s.errorText}</p>
-      <button type="button" class="ai-trigger" onClick={onAgain}>
-        {s.again}
-      </button>
-    </div>
   );
 }

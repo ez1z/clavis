@@ -11,6 +11,28 @@
 import '../styles/save.css';
 import { useEffect, useRef, useState } from 'react';
 
+export interface SignInStrings {
+  title: string;
+  why: string;
+  telegram: string;
+  email: string;
+  google: string;
+  or: string;
+  emailLabel: string;
+  codeLabel: string;
+  /** "We sent a 6-digit code to {email}…" */
+  codeSent: string;
+  verify: string;
+  resend: string;
+  otherEmail: string;
+  close: string;
+  privacy: string;
+  errorEmail: string;
+  errorCode: string;
+  errorRate: string;
+  errorGeneric: string;
+}
+
 export interface SignInSheetProps {
   lang: string;
   /** Where Telegram's page lives, with next/action; null when Telegram isn't set up. */
@@ -21,27 +43,7 @@ export interface SignInSheetProps {
   emailCodes: boolean;
   next: string;
   action: string;
-  strings: {
-    title: string;
-    why: string;
-    telegram: string;
-    email: string;
-    google: string;
-    or: string;
-    emailLabel: string;
-    codeLabel: string;
-    /** "We sent a 6-digit code to {email}…" */
-    codeSent: string;
-    verify: string;
-    resend: string;
-    otherEmail: string;
-    close: string;
-    privacy: string;
-    errorEmail: string;
-    errorCode: string;
-    errorRate: string;
-    errorGeneric: string;
-  };
+  strings: SignInStrings;
   onClose: () => void;
   onSignedIn: () => void;
 }
