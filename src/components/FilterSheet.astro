@@ -156,33 +156,39 @@ const sheetId = `${panel.id}-sheet`;
     flex: 1 1 auto;
   }
 
-  /* Desktop: a column beside the results, always open. */
+  /* Desktop: a column beside the results, always open. It stays in view while
+     the results scroll and has its own scrollbar when the groups are taller
+     than the window; the title and the buttons stay pinned inside it. */
   @media (min-width: 1024px) {
-    /* The column grows with its groups; the page scrolls, not the column. */
     .filter-sheet,
     .filter-sheet:not(:popover-open) {
       display: block;
-      position: static;
-      inset: auto;
-      max-height: none;
-      padding: var(--space-5);
+      position: sticky;
+      top: var(--space-4);
+      inset-inline: auto;
+      bottom: auto;
+      max-height: calc(100dvh - 2 * var(--space-4));
+      padding: 0 var(--space-5);
       border-radius: var(--radius-card);
       border: 1px solid var(--border);
       box-shadow: none;
-      overflow: visible;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+      scrollbar-color: var(--border) transparent;
+    }
+    .filter-sheet:hover {
+      scrollbar-color: var(--ink-muted) transparent;
     }
     .filter-actions {
-      position: static;
-      margin: 0;
-      padding: 0;
-      border: 0;
+      margin-inline: calc(-1 * var(--space-5));
+      padding: var(--space-3) var(--space-5);
     }
     .sheet-close {
       display: none;
     }
     .sheet-header {
-      position: static;
-      padding-top: 0;
+      padding-block: var(--space-4) var(--space-3);
     }
   }
 </style>
