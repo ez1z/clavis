@@ -7,7 +7,8 @@
  *   route answers 404 until the secret is set.
  * - Bodies are size-limited and checked with Zod; bad updates are dropped.
  * - Each Telegram user gets the WRITE_LIMITER budget, so a flood of taps
- *   can't flood the database.
+ *   can't flood the database. Plain messages forwarded to the Clavis team
+ *   (lib/bot/inbox.ts) also count against REPORT_LIMITER.
  * - Always 200 for a real update, even when handling fails: Telegram would
  *   otherwise send the same update again and again. Failures go to the log.
  */
@@ -21,6 +22,7 @@ import {
 } from '../../../lib/auth/server';
 import { readLimited } from '../../../lib/body';
 import { handleUpdate } from '../../../lib/bot/handlers';
+import { telegramAdmins } from '../../../lib/bot/inbox';
 import { sameSecret } from '../../../lib/bot/secret';
 import { updateSchema, type Update } from '../../../lib/bot/updates';
 import { getDb, today } from '../../../lib/server';
@@ -67,15 +69,22 @@ export const POST: APIRoute = async ({ request }) => {
     if (!limit.success) return ok();
   }
 
+  const db = getDb();
   try {
     await handleUpdate(
       {
-        db: getDb(),
+        db,
         api,
         kv: env.KV,
         siteUrl: siteUrl(),
         botUsername: telegramBotUsername(),
         today: today(),
+        // Plain messages go to the admins; REPORT_LIMITER keeps one sender from flooding them.
+        inbox: {
+          admins: () => telegramAdmins(db),
+          allow: async (chatId) =>
+            (await env.REPORT_LIMITER.limit({ key: `bot-inbox:${chatId}` })).success,
+        },
       },
       update.data,
     );

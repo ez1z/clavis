@@ -24,6 +24,7 @@ import { formatDate } from '../format.ts';
 import { byDeadline, isOpenStage, listTracker, OPEN_STAGES, setStage } from '../tracker.ts';
 import { messageParams, type InlineButton } from '../telegram-bot.ts';
 import { langKey, openButton, whoIs, type BotDeps, type Who } from './context.ts';
+import { handleInbox } from './inbox.ts';
 import { answerInline } from './inline.ts';
 import { decodeStartParam, startPath } from './start-param.ts';
 import { parseCommand, type CallbackQuery, type Message, type Update } from './updates.ts';
@@ -59,7 +60,16 @@ async function handleMessage(deps: BotDeps, message: Message): Promise<void> {
   const chat = message.chat.id;
   const command = parseCommand(message.text, deps.botUsername);
 
-  switch (command?.command) {
+  if (!command) {
+    // A plain message goes to the Clavis team; a mistyped command gets the help line.
+    if (deps.inbox && deps.kv && !message.text?.trim().startsWith('/')) {
+      await handleInbox(deps, deps.inbox, deps.kv, message, who);
+      return;
+    }
+    return send(deps, chat, who.t('bot.unknown'), [[openButton(deps, who)]]);
+  }
+
+  switch (command.command) {
     case 'start':
       return start(deps, who, chat, command.arg);
     case 'help':
@@ -102,6 +112,7 @@ async function start(deps: BotDeps, who: Who, chat: number, arg: string): Promis
   const text = [
     who.t('bot.start.welcome'),
     '',
+    ...(deps.inbox ? [who.t('bot.start.contact'), ''] : []),
     who.t('bot.start.commands'),
     '',
     who.t('bot.start.inlineTip', { bot: botName(deps) }),

@@ -8,6 +8,7 @@ import { langFromTelegram } from '../auth/telegram.ts';
 import type { Db } from '../db/client.ts';
 import { account, profiles } from '../db/schema.ts';
 import type { BotApi, InlineButton } from '../telegram-bot.ts';
+import type { Inbox } from './inbox.ts';
 import type { TelegramUser } from './updates.ts';
 
 export interface BotDeps {
@@ -20,6 +21,8 @@ export interface BotDeps {
   botUsername: string | null;
   /** Today in Ashgabat, `YYYY-MM-DD`. */
   today: string;
+  /** Plain messages go to the Clavis team (lib/bot/inbox.ts); needs `kv` too. */
+  inbox?: Inbox | null;
 }
 
 /** KV: the language picked in /language by someone without an account yet. */

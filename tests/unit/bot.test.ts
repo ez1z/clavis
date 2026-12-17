@@ -19,6 +19,7 @@ import {
 import { doneData, snoozeData } from '../../src/lib/bot/callback-data.ts';
 import { appUrl, type BotDeps } from '../../src/lib/bot/context.ts';
 import { handleUpdate, SNOOZE_DAYS } from '../../src/lib/bot/handlers.ts';
+import { telegramAdmins } from '../../src/lib/bot/inbox.ts';
 import { inlineResults } from '../../src/lib/bot/inline.ts';
 import { sameSecret } from '../../src/lib/bot/secret.ts';
 import { COMMANDS, LIMITS, setupCalls } from '../../src/lib/bot/setup.ts';
@@ -502,5 +503,131 @@ describe('bot setup', () => {
     }
     expect(() => setupCalls('http://localhost:4321', 'a-secret-of-sixteen-chars')).toThrow();
     expect(() => setupCalls('https://clavis.test', 'short')).toThrow();
+  });
+});
+
+describe('inbox: plain messages to the Clavis team', () => {
+  const ADMIN = 700_000_001;
+  const VISITOR = 700_000_002;
+  let nextId = 1000;
+  let allow = true;
+  let failFor: number | null = null;
+
+  function inboxDeps(admins: string[] = [String(ADMIN)]): BotDeps {
+    return {
+      ...deps(),
+      api: async (method, params) => {
+        calls.push({ method, params });
+        if (failFor !== null && params['chat_id'] === String(failFor)) throw new Error('403');
+        nextId += 1;
+        return { message_id: nextId };
+      },
+      inbox: { admins: async () => admins, allow: async () => allow },
+    };
+  }
+
+  const plain = (from: number, text: string, extra: Record<string, unknown> = {}): Update =>
+    updateSchema.parse({
+      update_id: 3,
+      message: {
+        message_id: 50,
+        from: { id: from, first_name: 'Aýna', username: 'ayna', language_code: 'ru' },
+        chat: { id: from, type: 'private' },
+        text,
+        ...extra,
+      },
+    });
+
+  beforeEach(() => {
+    allow = true;
+    failFor = null;
+  });
+
+  it("a visitor's message goes to the admin with who sent it; the visitor hears once a day", async () => {
+    await handleUpdate(inboxDeps(), plain(VISITOR, 'Is METU approved?'));
+    expect(calls[0]).toMatchObject({ method: 'sendMessage', params: { chat_id: String(ADMIN) } });
+    expect(String(calls[0]?.params['text'])).toContain('Aýna @ayna');
+    expect(calls[1]).toMatchObject({
+      method: 'copyMessage',
+      params: { chat_id: String(ADMIN), from_chat_id: String(VISITOR), message_id: 50 },
+    });
+    expect(calls[2]).toMatchObject({ method: 'sendMessage', params: { chat_id: String(VISITOR) } });
+    expect(calls[2]?.params['text']).toBe(getTranslations('ru')('bot.received'));
+
+    calls.length = 0;
+    await handleUpdate(inboxDeps(), plain(VISITOR, 'One more thing'));
+    expect(calls.map((c) => c.params['chat_id'])).toEqual([String(ADMIN), String(ADMIN)]);
+  });
+
+  it("an admin's reply goes back to the visitor; other admin messages get the help line", async () => {
+    const copies: number[] = [];
+    const watching = inboxDeps();
+    await handleUpdate(
+      {
+        ...watching,
+        api: async (method, params) => {
+          const result = await watching.api(method, params);
+          if (method === 'copyMessage') copies.push((result as { message_id: number }).message_id);
+          return result;
+        },
+      },
+      plain(VISITOR + 10, 'Hello'),
+    );
+    const copied = copies[0];
+    calls.length = 0;
+    await handleUpdate(
+      inboxDeps(),
+      plain(ADMIN, 'Yes, it is.', { reply_to_message: { message_id: copied } }),
+    );
+    expect(calls[0]).toMatchObject({
+      method: 'copyMessage',
+      params: { chat_id: String(VISITOR + 10), from_chat_id: String(ADMIN), message_id: 50 },
+    });
+    expect(calls[1]?.params['text']).toBe(getTranslations('ru')('bot.admin.sent'));
+
+    calls.length = 0;
+    await handleUpdate(inboxDeps(), plain(ADMIN, 'hi'));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.params['text']).toBe(getTranslations('ru')('bot.admin.help'));
+  });
+
+  it('commands stay commands, and are never forwarded', async () => {
+    await handleUpdate(inboxDeps(), plain(VISITOR, '/help'));
+    expect(calls.map((c) => c.params['chat_id'])).toEqual([VISITOR]);
+    calls.length = 0;
+    await handleUpdate(inboxDeps(), plain(VISITOR, '/nosuchcommand'));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.params['text']).toBe(getTranslations('ru')('bot.unknown'));
+  });
+
+  it('/start mentions writing to the team only when the inbox is on', async () => {
+    await handleUpdate(inboxDeps(), plain(VISITOR, '/start'));
+    expect(String(lastSend()?.['text'])).toContain(getTranslations('ru')('bot.start.contact'));
+    await handleUpdate(deps(), plain(VISITOR, '/start'));
+    expect(String(lastSend()?.['text'])).not.toContain(getTranslations('ru')('bot.start.contact'));
+  });
+
+  it('rate-limited messages are dropped; with no admin able to receive, the visitor is told', async () => {
+    allow = false;
+    await handleUpdate(inboxDeps(), plain(VISITOR + 20, 'spam'));
+    expect(calls).toHaveLength(0);
+
+    allow = true;
+    failFor = ADMIN;
+    await handleUpdate(inboxDeps(), plain(VISITOR + 21, 'hello'));
+    expect(calls.at(-1)?.params['text']).toBe(getTranslations('ru')('bot.unavailable'));
+
+    calls.length = 0;
+    await handleUpdate(inboxDeps([]), plain(VISITOR + 22, 'hello'));
+    expect(calls.at(-1)?.params['text']).toBe(getTranslations('ru')('bot.unavailable'));
+  });
+
+  it('finds admins by their Telegram sign-in', async () => {
+    const admin = await newUser();
+    await t.db.update(user).set({ role: 'admin' }).where(eq(user.id, admin.id));
+    const student = await newUser();
+    const admins = await telegramAdmins(t.db);
+    expect(admins).toContain(String(admin.telegramId));
+    expect(admins).not.toContain(String(student.telegramId));
   });
 });

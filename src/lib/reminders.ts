@@ -131,6 +131,11 @@ export function reminderMail(
   };
 }
 
+/** A reminder mail as one Telegram message (test registration reminders use it). */
+export function reminderText(mail: Mail): string {
+  return `${mail.subject}\n\n${mail.text}`;
+}
+
 /**
  * The Telegram version: the same facts, with buttons instead of links
  * (Submitted ✓, Remind me in 3 days, Open in Applications).

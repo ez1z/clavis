@@ -10,6 +10,10 @@ export const telegramUserSchema = z.object({
   id,
   is_bot: z.boolean().optional(),
   language_code: z.string().max(35).optional(),
+  // Only for the line that tells admins who wrote to the bot (lib/bot/inbox.ts).
+  first_name: z.string().max(256).optional(),
+  last_name: z.string().max(256).optional(),
+  username: z.string().max(64).optional(),
 });
 
 export const messageSchema = z.object({
@@ -17,6 +21,8 @@ export const messageSchema = z.object({
   from: telegramUserSchema.optional(),
   chat: z.object({ id: z.number().int(), type: z.string().max(20) }),
   text: z.string().max(4096).optional(),
+  /** An admin answers a forwarded message by replying to it (lib/bot/inbox.ts). */
+  reply_to_message: z.object({ message_id: z.number().int() }).optional(),
 });
 
 export const callbackQuerySchema = z.object({
