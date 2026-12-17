@@ -2,11 +2,15 @@
 import { getTranslations, type Lang, type MessageKey } from '../i18n';
 import type { UniversityCard } from '../lib/db/queries';
 import { formatNumber } from '../lib/format';
-import Fact from './Fact.astro';
+import CardIcon from './CardIcon.astro';
 import MinistryBadge from './MinistryBadge.astro';
 import Text from './Text.astro';
 
-/** Three key facts: Ministry status, place, best ranking. */
+/**
+ * A compact row: initials, name and place, Ministry status, and the best
+ * ranking in a box on the right, so a long list reads like a table. The whole
+ * card opens the university.
+ */
 interface Props {
   lang: Lang;
   university: UniversityCard;
@@ -20,29 +24,113 @@ const rankings = [
   ['arwu', u.rankings.arwu],
   ['moscow', u.rankings.moscow],
 ] as const;
-const best = rankings.find(([, position]) => position !== null);
+const found = rankings.find(([, position]) => position !== null);
+const best = found ? { key: found[0], position: formatNumber(lang, found[1] ?? 0) } : null;
+
+// Up to two initials from the words that start with a capital letter.
+const initials = u.name.text
+  .split(/[\s-]+/)
+  .filter((word) => /^\p{Lu}/u.test(word))
+  .slice(0, 2)
+  .map((word) => word.charAt(0))
+  .join('');
 ---
 
-<article class="card university-card">
-  <h3 class="card-title">
-    <a href={`/${lang}/universities/${u.slug}`}>
-      <Text value={u.name} lang={lang} />
-    </a>
-  </h3>
-  <dl class="facts">
-    <Fact term={t('summary.ministry')}>
-      <MinistryBadge lang={lang} status={u.ministryStatus} />
-    </Fact>
-    <Fact term={t('university.place')}>
-      {u.city}, <Text value={u.countryName} lang={lang} label={false} />
-    </Fact>
-    <Fact term={t('university.rankings')}>
-      {best
-        ? t('card.ranking', {
-            name: t(`ranking.${best[0]}` as MessageKey),
-            position: formatNumber(lang, best[1] ?? 0),
-          })
-        : t('university.noRankings')}
-    </Fact>
-  </dl>
+<article class="card result-card university-card">
+  <div class="uni-row">
+    <span class="uni-mark" aria-hidden="true">
+      {initials || u.name.text.charAt(0)}
+    </span>
+    <div class="uni-main">
+      <h3 class="card-title">
+        <a href={`/${lang}/universities/${u.slug}`}>
+          <Text value={u.name} lang={lang} />
+        </a>
+      </h3>
+      <p class="card-meta">
+        <CardIcon name="pin" />
+        <span>
+          {u.city}, <Text value={u.countryName} lang={lang} label={false} />
+        </span>
+      </p>
+    </div>
+    {best ? (
+      <p class="uni-rank">
+        <span class="visually-hidden">
+          {t('card.ranking', {
+            name: t(`ranking.${best.key}` as MessageKey),
+            position: best.position,
+          })}
+        </span>
+        <span class="uni-rank-name" aria-hidden="true">
+          {t(`ranking.short.${best.key}` as MessageKey)}
+        </span>
+        <span class="uni-rank-value" aria-hidden="true">
+          {t('card.rank', { position: best.position })}
+        </span>
+      </p>
+    ) : (
+      <p class="uni-rank none">{t('card.noRanking')}</p>
+    )}
+  </div>
+  <div class="card-tags">
+    <MinistryBadge lang={lang} status={u.ministryStatus} />
+  </div>
 </article>
+
+<style>
+  .uni-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-3);
+  }
+  .uni-main {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .uni-mark {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    flex-shrink: 0;
+    border-radius: var(--radius-chip);
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-size: var(--text-small);
+    font-weight: var(--weight-bold);
+    letter-spacing: 0.02em;
+  }
+  .uni-rank {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    min-width: 3.75rem;
+    max-width: 6.5rem;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-chip);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--border);
+    text-align: center;
+  }
+  .uni-rank-name {
+    color: var(--ink-muted);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+    font-weight: var(--weight-semibold);
+  }
+  .uni-rank-value {
+    font-size: var(--text-title);
+    line-height: var(--leading-title);
+    font-weight: var(--weight-semibold);
+    font-variant-numeric: tabular-nums;
+  }
+  .uni-rank.none {
+    color: var(--ink-muted);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+    font-weight: var(--weight-medium);
+  }
+</style>
