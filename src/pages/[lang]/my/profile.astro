@@ -199,7 +199,7 @@ const email = isPlaceholderEmail(signedIn.user.email) ? null : signedIn.user.ema
         />
       </div>
 
-      <fieldset class="field">
+      <fieldset class="field choice-tiles">
         <legend>{t('profile.language')}</legend>
         {LANGS.map((code) => (
           <label class="choice" lang={code}>
@@ -214,7 +214,7 @@ const email = isPlaceholderEmail(signedIn.user.email) ? null : signedIn.user.ema
         ))}
       </fieldset>
 
-      <fieldset class="field">
+      <fieldset class="field choice-tiles">
         <legend>{t('profile.theme')}</legend>
         {THEMES.map((value) => (
           <label class="choice">
@@ -224,7 +224,7 @@ const email = isPlaceholderEmail(signedIn.user.email) ? null : signedIn.user.ema
         ))}
       </fieldset>
 
-      <fieldset class="field" aria-describedby="profile-reminders-hint">
+      <fieldset class="field choice-tiles" aria-describedby="profile-reminders-hint">
         <legend>{t('profile.reminders')}</legend>
         <p id="profile-reminders-hint" class="muted-note">
           {t('profile.remindersHint')}
@@ -464,6 +464,10 @@ const email = isPlaceholderEmail(signedIn.user.email) ? null : signedIn.user.ema
 <style>
   .section {
     gap: var(--space-4);
+  }
+  /* The tab is full width; text boxes and drop-downs stay a readable size. */
+  .section :global(.input) {
+    max-width: 32rem;
   }
   .badge-list ul {
     display: grid;
