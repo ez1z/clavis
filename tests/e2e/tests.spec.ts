@@ -23,23 +23,19 @@ test('an admin adds a test centre; the test page and a program show it', async (
   const name = `E2E SAT centre ${info.project.name} ${Date.now()}`;
   await signInAsAdmin(page, uniqueEmail(info, 'admin-tests'));
   await page.goto('/admin/tests/new');
-  await page.getByLabel(msg('en', 'admin.tests.test')).selectOption('sat');
-  await page.getByLabel(msg('en', 'admin.tests.name')).fill(name);
+  await page.locator('#f-test').selectOption('sat');
+  await page.locator('#f-name').fill(name);
   await page.locator('#f-place_en').fill('Ashgabat, Turkmenistan');
-  await page.getByLabel(msg('en', 'admin.tests.country')).fill('TM');
-  await page.getByLabel(msg('en', 'admin.tests.feeAmount')).fill('111');
-  await page.getByLabel(msg('en', 'admin.tests.feeCurrency')).fill('USD');
-  await page
-    .getByLabel(msg('en', 'admin.tests.dates'))
-    .fill(`${inDays(40)} | ${inDays(25)} | ${inDays(53)}\nnot a date`);
-  await page.getByLabel(msg('en', 'admin.field.sourceUrl')).fill('https://example.org/sat');
-  await page.getByLabel(msg('en', 'admin.field.published')).check();
+  await page.locator('#f-country_code').fill('TM');
+  await page.locator('#f-fee_amount').fill('111');
+  await page.locator('#f-fee_currency').fill('USD');
+  await page.locator('#f-dates').fill(`${inDays(40)} | ${inDays(25)} | ${inDays(53)}\nnot a date`);
+  await page.locator('#f-source_url').fill('https://example.org/sat');
+  await page.locator('#f-published').check();
   await page.getByRole('button', { name: msg('en', 'admin.create'), exact: true }).click();
   // The bad line is pointed out and nothing is saved.
   await expect(page.getByRole('alert').first()).toBeVisible();
-  await page
-    .getByLabel(msg('en', 'admin.tests.dates'))
-    .fill(`${inDays(40)} | ${inDays(25)} | ${inDays(53)}`);
+  await page.locator('#f-dates').fill(`${inDays(40)} | ${inDays(25)} | ${inDays(53)}`);
   await page.getByRole('button', { name: msg('en', 'admin.create'), exact: true }).click();
   await expect(
     page.getByRole('status').filter({ hasText: msg('en', 'admin.saved') }),
