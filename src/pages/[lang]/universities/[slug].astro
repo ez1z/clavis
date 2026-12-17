@@ -1,4 +1,5 @@
 ---
+import AiBox from '../../../components/AiBox.astro';
 import Breadcrumb from '../../../components/Breadcrumb.astro';
 import CapFlag from '../../../components/CapFlag.astro';
 import CityFacts from '../../../components/CityFacts.astro';
@@ -210,6 +211,17 @@ const allPrograms = page ? [...page.bachelors, ...page.preYears] : [];
           </a>
         )}
       </SummaryBox>
+      <AiBox
+        slot="side"
+        lang={lang}
+        variant="record"
+        target={{ type: 'university', slug: u.slug }}
+        back={
+          Astro.locals.canonicalQuery
+            ? `${Astro.url.pathname}?${Astro.locals.canonicalQuery}`
+            : Astro.url.pathname
+        }
+      />
 
       <div class="tabs-and-panel">
         <SegmentedTabs

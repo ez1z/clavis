@@ -1,0 +1,59 @@
+---
+/**
+ * One AI answer as a card. Plain text only (never set:html): the text is
+ * Gemini's, after the number guard. AiReview.tsx draws the same markup
+ * in the browser, so keep the class names in step.
+ */
+import '../styles/ai-answer.css';
+import { getTranslations, type Lang } from '../i18n';
+import type { Answer } from '../lib/ai/answer';
+import { answerTitleKey } from '../lib/ai/view';
+import type { AiKind } from '../lib/ai/prompts';
+
+interface Props {
+  lang: Lang;
+  answer: Answer;
+  mode: AiKind;
+}
+const { lang, answer, mode } = Astro.props;
+const t = getTranslations(lang);
+---
+
+<section class="ai-card">
+  <div class="ai-card__head">
+    <h2 class="ai-card__title">{t(answerTitleKey(mode))}</h2>
+    <span class="ai-tag">{t('ai.tag')}</span>
+  </div>
+  <p class="ai-card__summary">{answer.summary}</p>
+  {answer.points.length > 0 && (
+    <>
+      <h3 class="ai-card__label">{t('ai.points')}</h3>
+      <ul class="ai-card__list ai-card__list--points">
+        {answer.points.map((line) => (
+          <li>{line}</li>
+        ))}
+      </ul>
+    </>
+  )}
+  {answer.warnings.length > 0 && (
+    <>
+      <h3 class="ai-card__label">{t('ai.warnings')}</h3>
+      <ul class="ai-card__list ai-card__list--warnings">
+        {answer.warnings.map((line) => (
+          <li>{line}</li>
+        ))}
+      </ul>
+    </>
+  )}
+  {answer.next.length > 0 && (
+    <>
+      <h3 class="ai-card__label">{t('ai.steps')}</h3>
+      <ol class="ai-card__list ai-card__list--steps">
+        {answer.next.map((line) => (
+          <li>{line}</li>
+        ))}
+      </ol>
+    </>
+  )}
+  <p class="ai-card__foot">{t('ai.footer')}</p>
+</section>

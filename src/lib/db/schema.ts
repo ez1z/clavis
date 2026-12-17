@@ -963,3 +963,33 @@ export const auditLog = sqliteTable(
     index('audit_log_entity_idx').on(t.entityType, t.entityId),
   ],
 );
+
+/**
+ * AI reviews saved by the hash of what was asked (src/lib/ai/store.ts), so the
+ * same facts never spend Gemini quota twice. No user id is stored; `personal`
+ * rows (built from a student's answers) are deleted sooner. `created_at` is an
+ * ISO timestamp.
+ */
+export const aiAnswers = sqliteTable(
+  'ai_answers',
+  {
+    key: text('key').primaryKey(),
+    kind: text('kind').notNull(),
+    lang: text('lang').notNull(),
+    personal: integer('personal').notNull(),
+    body: text('body').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [index('ai_answers_created_idx').on(t.createdAt)],
+);
+
+/** Real Gemini calls per day: subject `global`, `user:<id>` or `ip:<hash>`. */
+export const aiUsage = sqliteTable(
+  'ai_usage',
+  {
+    day: text('day').notNull(),
+    subject: text('subject').notNull(),
+    count: integer('count').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.subject] })],
+);

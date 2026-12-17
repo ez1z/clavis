@@ -1,0 +1,44 @@
+/* AI reviews, the part that shows before a tap: the button, the tag and the
+   frame for the answer. The answer card, loading and notices are in ai-answer.css
+   (loaded on demand); the match-results and tracker sections in ai-sections.css. */
+
+/* The button, on university and program pages and inside the sections below. */
+.ai-form {
+  margin-top: var(--space-3);
+}
+/* Built on .button .button-secondary (base.css); this adds the full width. */
+.button.ai-trigger {
+  width: 100%;
+  padding-inline: var(--space-4);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.ai-trigger:hover {
+  background: var(--brand-soft);
+}
+.ai-trigger:focus-visible {
+  outline: var(--focus-ring-width) solid var(--brand);
+  outline-offset: 2px;
+}
+.ai-trigger[aria-busy='true'] {
+  cursor: progress;
+}
+.ai-tag {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-badge);
+  background: var(--brand-soft);
+  color: var(--ink);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  font-weight: var(--weight-semibold);
+}
+
+/* Where the answer, the loading bars or a notice appear. */
+.ai-result {
+  display: grid;
+  gap: var(--space-3);
+}
+.ai-result:empty {
+  display: none;
+}

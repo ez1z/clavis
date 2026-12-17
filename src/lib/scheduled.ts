@@ -4,9 +4,11 @@
  *
  * - 04:00 (09:00 Ashgabat): deadline reminders, by the Telegram bot (or email, when set up).
  * - 04:30 (09:30 Ashgabat): official exchange rates from the Central Bank of Turkmenistan.
- * - 23:00 (04:00 Ashgabat, the quietest hour): D1 backup to R2, when R2 is set up.
+ * - 23:00 (04:00 Ashgabat, the quietest hour): old AI answers and counts cleared, then the
+ *   D1 backup to R2, when R2 is set up.
  */
 import { emailEnabled, getMailer, getTelegramSender, siteUrl } from './auth/server.ts';
+import { cleanupAi } from './ai/store.ts';
 import { BACKUP_CRON, runBackup } from './backup.ts';
 import { createDb } from './db/client.ts';
 import { RATES_CRON, updateOfficialRates } from './official-rates.ts';
@@ -38,6 +40,15 @@ export async function runScheduled(cron: string, env: Env): Promise<void> {
     (run.ok ? console.info : console.warn)(line);
   }
   if (cron === BACKUP_CRON) {
+    // A failed cleanup must not skip the backup.
+    try {
+      const cleared = await cleanupAi(createDb(env.DB), today());
+      console.info(
+        `[clavis ai] removed ${cleared.answers} old answers, ${cleared.usage} old counts`,
+      );
+    } catch (error) {
+      console.warn('[clavis ai] cleanup failed', error);
+    }
     // No R2 bucket in production for now (server.ts filesBucket): D1 Time Travel only.
     const files = (env as { FILES?: R2Bucket }).FILES;
     if (!files) {

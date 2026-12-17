@@ -20,7 +20,8 @@ export const BACKUPS_KEPT = 30;
 export const BACKUP_CRON = '0 23 * * *';
 
 /** Tables whose rows are never written to a backup. */
-const SKIP_ROWS = new Set(['session', 'verification']);
+// AI answers and counts are short-lived and rebuilt on demand.
+const SKIP_ROWS = new Set(['session', 'verification', 'ai_answers', 'ai_usage']);
 const FTS_SHADOW = /_(data|idx|content|docsize|config)$/;
 
 interface MasterRow {

@@ -370,6 +370,16 @@ describe('Google (fake keys)', () => {
 describe('next path', () => {
   test('only paths on this site', () => {
     expect(safeNextPath('/tk/programs/x?tab=costs')).toBe('/tk/programs/x?tab=costs');
+    for (const sneaky of [
+      '/.//evil.example',
+      '/x/..//evil.example',
+      '/%2e//evil.example',
+      '//evil.example',
+      '/\\evil.example',
+      'https://evil.example',
+    ]) {
+      expect(safeNextPath(sneaky), sneaky).toBeNull();
+    }
     for (const bad of [
       'https://evil.example',
       '//evil.example',

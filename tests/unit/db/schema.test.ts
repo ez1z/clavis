@@ -69,6 +69,9 @@ describe('migrations', () => {
         // Tuition currency rates (migration 0010).
         'currency_rates',
         'audit_log',
+        // AI reviews (migration 0015).
+        'ai_answers',
+        'ai_usage',
         // FTS5 search indexes (migrations 0002, 0006); their shadow tables are filtered out above.
         'program_search',
         'university_search',

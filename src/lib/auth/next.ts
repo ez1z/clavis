@@ -14,7 +14,9 @@ export function safeNextPath(value: unknown): string | null {
   try {
     const url = new URL(value, 'http://clavis.local');
     if (url.origin !== 'http://clavis.local') return null;
-    return `${url.pathname}${url.search}${url.hash}`;
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    // Dot segments can collapse into a second slash (`/.//evil.example`): check the result too.
+    return path.startsWith('//') || path.startsWith('/\\') ? null : path;
   } catch {
     return null;
   }

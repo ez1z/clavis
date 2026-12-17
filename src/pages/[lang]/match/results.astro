@@ -7,6 +7,8 @@
  * a read, so no redirect. Personal, so never cached.
  */
 import '../../../styles/match.css';
+import AiBox from '../../../components/AiBox.astro';
+import '../../../styles/ai-sections.css';
 import MatchResultsBody from '../../../components/match/MatchResultsBody.astro';
 import MatchMemory from '../../../islands/MatchMemory';
 import { getTranslations, isLang, type MessageKey } from '../../../i18n';
@@ -113,6 +115,8 @@ const signedIn = hasSessionCookie(Astro.request);
         </button>
       </form>
     </header>
+
+    {results.total > 0 && <AiBox lang={lang} variant="review" back={here} />}
 
     <MatchResultsBody
       lang={lang}

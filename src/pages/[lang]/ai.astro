@@ -1,0 +1,81 @@
+---
+/**
+ * AI review without JavaScript: the form on a university, program, results or
+ * tracker page posts here, and the answer is shown on its own page with a Back
+ * link. The same server function as /api/ai/review. Signed-out students get
+ * the plain summary of a record (their answers are only on the device); the
+ * results review uses the flow's cookie answers. Never cached.
+ */
+import '../../styles/ai.css';
+import '../../styles/ai-answer.css';
+import AiAnswer from '../../components/AiAnswer.astro';
+import { getTranslations, isLang } from '../../i18n';
+import AppShell from '../../layouts/AppShell.astro';
+import { signInPath } from '../../lib/auth/urls';
+import { hasSessionCookie } from '../../lib/cache';
+import { handleAi } from '../../lib/ai/context';
+import { ERROR_STATUS, requestFromForm } from '../../lib/ai/request';
+import { readLimited } from '../../lib/body';
+import { noticeFor } from '../../lib/ai/view';
+
+export const prerender = false;
+
+const MAX_FORM = 4_000;
+const formFrom = (text: string) => {
+  const form = new FormData();
+  for (const [name, value] of new URLSearchParams(text)) form.append(name, value);
+  return form;
+};
+
+const { lang } = Astro.params;
+if (!isLang(lang)) return new Response(null, { status: 404 });
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+// Only the form posts here; a plain visit goes back where it came from.
+if (Astro.request.method !== 'POST') {
+  return Astro.redirect(`/${lang}`, 303);
+}
+
+const t = getTranslations(lang);
+// The form is a few short fields; read no more than that (src/lib/body.ts).
+const raw = await readLimited(Astro.request, MAX_FORM).catch(() => null);
+const form = raw === null ? null : formFrom(raw);
+const { input, back } = form ? requestFromForm(lang, form) : { input: null, back: `/${lang}` };
+const outcome = input
+  ? await handleAi(Astro.request, lang, input, Astro.response.headers)
+  : ({ ok: false, error: 'invalid' } as const);
+
+// The tracker needs an account: sign in, then come back to the item.
+if (!outcome.ok && outcome.error === 'auth') {
+  return Astro.redirect(signInPath(lang, { next: back }), 303);
+}
+if (!outcome.ok) Astro.response.status = ERROR_STATUS[outcome.error];
+const notice = outcome.ok ? null : noticeFor(outcome.error);
+---
+
+<AppShell lang={lang} title={t('ai.page.title')} noindex signedIn={hasSessionCookie(Astro.request)}>
+  <div class="ai-page">
+    <h1 class="page-title">{t('ai.page.title')}</h1>
+    {outcome.ok && <AiAnswer lang={lang} answer={outcome.answer} mode={outcome.mode} />}
+    {notice === 'limit' && (
+      <div class="ai-notice ai-notice--limit" role="status">
+        <p class="ai-notice__title">{t('ai.limit.title')}</p>
+        <p class="ai-notice__text">{t('ai.limit.text')}</p>
+      </div>
+    )}
+    {notice === 'off' && (
+      <div class="ai-notice ai-notice--limit" role="status">
+        <p class="ai-notice__text">{t('ai.off.text')}</p>
+      </div>
+    )}
+    {notice === 'error' && (
+      <div class="ai-notice ai-notice--error" role="alert">
+        <p class="ai-notice__title">{t('ai.error.title')}</p>
+        <p class="ai-notice__text">{t('ai.error.text')}</p>
+      </div>
+    )}
+    <a class="button button-secondary ai-page__back" href={back}>
+      {t('ai.page.back')}
+    </a>
+  </div>
+</AppShell>

@@ -215,7 +215,16 @@ Browsing never needs an account. Sign-in appears only when a student saves, trac
 
 - Replaces the four quick questions (2026-12). Start screen: student or parent. Then 11 questions (12 on the not-sure path): when to start; does the student know the major (yes → up to 3 majors; not sure → up to 3 school subjects and up to 2 kinds of work, which suggest majors); countries or anywhere; kind of place; study languages; tests and school grade average (optional); a foundation or language year first; budget per year, everything included; scholarship need; up to 2 priorities.
 - Matching is our own function (`src/lib/match/`): candidates from one indexed query (cached per data version), then hard exclusions (confirmed cost over budget; a published minimum the student misses, with TOEFL and Duolingo compared through the test makers' tables; no pre-year when they want direct entry; no full open-to-Turkmen scholarship when they need full funding; a passed deadline when starting this year; a very competitive program for a solid or basic profile) and a ranking from confirmed facts only, the two priorities counting three times. Each card shows the chance (Good chance / Ambitious / Chance not confirmed, explained), up to three reasons, warnings and the total years of the path.
-- Answers live in a session cookie during the questions (no JavaScript needed), on the device (`localStorage`, wrapped in try/catch) and in `profiles.quiz` after sign-in, tagged with the account they belong to; signing out forgets them on the device. Never in a URL. An AI review of the results comes later, as its own project.
+- Answers live in a session cookie during the questions (no JavaScript needed), on the device (`localStorage`, wrapped in try/catch) and in `profiles.quiz` after sign-in, tagged with the account they belong to; signing out forgets them on the device. Never in a URL. AI reviews of the results, records and tracker: see **AI reviews** below.
+
+**AI reviews**
+
+- One tap, no chat, no free text to the AI. Gemini API with a free key (`GEMINI_API_KEY`, Wrangler secret), called only from the server. Without a key the buttons don't show; `GEMINI_FAKE=1` gives canned answers on localhost for dev and tests.
+- Three places: match results ("Write my review"); university and program pages ("Does this fit me?" with complete Find my match answers, otherwise "Summarize for me"); tracker item ("What should I do next?").
+- Facts only from our data, built in `src/lib/ai/facts.ts`; unknown stays "not confirmed". A number guard drops any line with a number that isn't in the facts. Never advice on reporting study years, no admission promises, no agents or outside services. Nothing personal (name, email, Telegram id) is sent.
+- The reply is JSON (summary, points, warnings, next), rendered as plain text, never HTML, and labelled "Written by AI from Clavis data".
+- Answers are saved in D1 by input hash (personal 7 days, summaries 30; no user id). Daily caps in D1 (`ai_usage`): global (`AI_DAILY_CAP`, below the model's free daily limit), per user (`AI_USER_DAILY`), per IP /64 (`AI_IP_DAILY`), plus the `AI_LIMITER` per-IP rate limit. Saved answers cost no quota.
+- Works with JavaScript off: the button is a form that posts to `/[lang]/ai`, which shows the card and a Back link.
 
 **Tracker**
 
@@ -300,7 +309,7 @@ These rules apply to every milestone; a milestone isn't done if it breaks one.
 
 - All write endpoints check the session, validate input with Zod, and are rate-limited per user and IP.
 - CSRF protection on forms; strict Content-Security-Policy; no inline scripts except Astro's own.
-- Secrets (bot token, Google client secret, email key) only in Wrangler secrets, never in the repo.
+- Secrets (bot token, Google client secret, email key, `GEMINI_API_KEY`) only in Wrangler secrets, never in the repo.
 - Store the minimum: no age, no real name, no phone number. A user can delete their account and all their data from Profile.
 - Share pages and account pages send `noindex`.
 
