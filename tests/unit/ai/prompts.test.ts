@@ -18,6 +18,7 @@ describe('prompts', () => {
         expect(p).toMatch(/never promise or predict admission/i);
         expect(p).toMatch(/agents/i);
         expect(p).toMatch(/reported to any authority/i);
+        expect(p).toContain('Good news never goes in "warnings"');
       }
     }
   });
@@ -26,6 +27,13 @@ describe('prompts', () => {
     expect(systemPrompt('match_review', 'tk')).toMatch(/Turkmen \(Latin script\)[\s\S]*"siz"/);
     expect(systemPrompt('match_review', 'ru')).toMatch(/Russian[\s\S]*"вы"/);
     expect(systemPrompt('match_review', 'en')).toContain('English');
+  });
+
+  it('puts a Ministry approval with the good news, not under warnings', () => {
+    const p = systemPrompt('record_summary', 'en');
+    expect(p).toContain('Put a Ministry approval and open scholarships in "points"');
+    expect(p).not.toMatch(/"warnings"[^.]*\(cost, deadline, Ministry status/);
+    expect(RESPONSE_SCHEMA.properties.warnings.description).toMatch(/Never good news/);
   });
 
   it('asks Gemini for exactly the answer shape', () => {
