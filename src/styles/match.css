@@ -424,51 +424,22 @@
   height: auto;
   border-radius: var(--radius-card-large);
 }
-.art-hill-far {
-  fill: var(--brand-soft);
+.match-path-art--dark {
+  display: none;
 }
-.art-hill {
-  fill: var(--logo-leaf);
-  opacity: 0.55;
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .match-path-art--light {
+    display: none;
+  }
+  :root:not([data-theme='light']) .match-path-art--dark {
+    display: block;
+  }
 }
-.art-hill-near {
-  fill: var(--brand);
-  opacity: 0.85;
+:root[data-theme='dark'] .match-path-art--light {
+  display: none;
 }
-.art-sun {
-  fill: var(--accent);
-  opacity: 0.85;
-}
-.art-wall {
-  fill: var(--surface-raised);
-  stroke: var(--brand);
-  stroke-width: 2;
-}
-.art-roof {
-  fill: var(--surface-raised);
-  stroke: var(--brand);
-  stroke-width: 2;
-  stroke-linejoin: round;
-}
-.art-door {
-  fill: var(--accent);
-}
-.art-line,
-.art-trunk {
-  fill: none;
-  stroke: var(--brand);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-.art-leaf {
-  fill: var(--brand-soft);
-  stroke: var(--brand);
-  stroke-width: 2;
-}
-.art-path {
-  fill: var(--surface);
-  stroke: var(--brand);
-  stroke-width: 1.5;
+:root[data-theme='dark'] .match-path-art--dark {
+  display: block;
 }
 .match-points {
   display: grid;
