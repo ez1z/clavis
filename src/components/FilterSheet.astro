@@ -1,4 +1,5 @@
 ---
+import '../styles/controls.css';
 import { getTranslations, type Lang } from '../i18n';
 import FilterPanel, { type FilterPanelProps } from '../islands/FilterPanel';
 
@@ -173,12 +174,7 @@ const sheetId = `${panel.id}-sheet`;
       border: 1px solid var(--border);
       box-shadow: none;
       overflow-y: auto;
-      overscroll-behavior: contain;
       scrollbar-gutter: stable;
-      scrollbar-color: var(--border) transparent;
-    }
-    .filter-sheet:hover {
-      scrollbar-color: var(--ink-muted) transparent;
     }
     .filter-actions {
       margin-inline: calc(-1 * var(--space-5));

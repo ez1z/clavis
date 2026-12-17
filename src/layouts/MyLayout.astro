@@ -3,6 +3,9 @@
  * My Clav: title and the Tracker / Saved / Profile tabs. Account pages are
  * rendered per request, never cached, and kept out of search engines.
  */
+import '../styles/controls.css';
+import '../styles/progress.css';
+import '../styles/forms.css';
 import SegmentedTabs from '../components/SegmentedTabs.astro';
 import { getTranslations, type Lang } from '../i18n';
 import { myPath } from '../lib/auth/urls';

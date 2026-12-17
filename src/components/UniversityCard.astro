@@ -1,4 +1,5 @@
 ---
+import '../styles/cards.css';
 import { getTranslations, type Lang, type MessageKey } from '../i18n';
 import type { UniversityCard } from '../lib/db/queries';
 import { formatNumber } from '../lib/format';
@@ -7,7 +8,7 @@ import MinistryBadge from './MinistryBadge.astro';
 import Text from './Text.astro';
 
 /**
- * A compact row: initials, name and place, Ministry status, and the best
+ * A compact row: name and place, Ministry status, and the best
  * ranking in a box on the right, so a long list reads like a table. The whole
  * card opens the university.
  */
@@ -26,21 +27,10 @@ const rankings = [
 ] as const;
 const found = rankings.find(([, position]) => position !== null);
 const best = found ? { key: found[0], position: formatNumber(lang, found[1] ?? 0) } : null;
-
-// Up to two initials from the words that start with a capital letter.
-const initials = u.name.text
-  .split(/[\s-]+/)
-  .filter((word) => /^\p{Lu}/u.test(word))
-  .slice(0, 2)
-  .map((word) => word.charAt(0))
-  .join('');
 ---
 
 <article class="card result-card university-card">
   <div class="uni-row">
-    <span class="uni-mark" aria-hidden="true">
-      {initials || u.name.text.charAt(0)}
-    </span>
     <div class="uni-main">
       <h3 class="card-title">
         <a href={`/${lang}/universities/${u.slug}`}>
@@ -62,15 +52,15 @@ const initials = u.name.text
             position: best.position,
           })}
         </span>
-        <span class="uni-rank-name" aria-hidden="true">
+        <span class="text-label text-muted" aria-hidden="true">
           {t(`ranking.short.${best.key}` as MessageKey)}
         </span>
-        <span class="uni-rank-value" aria-hidden="true">
+        <span class="text-title" aria-hidden="true">
           {t('card.rank', { position: best.position })}
         </span>
       </p>
     ) : (
-      <p class="uni-rank none">{t('card.noRanking')}</p>
+      <p class="uni-rank text-label text-muted">{t('card.noRanking')}</p>
     )}
   </div>
   <div class="card-tags">
@@ -81,56 +71,23 @@ const initials = u.name.text
 <style>
   .uni-row {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
     gap: var(--space-3);
   }
-  .uni-main {
+  .uni-main,
+  .uni-rank {
     display: grid;
     gap: var(--space-1);
     min-width: 0;
   }
-  .uni-mark {
-    display: grid;
-    place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    flex-shrink: 0;
-    border-radius: var(--radius-chip);
-    background: var(--brand-soft);
-    color: var(--brand);
-    font-size: var(--text-small);
-    font-weight: var(--weight-bold);
-    letter-spacing: 0.02em;
-  }
   .uni-rank {
-    display: grid;
-    justify-items: center;
-    align-content: center;
+    place-items: center;
+    gap: 0;
     min-width: 3.75rem;
-    max-width: 6.5rem;
     padding: var(--space-1) var(--space-2);
     border-radius: var(--radius-chip);
-    background: var(--surface);
     box-shadow: inset 0 0 0 1px var(--border);
     text-align: center;
-  }
-  .uni-rank-name {
-    color: var(--ink-muted);
-    font-size: var(--text-label);
-    line-height: var(--leading-label);
-    font-weight: var(--weight-semibold);
-  }
-  .uni-rank-value {
-    font-size: var(--text-title);
-    line-height: var(--leading-title);
-    font-weight: var(--weight-semibold);
-    font-variant-numeric: tabular-nums;
-  }
-  .uni-rank.none {
-    color: var(--ink-muted);
-    font-size: var(--text-label);
-    line-height: var(--leading-label);
-    font-weight: var(--weight-medium);
   }
 </style>

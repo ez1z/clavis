@@ -1,4 +1,5 @@
 ---
+import '../styles/cards.css';
 import { getTranslations, type Lang, type MessageKey } from '../i18n';
 import type { ScholarshipCard } from '../lib/db/catalog';
 import { formatDate } from '../lib/format';
@@ -72,9 +73,7 @@ if (s.rolling) {
     </div>
     <div class="stacked">
       <dt>{t('summary.amount')}</dt>
-      <dd class="clamp">
-        {s.amountText ? <Text value={s.amountText} lang={lang} /> : t('common.notConfirmed')}
-      </dd>
+      <dd>{s.amountText ? <Text value={s.amountText} lang={lang} /> : t('common.notConfirmed')}</dd>
     </div>
   </dl>
 </article>

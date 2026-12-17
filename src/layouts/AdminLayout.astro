@@ -3,6 +3,8 @@
  * /admin: its own slim header and a list of sections instead of the public
  * nav. Rendered per request, never cached (middleware), never indexed.
  */
+import '../styles/controls.css';
+import '../styles/forms.css';
 import Logo from '../components/Logo.astro';
 import { getTranslations, type Lang, type MessageKey } from '../i18n';
 import BaseLayout from './BaseLayout.astro';
