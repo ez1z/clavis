@@ -1,6 +1,8 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { isLang } from '../../i18n';
+import { alertAfterResponse } from '../../lib/bot/after';
+import { notifyAdmins } from '../../lib/bot/alerts';
 import { submitReport } from '../../lib/report';
 import { clientIp, getDb } from '../../lib/server';
 
@@ -13,7 +15,7 @@ const STATUS = { invalid: 400, short: 400, long: 400, notFound: 404, rate: 429 }
  * POST { type, id, message, lang? } → 201 { ok: true } or 4xx { ok: false, error }.
  * Validated with Zod and rate-limited per IP, like the form page.
  */
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, locals }) => {
   let body: unknown;
   try {
     body = await request.json();
@@ -29,6 +31,11 @@ export const POST: APIRoute = async ({ request }) => {
     lang,
     allow: async () => (await env.REPORT_LIMITER.limit({ key: `report:${ip}` })).success,
   });
-  if (result.ok) return Response.json({ ok: true }, { status: 201 });
+  if (result.ok) {
+    alertAfterResponse(locals, 'admin alert', (d) =>
+      notifyAdmins(d.db, d.send, d.siteUrl, 'mistake'),
+    );
+    return Response.json({ ok: true }, { status: 201 });
+  }
   return Response.json({ ok: false, error: result.error }, { status: STATUS[result.error] });
 };

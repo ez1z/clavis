@@ -369,16 +369,16 @@ export function startTelegramApp(): void {
     }
   });
 
-  // Telegram reminders need the bot to be allowed to write to the student.
+  // Telegram reminders and alerts need the bot to be allowed to write to the student.
   document.addEventListener('change', (event) => {
     const input = event.target;
-    if (
+    const isTelegramOptIn =
       input instanceof HTMLInputElement &&
-      input.name === 'reminderChannel' &&
-      input.value === 'telegram' &&
       input.checked &&
-      supports('6.9')
-    ) {
+      ((input.name === 'reminderChannel' && input.value === 'telegram') ||
+        input.name === 'notifyReplies' ||
+        input.name === 'notifyChanges');
+    if (isTelegramOptIn && supports('6.9')) {
       postEvent('web_app_request_write_access');
     }
   });
