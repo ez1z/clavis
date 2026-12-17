@@ -41,6 +41,8 @@ import {
 } from '../../../lib/view';
 import { daysBetween } from '../../../lib/dates';
 import { getDb, today } from '../../../lib/server';
+import { getTestPlaces } from '../../../lib/test-centres';
+import { requiredTests } from '../../../lib/tests';
 
 export const prerender = false;
 
@@ -73,13 +75,15 @@ const rateNotes = [
   localRate ? currencyRateNote(t, lang, localRate) : null,
   money?.note && rate ? rateNote(t, lang, rate) : null,
 ].filter(Boolean);
-const [visa, living, documentSteps] = provider
-  ? await Promise.all([
-      getVisaFees(db, lang, provider.countryCode),
-      getLivingCost(db, provider),
-      getDocumentSteps(db, lang, provider.countryCode),
-    ])
-  : [null, null, []];
+const [visa, living, documentSteps, testPlaces] =
+  provider && p
+    ? await Promise.all([
+        getVisaFees(db, lang, provider.countryCode),
+        getLivingCost(db, provider),
+        getDocumentSteps(db, lang, provider.countryCode),
+        getTestPlaces(db, requiredTests(p.requirements)),
+      ])
+    : [null, null, [], {}];
 const livingSource = living && {
   note: null,
   detail: livingCostDetail(t, lang, living),
@@ -312,7 +316,7 @@ const pathLabel = (path: PathOption) => {
           {t('requirements.title')}
         </h2>
         <div class="section-body">
-          <Requirements lang={lang} requirements={p.requirements} />
+          <Requirements lang={lang} requirements={p.requirements} places={testPlaces} />
         </div>
       </section>
 

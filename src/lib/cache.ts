@@ -76,6 +76,7 @@ export function universityTab(params: URLSearchParams): UniversityTab {
 
 const SLUG = '[a-z0-9]+(?:-[a-z0-9]+)*';
 const DETAIL = new RegExp(`^/(universities|programs|colleges|scholarships)/${SLUG}$`);
+const TEST_PAGE = /^\/tests(?:\/[a-z]+)?$/;
 const BOARD = new RegExp(`^/discussions/(${SLUG})$`);
 const THREAD = new RegExp(`^/discussions/${SLUG}/[1-9][0-9]{0,9}$`);
 
@@ -111,6 +112,8 @@ export function cachePolicy(url: URL): CachePolicy | null {
   if (board && board[1] !== 'ask') {
     return { ttl: TTL.discussions, query: pageQuery(params), anonymousOnly: true };
   }
+  // Where to take a test: sittings move with the date, so a detail page's time.
+  if (TEST_PAGE.test(rest)) return { ttl: TTL.detail, query: '' };
   const detail = DETAIL.exec(rest);
   if (detail) {
     const tab = detail[1] === 'universities' ? universityTab(params) : 'programs';
