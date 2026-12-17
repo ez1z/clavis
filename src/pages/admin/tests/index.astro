@@ -1,0 +1,116 @@
+---
+/**
+ * /admin/tests: test centres, grouped by test. Drafts and centres not checked
+ * for 12 months are marked.
+ */
+import { getTranslations } from '../../../i18n';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { isStale } from '../../../lib/admin/form';
+import { requireAdmin } from '../../../lib/admin/guard';
+import { listTestCentres } from '../../../lib/admin/test-centres';
+import { formatDate } from '../../../lib/format';
+import { getDb, today } from '../../../lib/server';
+
+export const prerender = false;
+
+const admin = await requireAdmin(Astro.request, Astro.response.headers);
+if (admin instanceof Response) return admin;
+const { lang } = admin;
+const t = getTranslations(lang);
+const now = today();
+const rows = await listTestCentres(getDb());
+const deleted = Astro.url.searchParams.get('deleted') === '1';
+---
+
+<AdminLayout lang={lang} title={t('admin.tests.title')} section="/admin/tests">
+  <div class="head">
+    <h1 class="page-title">{t('admin.tests.title')}</h1>
+    <a class="button" href="/admin/tests/new">
+      {t('admin.tests.add')}
+    </a>
+  </div>
+  <p class="muted-note hint">{t('admin.tests.hint')}</p>
+  {deleted && (
+    <p class="notice notice-success" role="status">
+      {t('admin.deleted')}
+    </p>
+  )}
+  {rows.length === 0 ? (
+    <p class="text-muted">{t('admin.tests.none')}</p>
+  ) : (
+    <ul class="rows">
+      {rows.map((row) => (
+        <li class="row">
+          <div class="row-main">
+            <a class="row-title" href={`/admin/tests/${row.id}`}>
+              {t(`test.name.${row.test}`)}: {row.name}
+            </a>
+            <span class="muted-note">
+              {row.mode === 'online' ? t('admin.tests.mode.online') : (row.place ?? '')}
+              {' · '}
+              {t('admin.tests.section.dates')}: {row.dates}
+            </span>
+          </div>
+          <div class="row-badges">
+            {!row.published && <span class="badge badge-plain">{t('admin.draft')}</span>}
+            {isStale(row.lastChecked, now) && <span class="badge stale">{t('admin.stale')}</span>}
+            <span class="muted-note">
+              {t('admin.checked', { date: formatDate(lang, row.lastChecked) })}
+            </span>
+            {row.published && <a href={`/${lang}/tests/${row.test}`}>{t('admin.viewOnSite')}</a>}
+          </div>
+        </li>
+      ))}
+    </ul>
+  )}
+</AdminLayout>
+
+<style>
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .hint {
+    max-width: 40rem;
+  }
+  .rows {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--border);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .row-main {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .row-title {
+    font-weight: var(--weight-semibold);
+  }
+  .row-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  .stale {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .pager {
+    display: flex;
+    gap: var(--space-3);
+  }
+</style>
