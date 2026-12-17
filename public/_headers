@@ -1,6 +1,6 @@
 # Generated from src/lib/security.ts (a unit test keeps it in step).
 /*
-  Content-Security-Policy: frame-ancestors https://web.telegram.org; base-uri 'self'; object-src 'none'; form-action 'self'
+  Content-Security-Policy: frame-ancestors https://web.telegram.org; base-uri 'self'; object-src 'none'; form-action 'self' https://accounts.google.com
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()

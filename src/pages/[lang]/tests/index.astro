@@ -1,0 +1,55 @@
+---
+/** The admission tests Clavis has a "where to take it" page for. */
+import { getTranslations, isLang, type MessageKey } from '../../../i18n';
+import AppShell from '../../../layouts/AppShell.astro';
+import { TEST_CODES } from '../../../lib/db/values';
+
+export const prerender = false;
+
+const { lang } = Astro.params;
+if (!isLang(lang)) return new Response(null, { status: 404 });
+const t = getTranslations(lang);
+---
+
+<AppShell lang={lang} title={t('tests.title')}>
+  <div class="page">
+    <h1 class="page-title">{t('tests.title')}</h1>
+    <p class="text-muted">{t('tests.intro')}</p>
+    <ul class="tests">
+      {TEST_CODES.map((code) => (
+        <li class="card">
+          <a href={`/${lang}/tests/${code}`} class="text-title">
+            {t(`test.name.${code}`)}
+          </a>
+          <p class="text-muted">{t(`test.about.${code}` as MessageKey)}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+</AppShell>
+
+<style>
+  .page {
+    display: grid;
+    gap: var(--space-4);
+    max-width: 48rem;
+    padding-block: var(--space-5);
+  }
+  .tests {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tests li {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-4);
+  }
+  .tests a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+</style>

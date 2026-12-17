@@ -146,11 +146,11 @@ const emailCodes = emailEnabled();
         {google && (
           <>
             {(bot || emailCodes) && (
-              <p class="or" aria-hidden="true">
+              <p class="or google-method" aria-hidden="true">
                 {t('signIn.or')}
               </p>
             )}
-            <form method="post" action={googlePath(lang)}>
+            <form method="post" action={googlePath(lang)} class="google-method">
               {next && <input type="hidden" name="next" value={next} />}
               {action && <input type="hidden" name="action" value={action} />}
               <button type="submit" class="button button-secondary method">

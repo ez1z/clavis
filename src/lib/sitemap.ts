@@ -5,7 +5,7 @@
  * forms and admin pages stay out (they are noindex too).
  */
 import { DEFAULT_LANG, LANGS } from '../i18n/config.ts';
-import { TOPIC_SLUGS } from './db/values.ts';
+import { TEST_CODES, TOPIC_SLUGS } from './db/values.ts';
 
 export interface SitemapEntry {
   /** Path without the language, e.g. `/universities/demo-university-1`; '' is home. */
@@ -26,6 +26,8 @@ export const STATIC_PATHS = [
   '/terms',
   '/contact',
   '/community-rules',
+  '/tests',
+  ...TEST_CODES.map((code) => `/tests/${code}`),
   ...TOPIC_SLUGS.map((slug) => `/discussions/${slug}`),
 ];
 
