@@ -29,6 +29,7 @@
     "db:import": "node scripts/import-records.ts",
     "db:import-moe": "node scripts/import-moe-list.ts",
     "make-admin": "node scripts/make-admin.ts",
+    "bot:setup": "node scripts/telegram-setup.ts",
     "lighthouse": "node scripts/lighthouse.ts",
     "security:headers": "node scripts/write-headers.ts",
     "build:production": "node scripts/build-production.ts",

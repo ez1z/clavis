@@ -7,7 +7,7 @@
  * If a run is missed, the next one still sends: a reminder is due while the
  * days left are within two days below its mark (30: 28–30, 7: 5–7, 1: 0–1).
  */
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, lte, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { isLang, type Lang } from '../i18n/config.ts';
 import { getTranslations } from '../i18n/index.ts';
@@ -20,6 +20,7 @@ import {
   profiles,
   programs,
   reminderLog,
+  reminderSnoozes,
   scholarships,
   trackerItems,
   user,
@@ -27,6 +28,9 @@ import {
 import { REMINDER_DAYS, type ReminderChannel, type ReminderDays } from './db/values.ts';
 import type { Mail, Mailer } from './email.ts';
 import { formatDate } from './format.ts';
+import type { SendOptions, TelegramSender } from './telegram-bot.ts';
+import { appUrl } from './bot/context.ts';
+import { doneData, snoozeData } from './bot/callback-data.ts';
 import { OPEN_STAGES, reminderHorizon, viewsByIds, type TrackerItemView } from './tracker.ts';
 
 /** How many days below each mark a missed reminder is still sent. */
@@ -40,9 +44,6 @@ export function dueReminder(daysLeft: number): ReminderDays | null {
   return null;
 }
 
-/** Sends a Telegram bot message (lib/telegram-bot.ts). Absent: Telegram reminders wait for the next run. */
-export type TelegramSender = (telegramId: string, text: string) => Promise<void>;
-
 export interface ReminderDeps {
   db: Db;
   /** Null when email isn't set up: email reminders then wait, unsent and unlogged. */
@@ -51,6 +52,7 @@ export interface ReminderDeps {
   siteUrl: string;
   /** Today in Ashgabat, `YYYY-MM-DD`. */
   today: string;
+  /** Sends a Telegram bot message. Absent: Telegram reminders wait for the next run. */
   telegram?: TelegramSender | null;
   now?: Date;
 }
@@ -129,15 +131,54 @@ export function reminderMail(
   };
 }
 
-/** The same message for a Telegram bot chat (plain text). */
-export function reminderText(mail: Mail): string {
-  return `${mail.subject}\n\n${mail.text}`;
+/**
+ * The Telegram version: the same facts, with buttons instead of links
+ * (Submitted ✓, Remind me in 3 days, Open in Applications).
+ */
+export function telegramReminder(
+  lang: Lang,
+  item: TrackerItemView,
+  daysLeft: number,
+  siteUrl: string,
+  { snoozed = false } = {},
+): { text: string; options: SendOptions } {
+  const t = getTranslations(lang);
+  const name = item.provider ? `${item.name.text} · ${item.provider.text}` : item.name.text;
+  const date = item.deadline ? formatDate(lang, item.deadline) : '';
+  const text = [
+    t('email.reminder.subject', { n: daysLeft, name: item.name.text }),
+    '',
+    ...(snoozed ? [t('bot.reminder.snoozed')] : []),
+    t('email.reminder.body', { n: daysLeft, name, date }),
+    t('email.reminder.progress', { done: item.done, total: item.total }),
+    '',
+    t('bot.reminder.why'),
+  ].join('\n');
+  return {
+    text,
+    options: {
+      buttons: [
+        [
+          { text: t('bot.reminder.done'), callback_data: doneData(item.id) },
+          { text: t('bot.reminder.snooze'), callback_data: snoozeData(item.id) },
+        ],
+        [
+          {
+            text: t('bot.reminder.open'),
+            web_app: { url: appUrl(siteUrl, `/${lang}/my/tracker/${item.id}`) },
+          },
+        ],
+      ],
+    },
+  };
 }
 
 export async function runReminders(deps: ReminderDeps): Promise<ReminderRun> {
   const { db, mailer, siteUrl, today } = deps;
   const now = deps.now ?? new Date();
   const run: ReminderRun = { sent: 0, failed: 0, skipped: 0 };
+
+  if (deps.telegram) await sendSnoozed(deps, deps.telegram, run);
 
   const due = (await dueRows(db, today)).flatMap((row) => {
     const mark = dueReminder(daysBetween(today, row.deadline));
@@ -194,13 +235,19 @@ export async function runReminders(deps: ReminderDeps): Promise<ReminderRun> {
       continue;
     }
 
-    const mail = reminderMail(lang, d.email, item, daysBetween(today, d.deadline), {
-      item: `${siteUrl}/${lang}/my/tracker/${item.id}`,
-      profile: `${siteUrl}/${lang}/my/profile`,
-    });
+    const left = daysBetween(today, d.deadline);
     try {
-      if (d.channel === 'email') await mailer?.send(mail);
-      else await deps.telegram?.(telegramId ?? '', reminderText(mail));
+      if (d.channel === 'email') {
+        await mailer?.send(
+          reminderMail(lang, d.email, item, left, {
+            item: `${siteUrl}/${lang}/my/tracker/${item.id}`,
+            profile: `${siteUrl}/${lang}/my/profile`,
+          }),
+        );
+      } else {
+        const message = telegramReminder(lang, item, left, siteUrl);
+        await deps.telegram?.(telegramId ?? '', message.text, message.options);
+      }
       run.sent++;
     } catch (error) {
       // Give it back, so the next run (still inside the window) tries again.
@@ -212,4 +259,71 @@ export async function runReminders(deps: ReminderDeps): Promise<ReminderRun> {
     }
   }
   return run;
+}
+
+/**
+ * "Remind me in 3 days": snoozes whose day has come. Each is deleted first (the
+ * claim, so two runs can't both send it) and put back if Telegram fails. A
+ * snooze for an item that is no longer open, or whose deadline has passed, is
+ * just deleted.
+ */
+async function sendSnoozed(deps: ReminderDeps, telegram: TelegramSender, run: ReminderRun) {
+  const { db, today, siteUrl } = deps;
+  const rows = await db
+    .select({
+      itemId: reminderSnoozes.trackerItemId,
+      remindOn: reminderSnoozes.remindOn,
+      userId: trackerItems.userId,
+      stage: trackerItems.stage,
+      lang: profiles.preferredLang,
+      channel: profiles.reminderChannel,
+      telegramId: account.accountId,
+    })
+    .from(reminderSnoozes)
+    .innerJoin(trackerItems, eq(trackerItems.id, reminderSnoozes.trackerItemId))
+    .innerJoin(profiles, eq(profiles.userId, trackerItems.userId))
+    .leftJoin(
+      account,
+      and(eq(account.userId, trackerItems.userId), eq(account.providerId, 'telegram')),
+    )
+    .where(lte(reminderSnoozes.remindOn, today));
+
+  for (const row of rows) {
+    const claimed = await db
+      .delete(reminderSnoozes)
+      .where(
+        and(
+          eq(reminderSnoozes.trackerItemId, row.itemId),
+          eq(reminderSnoozes.remindOn, row.remindOn),
+        ),
+      )
+      .returning({ id: reminderSnoozes.trackerItemId });
+    if (claimed.length === 0) continue;
+    const lang: Lang = isLang(row.lang) ? row.lang : 'tk';
+    const [item] = await viewsByIds(db, lang, [row.itemId]);
+    const left = item?.deadline ? daysBetween(today, item.deadline) : null;
+    if (
+      !item ||
+      left === null ||
+      left < 0 ||
+      !(OPEN_STAGES as readonly string[]).includes(row.stage) ||
+      row.channel !== 'telegram' ||
+      !row.telegramId
+    ) {
+      run.skipped++;
+      continue;
+    }
+    const message = telegramReminder(lang, item, left, siteUrl, { snoozed: true });
+    try {
+      await telegram(row.telegramId, message.text, message.options);
+      run.sent++;
+    } catch (error) {
+      await db
+        .insert(reminderSnoozes)
+        .values({ trackerItemId: row.itemId, remindOn: row.remindOn })
+        .onConflictDoNothing();
+      console.error(`[clavis reminders] snoozed item ${row.itemId}: ${String(error)}`);
+      run.failed++;
+    }
+  }
 }

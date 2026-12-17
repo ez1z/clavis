@@ -584,7 +584,11 @@ export const account = sqliteTable(
     createdAt: createdAt(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
   },
-  (t) => [index('account_user_idx').on(t.userId)],
+  (t) => [
+    index('account_user_idx').on(t.userId),
+    // The bot finds a student by their Telegram id (provider 'telegram').
+    index('account_provider_account_idx').on(t.providerId, t.accountId),
+  ],
 );
 
 export const verification = sqliteTable(
@@ -632,6 +636,10 @@ export const profiles = sqliteTable(
     reminderChannel: text('reminder_channel', { enum: REMINDER_CHANNELS })
       .notNull()
       .default('none'),
+    /** Opt-in: a Telegram bot message when someone answers my question or my answer helped. */
+    notifyReplies: integer('notify_replies', { mode: 'boolean' }).notNull().default(false),
+    /** Opt-in: a daily Telegram digest of changes to what I saved or track. */
+    notifyChanges: integer('notify_changes', { mode: 'boolean' }).notNull().default(false),
   },
   (t) => [
     check('profiles_preferred_lang', oneOf(t.preferredLang, ['tk', 'ru', 'en'])),
@@ -754,6 +762,19 @@ export const reminderLog = sqliteTable(
     primaryKey({ columns: [t.trackerItemId, t.daysBefore] }),
     check('reminder_log_days_before', oneOf(t.daysBefore, REMINDER_DAYS)),
   ],
+);
+
+/** "Remind me in 3 days" from a Telegram reminder: sent again on `remind_on`, then deleted. */
+export const reminderSnoozes = sqliteTable(
+  'reminder_snoozes',
+  {
+    trackerItemId: integer('tracker_item_id')
+      .primaryKey()
+      .references(() => trackerItems.id, { onDelete: 'cascade' }),
+    /** `YYYY-MM-DD`, Ashgabat. */
+    remindOn: text('remind_on').notNull(),
+  },
+  (t) => [index('reminder_snoozes_remind_on_idx').on(t.remindOn)],
 );
 
 // ---------------------------------------------------------------------------
