@@ -1,0 +1,164 @@
+---
+/**
+ * Where a student in Turkmenistan can take one admission test: centres in
+ * Turkmenistan first, then online, then abroad, each with its fee, how long
+ * results take, the coming sittings (registration closing date and results
+ * date where published), a note, Last checked and Source. Unknown is said.
+ */
+import Breadcrumb from '../../../components/Breadcrumb.astro';
+import Text from '../../../components/Text.astro';
+import { getTranslations, isLang, type MessageKey } from '../../../i18n';
+import AppShell from '../../../layouts/AppShell.astro';
+import { formatDate, formatMoney, formatNumber } from '../../../lib/format';
+import { getDb, today } from '../../../lib/server';
+import { getTestCentres } from '../../../lib/test-centres';
+import { isTestCode, PLACE_ORDER } from '../../../lib/tests';
+
+export const prerender = false;
+
+const { lang, code } = Astro.params;
+if (!isLang(lang) || !code || !isTestCode(code)) return new Response(null, { status: 404 });
+const t = getTranslations(lang);
+const centres = await getTestCentres(getDb(), lang, code, today());
+const name = t(`test.name.${code}`);
+const groups = PLACE_ORDER.map((group) => ({
+  group,
+  centres: centres.filter((c) => c.group === group),
+})).filter((g) => g.centres.length > 0);
+const results = (r: { min: number | null; max: number }) =>
+  r.min === null
+    ? t('tests.resultsWithin', { n: r.max })
+    : r.min === r.max
+      ? t('tests.resultsDays', { n: r.min })
+      : t('tests.resultsDaysRange', {
+          min: formatNumber(lang, r.min),
+          max: formatNumber(lang, r.max),
+        });
+---
+
+<AppShell lang={lang} title={t('tests.metaTitle', { name })}>
+  <Breadcrumb
+    lang={lang}
+    items={[{ href: `/${lang}/tests`, label: t('tests.title') }]}
+    current={name}
+  />
+  <div class="page">
+    <header class="head">
+      <h1 class="page-title">{t('tests.pageTitle', { name })}</h1>
+      <p class="text-muted">{t(`test.about.${code}` as MessageKey)}</p>
+    </header>
+
+    {groups.length === 0 ? (
+      <p class="card empty">{t('tests.none')}</p>
+    ) : (
+      groups.map(({ group, centres: list }) => (
+        <section aria-labelledby={`group-${group}`} class="group">
+          <h2 id={`group-${group}`} class="section-title">
+            {t(`tests.group.${group}`)}
+          </h2>
+          {list.map((c) => (
+            <article class="card centre">
+              <h3 class="text-title">{c.name}</h3>
+              <dl class="facts">
+                <div>
+                  <dt>{t('tests.place')}</dt>
+                  <dd>{c.place ? <Text value={c.place} lang={lang} /> : t('tests.online')}</dd>
+                </div>
+                <div>
+                  <dt>{t('tests.fee')}</dt>
+                  <dd>
+                    {c.fee
+                      ? t(c.fee.from ? 'tests.feeFrom' : 'tests.feeExact', {
+                          amount: formatMoney(lang, c.fee.amount, c.fee.currency),
+                        })
+                      : t('common.notConfirmed')}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t('tests.results')}</dt>
+                  <dd>{c.results ? results(c.results) : t('common.notConfirmed')}</dd>
+                </div>
+              </dl>
+              {c.note && (
+                <p>
+                  <Text value={c.note} lang={lang} />
+                </p>
+              )}
+              <h4 class="label">{t('tests.dates')}</h4>
+              {c.sittings.length === 0 ? (
+                <p class="text-muted">{t('tests.noDates')}</p>
+              ) : (
+                <ul class="sittings">
+                  {c.sittings.map((s) => (
+                    <li>
+                      <strong>{formatDate(lang, s.testDate)}</strong>
+                      <span>
+                        {s.registrationCloses
+                          ? t('tests.registerBy', { date: formatDate(lang, s.registrationCloses) })
+                          : t('tests.registerByUnknown')}
+                      </span>
+                      {s.resultsDate && (
+                        <span>
+                          {t('tests.resultsOn', { date: formatDate(lang, s.resultsDate) })}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p class="muted-note">
+                {t('common.lastChecked', { date: formatDate(lang, c.lastChecked) })}
+                {c.sourceUrl && (
+                  <>
+                    {' · '}
+                    <a href={c.sourceUrl} rel="noopener noreferrer" target="_blank">
+                      {t('common.source')}
+                    </a>
+                  </>
+                )}
+              </p>
+            </article>
+          ))}
+        </section>
+      ))
+    )}
+    <p class="muted-note">{t('tests.checkOfficial')}</p>
+  </div>
+</AppShell>
+
+<style>
+  .page {
+    display: grid;
+    gap: var(--space-5);
+    max-width: 48rem;
+    padding-block: var(--space-5);
+  }
+  .head,
+  .group {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .centre,
+  .empty {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-5);
+  }
+  .label {
+    margin: 0;
+    font-size: var(--text-label);
+    font-weight: var(--weight-semibold);
+  }
+  .sittings {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .sittings li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+  }
+</style>

@@ -72,6 +72,10 @@ describe('migrations', () => {
         // AI reviews (migration 0015).
         'ai_answers',
         'ai_usage',
+        // Where to take each test, and its registration reminders (migration 0016).
+        'test_centres',
+        'test_dates',
+        'test_reminder_log',
         // FTS5 search indexes (migrations 0002, 0006); their shadow tables are filtered out above.
         'program_search',
         'university_search',

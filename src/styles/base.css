@@ -453,3 +453,8 @@ input[type='radio']:disabled {
   background: var(--brand-soft);
   box-shadow: inset 0 0 0 2px var(--brand);
 }
+
+/* Google refuses sign-in inside app webviews, so the Mini App hides it (lib/telegram-app.ts). */
+:root[data-telegram-app] .google-method {
+  display: none;
+}

@@ -21,6 +21,13 @@ describe('security headers', () => {
     expect(HEADER_CSP).not.toMatch(/frame-ancestors[^;]*\*/);
   });
 
+  it('forms post only to Clavis, which may redirect them to Google sign-in', () => {
+    // "Continue with Google" is a form whose answer redirects to Google; without
+    // Google here the browser blocks that redirect.
+    expect(HEADER_CSP).toContain("form-action 'self' https://accounts.google.com");
+    expect(HEADER_CSP).not.toMatch(/form-action[^;]*\*/);
+  });
+
   it('the meta policy allows no inline or remote code', () => {
     const all = META_DIRECTIVES.join('; ');
     expect(all).not.toContain('unsafe-inline');

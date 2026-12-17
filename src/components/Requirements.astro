@@ -4,17 +4,28 @@ import type { ProgramRequirements } from '../lib/db/schema';
 import { DOCUMENTS } from '../lib/db/values';
 import { formatNumber } from '../lib/format';
 import { minimumLines } from '../lib/requirements';
+import type { TestCode } from '../lib/db/values';
+import { otherTestCode, type PlaceGroup } from '../lib/tests';
 
 /** English test, other tests and documents for one program. Unknown is said, not guessed. */
 interface Props {
   lang: Lang;
   requirements: ProgramRequirements;
+  /**
+   * When given, each test gets a link to its page on where to take it, saying
+   * whether a centre is in Turkmenistan, online or abroad (lib/test-centres.ts).
+   */
+  places?: Partial<Record<TestCode, PlaceGroup>>;
 }
-const { lang, requirements: r } = Astro.props;
+const { lang, requirements: r, places } = Astro.props;
 const t = getTranslations(lang);
 // Only documents we have words for; anything else in the data is left out, never shown raw.
 const documents = r.documents.filter((d) => (DOCUMENTS as readonly string[]).includes(d));
 const minimums = minimumLines(r);
+const whereLabel = (code: TestCode) => {
+  const group = places?.[code];
+  return group ? t(`tests.whereIn.${group}`) : t('tests.where');
+};
 const empty =
   r.ieltsMin === null &&
   minimums.length === 0 &&
@@ -34,17 +45,37 @@ const empty =
             {r.ieltsMin === null
               ? t('requirements.noEnglishTest')
               : t('requirements.ielts', { score: formatNumber(lang, r.ieltsMin) })}
+            {places && r.ieltsMin !== null && (
+              <a class="where" href={`/${lang}/tests/ielts`}>
+                {whereLabel('ielts')}
+              </a>
+            )}
           </li>
           {minimums.map((m) => (
-            <li>{t(`requirements.${m.test}`, { score: formatNumber(lang, m.min) })}</li>
-          ))}
-          {r.otherTests.map((test) => (
             <li>
-              {test.min === null
-                ? test.name
-                : t('requirements.otherTest', { name: test.name, min: test.min })}
+              {t(`requirements.${m.test}`, { score: formatNumber(lang, m.min) })}
+              {places && m.test !== 'grade' && (
+                <a class="where" href={`/${lang}/tests/${m.test}`}>
+                  {whereLabel(m.test)}
+                </a>
+              )}
             </li>
           ))}
+          {r.otherTests.map((test) => {
+            const code = places ? otherTestCode(test.name) : null;
+            return (
+              <li>
+                {test.min === null
+                  ? test.name
+                  : t('requirements.otherTest', { name: test.name, min: test.min })}
+                {code && (
+                  <a class="where" href={`/${lang}/tests/${code}`}>
+                    {whereLabel(code)}
+                  </a>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </dd>
     </div>
@@ -70,5 +101,12 @@ const empty =
     margin: 0;
     padding-inline-start: var(--space-5);
     font-weight: var(--weight-regular);
+  }
+  /* Its own line, with a full touch target. */
+  .where {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: var(--text-small);
   }
 </style>
