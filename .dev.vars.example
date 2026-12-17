@@ -3,6 +3,8 @@
 BETTER_AUTH_SECRET=dev-only-secret-change-me-0123456789abcdef
 # A made-up bot token: tests sign Telegram login data with it. Not a real bot.
 TELEGRAM_BOT_TOKEN=123456:dev-only-fake-telegram-token
+# Turns on the bot inbox locally; leave empty (the local token is fake).
+TELEGRAM_WEBHOOK_SECRET=
 # Leave empty to hide "Continue with Google" locally. Real values come from Eziz.
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=

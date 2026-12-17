@@ -21,6 +21,7 @@ interface __BaseEnv_Env {
 	CONTACT_EMAIL: string;
 	BETTER_AUTH_SECRET: string;
 	TELEGRAM_BOT_TOKEN: string;
+	TELEGRAM_WEBHOOK_SECRET: string;
 	GOOGLE_CLIENT_ID: string;
 	GOOGLE_CLIENT_SECRET: string;
 	GEMINI_API_KEY: string;
@@ -33,7 +34,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "SITE_URL" | "TELEGRAM_BOT_USERNAME" | "EMAIL_FROM" | "DEV_MAILBOX" | "BETTER_AUTH_SECRET" | "TELEGRAM_BOT_TOKEN" | "GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "SITE_URL" | "TELEGRAM_BOT_USERNAME" | "EMAIL_FROM" | "DEV_MAILBOX" | "BETTER_AUTH_SECRET" | "TELEGRAM_BOT_TOKEN" | "TELEGRAM_WEBHOOK_SECRET" | "GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET">> {}
 }
 declare module "*.txt" {
 	const value: string;

@@ -1230,5 +1230,13 @@
   "about.team.title": "Clavis-i kim alyp barýar",
   "about.team.body": "Clavis-i Clavis topary döredýär. Ol garaşsyz: Bilim ministrligine, hiç bir uniwersitete ýa-da agentlige degişli däl.",
   "about.team.check": "Her ýazgyny resmi çeşmeler bilen barlaýarys we haçan hem-de nirede barlanandygyny görkezýäris. Şeýle-de bolsa, ýüz tutmazdan öň elmydama uniwersitetden anyklaň.",
-  "footer.rulesHeading": "Düzgünler"
+  "footer.rulesHeading": "Düzgünler",
+  "bot.welcome": "Salam! Bu Clavis boty. Habaryňyzy şu ýere ýazyň, Clavis topary size şu çatda jogap berer.",
+  "bot.received": "Sag boluň, Clavis topary habaryňyzy aldy we şu ýerde jogap berer.",
+  "bot.unavailable": "Bagyşlaň, häzir Clavis topary bu ýerde habar alyp bilenok. Soňrak täzeden synanyşyň.",
+  "bot.admin.help": "Clavis botuna ýazylan habarlar şu ýere gelýär. Jogap bermek üçin şol habara jogap ýazyň.",
+  "bot.admin.from": "{from} ýazdy. Jogap bermek üçin şu ýa-da indiki habara jogap ýazyň.",
+  "bot.admin.sent": "Iberildi.",
+  "bot.admin.failed": "Gowuşmady. Adam boty petiklän bolmagy mümkin.",
+  "privacy.bot.body": "Telegramda Clavis botuna ýazsaňyz, size jogap bermek üçin habaryňyz we Telegramdaky adyňyz Clavis toparyna gelýär. Jogap size ýetsin diýip, bot habaryň haýsy çatdan gelendigini 30 gün ýatda saklaýar; habarlaryň özi Telegramda galýar."
 }
