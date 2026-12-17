@@ -226,8 +226,11 @@ export function recordSummaryFacts(
       study_language: p.languageOfStudy,
       duration_years: p.durationYears,
       tuition_per_year_usd: p.tuitionPerYearUsd,
-      tuition_official:
-        p.tuitionAmount === null ? null : { amount: p.tuitionAmount, currency: p.tuitionCurrency },
+      // Only when the university quotes another currency. A null here once read to the model
+      // as "the official tuition is not confirmed", next to a confirmed USD tuition.
+      ...(p.tuitionAmount === null || p.tuitionCurrency === 'USD'
+        ? {}
+        : { tuition_in_local_currency: { amount: p.tuitionAmount, currency: p.tuitionCurrency } }),
       pre_year_required: p.preYearRequired,
       direct_entry: p.directEntry,
       paths: input.page.paths.map(pathFacts),

@@ -167,6 +167,26 @@ describe('record_summary facts', () => {
     );
   });
 
+  it('gives the local-currency tuition only when the university quotes another currency', async () => {
+    const page = (await getProgramPageById(t.db, 101, opts))!;
+    const withCurrency = (amount: number | null, currency: string) =>
+      recordSummaryFacts({
+        type: 'program',
+        lang: 'en',
+        dataVersion: 4,
+        page: {
+          ...page,
+          program: { ...page.program, tuitionAmount: amount, tuitionCurrency: currency },
+        },
+        city: null,
+      });
+    expect(withCurrency(null, 'USD')).not.toHaveProperty('tuition_in_local_currency');
+    expect(withCurrency(8778, 'USD')).not.toHaveProperty('tuition_in_local_currency');
+    expect(withCurrency(36000, 'MYR')).toMatchObject({
+      tuition_in_local_currency: { amount: 36000, currency: 'MYR' },
+    });
+  });
+
   it('summarizes a university with its programs', async () => {
     const page = (await getUniversityPage(t.db, 'demo-university-1', opts))!;
     const facts = recordSummaryFacts({ type: 'university', lang: 'en', dataVersion: 4, page });
