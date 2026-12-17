@@ -31,7 +31,7 @@ test('an admin adds a test centre; the test page and a program show it', async (
   await page.locator('#f-fee_currency').fill('USD');
   await page.locator('#f-dates').fill(`${inDays(40)} | ${inDays(25)} | ${inDays(53)}\nnot a date`);
   await page.locator('#f-source_url').fill('https://example.org/sat');
-  await page.locator('#f-published').check();
+  await page.locator('input[name="published"]').check();
   await page.getByRole('button', { name: msg('en', 'admin.create'), exact: true }).click();
   // The bad line is pointed out and nothing is saved.
   await expect(page.getByRole('alert').first()).toBeVisible();
