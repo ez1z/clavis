@@ -100,6 +100,31 @@ export type ShareScope = (typeof SHARE_SCOPES)[number];
 export const REMINDER_DAYS = [30, 7, 1] as const;
 export type ReminderDays = (typeof REMINDER_DAYS)[number];
 
+/**
+ * Admission tests a program can ask for, with a page on where a student in
+ * Turkmenistan can sit each one (`test_centres`). TR-YÖS is `yos`, the Russian
+ * TRKI / TORFL is `trki`.
+ */
+export const TEST_CODES = [
+  'ielts',
+  'toefl',
+  'duolingo',
+  'sat',
+  'pte',
+  'yos',
+  'muet',
+  'trki',
+] as const;
+export type TestCode = (typeof TEST_CODES)[number];
+
+/** A test centre is a place to go, or the test is taken online at home. */
+export const TEST_MODES = ['in_person', 'online'] as const;
+export type TestMode = (typeof TEST_MODES)[number];
+
+/** Days before a test's registration closes that a tracker reminder goes out. */
+export const TEST_REMINDER_DAYS = [7, 1] as const;
+export type TestReminderDays = (typeof TEST_REMINDER_DAYS)[number];
+
 export const REMINDER_CHANNELS = ['email', 'telegram', 'none'] as const;
 export type ReminderChannel = (typeof REMINDER_CHANNELS)[number];
 

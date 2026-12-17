@@ -28,6 +28,11 @@ import {
   type CoarseFilters,
 } from '../../../src/lib/match/candidates.ts';
 import { CANDIDATE_CAP } from '../../../src/lib/match/tuning.ts';
+import {
+  testCentresQuery,
+  testDatesQuery,
+  testPlacesQuery,
+} from '../../../src/lib/test-centres.ts';
 import { createTestDb, TODAY, type TestDb } from './test-db.ts';
 
 let t: TestDb;
@@ -193,5 +198,11 @@ describe('query plans use indexes', () => {
     );
     expect(query).not.toBeNull();
     if (query) expect(await fullScans(query)).toEqual([]);
+  });
+
+  test('test pages and the requirement lines on program pages', async () => {
+    expect(await fullScans(testCentresQuery(t.db, 'sat'))).toEqual([]);
+    expect(await fullScans(testDatesQuery(t.db, [1, 2], TODAY))).toEqual([]);
+    expect(await fullScans(testPlacesQuery(t.db, ['ielts', 'sat']))).toEqual([]);
   });
 });
