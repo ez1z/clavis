@@ -261,6 +261,7 @@ a {
 }
 .facts > div {
   display: grid;
+  align-content: start;
   gap: var(--space-1);
 }
 .facts dt {

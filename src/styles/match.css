@@ -632,15 +632,16 @@
 .match-card .provider {
   margin: 0;
 }
+/* Both pills sit at the start: in Turkmen they often take two lines, and a
+   pill pushed to the right on its own line looked broken. */
 .match-card-top {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  justify-content: space-between;
   gap: var(--space-2);
 }
 .match-chance {
-  margin-inline-start: auto;
+  max-width: 100%;
 }
 .match-chance summary {
   display: inline-flex;
