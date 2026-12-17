@@ -330,6 +330,8 @@ export function startTelegramApp(): void {
   const data = launchData();
   if (!data || started) return;
   started = true;
+  // Google refuses sign-in in Telegram's webview: base.css hides `.google-method` here.
+  document.documentElement.dataset['telegramApp'] = '';
   listen();
 
   postEvent('web_app_ready');

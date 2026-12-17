@@ -25,6 +25,8 @@ describe('cachePolicy', () => {
       '/en/universities/demo-university-1',
       '/en/colleges/demo-pathway-college-1',
       '/en/scholarships/demo-scholarship-1',
+      '/en/tests',
+      '/tk/tests/ielts',
     ]) {
       expect(policy(path)?.ttl, path).toBe(TTL.detail);
     }

@@ -17,7 +17,8 @@ export const POST: APIRoute = async ({ params, request }) => {
   const lang = params['lang'];
   if (!isLang(lang)) return new Response(null, { status: 404 });
 
-  const form = await request.formData();
+  // A request without a form body (not from our buttons) counts as an empty form.
+  const form = await request.formData().catch(() => new FormData());
   const field = (name: string) => {
     const value = form.get(name);
     return typeof value === 'string' ? value : null;
@@ -32,8 +33,13 @@ export const POST: APIRoute = async ({ params, request }) => {
   try {
     if (await getSignedIn(request.headers)) {
       const profile = myPath(lang, 'profile');
+      // Better Auth adds `&error=<code>` to this; Profile shows it under Google.
       const { headers, response } = await auth.api.linkSocialAccount({
-        body: { provider: 'google', callbackURL: profile, errorCallbackURL: profile },
+        body: {
+          provider: 'google',
+          callbackURL: profile,
+          errorCallbackURL: `${profile}?link=google`,
+        },
         headers: request.headers,
         returnHeaders: true,
       });

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "eb137290-0aa1-466a-9fca-0d60b6a1e723",
+  "id": "d88aba54-89eb-4b96-9943-50b82e0f8986",
   "prevId": "aee07f98-3db8-48aa-baff-69c9dcbf0551",
   "tables": {
     "account": {
@@ -105,14 +105,6 @@
           "name": "account_user_idx",
           "columns": [
             "user_id"
-          ],
-          "isUnique": false
-        },
-        "account_provider_account_idx": {
-          "name": "account_provider_account_idx",
-          "columns": [
-            "provider_id",
-            "account_id"
           ],
           "isUnique": false
         }
@@ -1093,22 +1085,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'none'"
-        },
-        "notify_replies": {
-          "name": "notify_replies",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "notify_changes": {
-          "name": "notify_changes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
         }
       },
       "indexes": {},
@@ -1479,52 +1455,6 @@
           "value": "\"reminder_log\".\"days_before\" in (30, 7, 1)"
         }
       }
-    },
-    "reminder_snoozes": {
-      "name": "reminder_snoozes",
-      "columns": {
-        "tracker_item_id": {
-          "name": "tracker_item_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "remind_on": {
-          "name": "remind_on",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "reminder_snoozes_remind_on_idx": {
-          "name": "reminder_snoozes_remind_on_idx",
-          "columns": [
-            "remind_on"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "reminder_snoozes_tracker_item_id_tracker_items_id_fk": {
-          "name": "reminder_snoozes_tracker_item_id_tracker_items_id_fk",
-          "tableFrom": "reminder_snoozes",
-          "tableTo": "tracker_items",
-          "columnsFrom": [
-            "tracker_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
     },
     "replies": {
       "name": "replies",
@@ -2429,6 +2359,344 @@
         "share_links_item": {
           "name": "share_links_item",
           "value": "(\"share_links\".\"scope\" = 'item' and \"share_links\".\"item_id\" is not null) or (\"share_links\".\"scope\" = 'tracker' and \"share_links\".\"item_id\" is null)"
+        }
+      }
+    },
+    "test_centres": {
+      "name": "test_centres",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "test": {
+          "name": "test",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "place": {
+          "name": "place",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "place_tk": {
+          "name": "place_tk",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "place_ru": {
+          "name": "place_ru",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fee_amount": {
+          "name": "fee_amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fee_currency": {
+          "name": "fee_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fee_from": {
+          "name": "fee_from",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "results_days_min": {
+          "name": "results_days_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "results_days_max": {
+          "name": "results_days_max",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "note_en": {
+          "name": "note_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "note_tk": {
+          "name": "note_tk",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "note_ru": {
+          "name": "note_ru",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_checked": {
+          "name": "last_checked",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "published": {
+          "name": "published",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        }
+      },
+      "indexes": {
+        "test_centres_test_idx": {
+          "name": "test_centres_test_idx",
+          "columns": [
+            "test",
+            "published"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "test_centres_test": {
+          "name": "test_centres_test",
+          "value": "\"test_centres\".\"test\" in ('ielts', 'toefl', 'duolingo', 'sat', 'pte', 'yos', 'muet', 'trki')"
+        },
+        "test_centres_mode": {
+          "name": "test_centres_mode",
+          "value": "\"test_centres\".\"mode\" in ('in_person', 'online')"
+        },
+        "test_centres_fee": {
+          "name": "test_centres_fee",
+          "value": "(\"test_centres\".\"fee_amount\" is null and \"test_centres\".\"fee_currency\" is null) or (\"test_centres\".\"fee_amount\" >= 0 and length(\"test_centres\".\"fee_currency\") = 3)"
+        },
+        "test_centres_results": {
+          "name": "test_centres_results",
+          "value": "\"test_centres\".\"results_days_min\" is null or (\"test_centres\".\"results_days_min\" >= 0 and (\"test_centres\".\"results_days_max\" is null or \"test_centres\".\"results_days_max\" >= \"test_centres\".\"results_days_min\"))"
+        },
+        "test_centres_place": {
+          "name": "test_centres_place",
+          "value": "\"test_centres\".\"mode\" = 'online' or \"test_centres\".\"place\" is not null"
+        },
+        "test_centres_published_source": {
+          "name": "test_centres_published_source",
+          "value": "\"test_centres\".\"published\" = 0 or \"test_centres\".\"source_url\" is not null"
+        }
+      }
+    },
+    "test_dates": {
+      "name": "test_dates",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "centre_id": {
+          "name": "centre_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "test_date": {
+          "name": "test_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "registration_closes": {
+          "name": "registration_closes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "results_date": {
+          "name": "results_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "test_dates_centre_date_unique": {
+          "name": "test_dates_centre_date_unique",
+          "columns": [
+            "centre_id",
+            "test_date"
+          ],
+          "isUnique": true
+        },
+        "test_dates_closes_idx": {
+          "name": "test_dates_closes_idx",
+          "columns": [
+            "registration_closes"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "test_dates_centre_id_test_centres_id_fk": {
+          "name": "test_dates_centre_id_test_centres_id_fk",
+          "tableFrom": "test_dates",
+          "tableTo": "test_centres",
+          "columnsFrom": [
+            "centre_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "test_dates_order": {
+          "name": "test_dates_order",
+          "value": "(\"test_dates\".\"registration_closes\" is null or \"test_dates\".\"registration_closes\" <= \"test_dates\".\"test_date\") and (\"test_dates\".\"results_date\" is null or \"test_dates\".\"results_date\" >= \"test_dates\".\"test_date\")"
+        }
+      }
+    },
+    "test_reminder_log": {
+      "name": "test_reminder_log",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "test_date_id": {
+          "name": "test_date_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "days_before": {
+          "name": "days_before",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "test_reminder_log_user_id_user_id_fk": {
+          "name": "test_reminder_log_user_id_user_id_fk",
+          "tableFrom": "test_reminder_log",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "test_reminder_log_test_date_id_test_dates_id_fk": {
+          "name": "test_reminder_log_test_date_id_test_dates_id_fk",
+          "tableFrom": "test_reminder_log",
+          "tableTo": "test_dates",
+          "columnsFrom": [
+            "test_date_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "test_reminder_log_user_id_test_date_id_days_before_pk": {
+          "columns": [
+            "user_id",
+            "test_date_id",
+            "days_before"
+          ],
+          "name": "test_reminder_log_user_id_test_date_id_days_before_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "test_reminder_log_days_before": {
+          "name": "test_reminder_log_days_before",
+          "value": "\"test_reminder_log\".\"days_before\" in (7, 1)"
         }
       }
     },

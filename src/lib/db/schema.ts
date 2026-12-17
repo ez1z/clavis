@@ -43,6 +43,9 @@ import {
   SHARE_SCOPES,
   STUDENT_LIFE,
   TRACKER_STAGES,
+  TEST_CODES,
+  TEST_MODES,
+  TEST_REMINDER_DAYS,
   TRI_STATES,
   TURKMEN_PRESENCE,
   UNIVERSITY_TYPES,
@@ -294,6 +297,81 @@ export const documentSteps = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.countryCode, t.position] }),
     check('document_steps_position', sql`${t.position} >= 1`),
+  ],
+);
+
+/**
+ * Where a student in Turkmenistan can sit an admission test: a centre in
+ * Ashgabat, the test online at home, or the nearest place abroad. Proper names
+ * are kept as written; the note has a column per language (no `translations`
+ * entity, so its CHECK stays as it is). Null fee or results time = "Not confirmed".
+ */
+export const testCentres = sqliteTable(
+  'test_centres',
+  {
+    id: integer('id').primaryKey(),
+    test: text('test', { enum: TEST_CODES }).notNull(),
+    mode: text('mode', { enum: TEST_MODES }).notNull(),
+    /** The centre or provider, as it calls itself. */
+    name: text('name').notNull(),
+    /**
+     * In-person only: the place as shown, city and country, e.g. "Bukhara,
+     * Uzbekistan", with Turkmen and Russian spellings (English is used when empty).
+     */
+    place: text('place'),
+    placeTk: text('place_tk'),
+    placeRu: text('place_ru'),
+    /** ISO 3166 alpha-2, e.g. 'TM'; null for an online test open from anywhere. */
+    countryCode: text('country_code'),
+    /** In `fee_currency`; `fee_from` = the source gives it as a starting price. */
+    feeAmount: integer('fee_amount'),
+    feeCurrency: text('fee_currency'),
+    feeFrom: integer('fee_from', { mode: 'boolean' }).notNull().default(false),
+    /** Days from the test to results, as the source says (min = max for one figure). */
+    resultsDaysMin: integer('results_days_min'),
+    resultsDaysMax: integer('results_days_max'),
+    noteEn: text('note_en'),
+    noteTk: text('note_tk'),
+    noteRu: text('note_ru'),
+    ...publicRecord(),
+  },
+  (t) => [
+    index('test_centres_test_idx').on(t.test, t.published),
+    check('test_centres_test', oneOf(t.test, TEST_CODES)),
+    check('test_centres_mode', oneOf(t.mode, TEST_MODES)),
+    check(
+      'test_centres_fee',
+      sql`(${t.feeAmount} is null and ${t.feeCurrency} is null) or (${t.feeAmount} >= 0 and length(${t.feeCurrency}) = 3)`,
+    ),
+    check(
+      'test_centres_results',
+      sql`${t.resultsDaysMin} is null or (${t.resultsDaysMin} >= 0 and (${t.resultsDaysMax} is null or ${t.resultsDaysMax} >= ${t.resultsDaysMin}))`,
+    ),
+    check('test_centres_place', sql`${t.mode} = 'online' or ${t.place} is not null`),
+    publishNeedsSource('test_centres', t),
+  ],
+);
+
+/** A sitting at a test centre. Null `registration_closes` / `results_date` = not confirmed. */
+export const testDates = sqliteTable(
+  'test_dates',
+  {
+    id: integer('id').primaryKey(),
+    centreId: integer('centre_id')
+      .notNull()
+      .references(() => testCentres.id, { onDelete: 'cascade' }),
+    testDate: text('test_date').notNull(),
+    registrationCloses: text('registration_closes'),
+    resultsDate: text('results_date'),
+  },
+  (t) => [
+    uniqueIndex('test_dates_centre_date_unique').on(t.centreId, t.testDate),
+    // The daily reminder run reads sittings whose registration closes soon.
+    index('test_dates_closes_idx').on(t.registrationCloses),
+    check(
+      'test_dates_order',
+      sql`(${t.registrationCloses} is null or ${t.registrationCloses} <= ${t.testDate}) and (${t.resultsDate} is null or ${t.resultsDate} >= ${t.testDate})`,
+    ),
   ],
 );
 
@@ -775,6 +853,25 @@ export const reminderSnoozes = sqliteTable(
     remindOn: text('remind_on').notNull(),
   },
   (t) => [index('reminder_snoozes_remind_on_idx').on(t.remindOn)],
+);
+
+/** Test registration reminders already sent: one per student, sitting and mark. */
+export const testReminderLog = sqliteTable(
+  'test_reminder_log',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    testDateId: integer('test_date_id')
+      .notNull()
+      .references(() => testDates.id, { onDelete: 'cascade' }),
+    daysBefore: integer('days_before').notNull(),
+    sentAt: integer('sent_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.testDateId, t.daysBefore] }),
+    check('test_reminder_log_days_before', oneOf(t.daysBefore, TEST_REMINDER_DAYS)),
+  ],
 );
 
 // ---------------------------------------------------------------------------

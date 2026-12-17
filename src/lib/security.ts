@@ -37,7 +37,9 @@ export const HEADER_CSP = [
   'frame-ancestors https://web.telegram.org',
   "base-uri 'self'",
   "object-src 'none'",
-  "form-action 'self'",
+  // "Continue with Google" posts here, then redirects to Google's sign-in page;
+  // browsers check form-action on that redirect too.
+  "form-action 'self' https://accounts.google.com",
 ].join('; ');
 
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {

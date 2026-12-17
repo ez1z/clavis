@@ -213,11 +213,11 @@ export default function SignInSheet(props: SignInSheetProps) {
           {googleAction && (
             <>
               {(telegramHref || emailCodes) && (
-                <p class="sheet-or" aria-hidden="true">
+                <p class="sheet-or google-method" aria-hidden="true">
                   {s.or}
                 </p>
               )}
-              <form method="post" action={googleAction}>
+              <form method="post" action={googleAction} class="google-method">
                 <input type="hidden" name="next" value={next} />
                 <input type="hidden" name="action" value={action} />
                 <button type="submit" class="button button-secondary sheet-method">
