@@ -1,24 +1,33 @@
 ---
 import ContentPage from '../../components/ContentPage.astro';
 import { LANGS, type Lang } from '../../i18n';
+import { POLICY_UPDATED } from '../../lib/site';
 
 export function getStaticPaths() {
   return LANGS.map((lang) => ({ params: { lang } }));
 }
 const lang = Astro.params.lang as Lang;
+const contactLink = { href: `/${lang}/contact`, label: 'legal.contactLink' } as const;
 ---
 
 <ContentPage
   lang={lang}
   metaTitle="privacy.metaTitle"
   title="privacy.title"
+  updated={POLICY_UPDATED}
   sections={[
     { body: ['privacy.intro'] },
     { title: 'privacy.account.title', body: ['privacy.account.body'] },
     { title: 'privacy.messages.title', body: ['privacy.messages.body'] },
+    { title: 'privacy.posts.title', body: ['privacy.posts.body', 'privacy.share.body'] },
     { title: 'privacy.device.title', body: ['privacy.device.body'] },
     { title: 'privacy.reports.title', body: ['privacy.reports.body'] },
     { title: 'privacy.ai.title', body: ['privacy.ai.body'] },
-    { title: 'privacy.control.title', body: ['privacy.control.body'] },
+    { title: 'privacy.hosting.title', body: ['privacy.hosting.body', 'privacy.hosting.signIn'] },
+    { title: 'privacy.keep.title', body: ['privacy.keep.body'] },
+    { title: 'privacy.young.title', body: ['privacy.young.body'] },
+    { title: 'privacy.control.title', body: ['privacy.control.body', 'privacy.rights.body'] },
+    { title: 'legal.changes.title', body: ['privacy.changes.body'] },
+    { title: 'legal.contact.title', body: ['legal.contact.body'], link: contactLink },
   ]}
 />

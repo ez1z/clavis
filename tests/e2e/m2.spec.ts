@@ -283,6 +283,9 @@ test.describe('With JavaScript off', () => {
     '/en/about',
     '/tk/how-we-check',
     '/ru/privacy',
+    '/en/terms',
+    '/tk/contact',
+    '/ru/community-rules',
   ]) {
     test(`${path} renders`, async ({ page }) => {
       const response = await page.goto(path);

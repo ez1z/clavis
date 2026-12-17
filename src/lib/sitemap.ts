@@ -23,6 +23,9 @@ export const STATIC_PATHS = [
   '/about',
   '/how-we-check',
   '/privacy',
+  '/terms',
+  '/contact',
+  '/community-rules',
   ...TOPIC_SLUGS.map((slug) => `/discussions/${slug}`),
 ];
 

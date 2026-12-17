@@ -161,6 +161,11 @@ const emailCodes = emailEnabled();
         )}
 
         <p class="muted-note">{t('signIn.privacy')}</p>
+        <p class="muted-note legal-links">
+          <a href={`/${lang}/privacy`}>{t('footer.privacy')}</a>
+          <span aria-hidden="true"> · </span>
+          <a href={`/${lang}/terms`}>{t('footer.terms')}</a>
+        </p>
       </>
     ) : (
       <>
