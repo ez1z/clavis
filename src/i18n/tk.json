@@ -39,6 +39,7 @@
   "signIn.error.telegram-expired": "Bu Telegram girişiniň möhleti geçdi. Täzeden synanyşyň.",
   "signIn.error.telegram-taken": "Bu Telegram hasaby başga bir Clavis hasabyna baglanan.",
   "signIn.error.google": "Google bilen girip bolmady. Täzeden synanyşyň.",
+  "signIn.error.google-taken": "Bu Google hasaby başga bir Clavis hasabyna baglanan. Şol hasaba girmek üçin Google bilen giriň.",
   "signIn.error.generic": "Bir zat nädogry boldy. Täzeden synanyşyň.",
   "signIn.telegram.title": "Telegram bilen dowam et",
   "signIn.telegram.body": "Düwmä basyň we Telegram-da tassyklaň. Clavis diňe Telegram ID-ňizi alýar, başga hiç zat saklanmaýar.",

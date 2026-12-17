@@ -140,7 +140,16 @@ const [profile, badges, universityOptions] = await Promise.all([
   universityChoices(db, lang),
 ]);
 const badgeRequested = Astro.url.searchParams.get('badge') === 'requested';
-const badgeError = discussionError(t, Astro.url.searchParams.get('error'));
+// A failed "Link Google" comes back as ?link=google&error=<Better Auth code>.
+const googleLinkFailed = Astro.url.searchParams.get('link') === 'google';
+const googleLinkError: MessageKey | null = !googleLinkFailed
+  ? null
+  : Astro.url.searchParams.get('error') === 'account_already_linked_to_different_user'
+    ? 'signIn.error.google-taken'
+    : 'signIn.error.google';
+const badgeError = googleLinkFailed
+  ? null
+  : discussionError(t, Astro.url.searchParams.get('error'));
 const themeCookie = Astro.cookies.get(THEME_COOKIE)?.value;
 const theme: Theme = themeCookie === 'light' || themeCookie === 'dark' ? themeCookie : 'system';
 const updated = Astro.url.searchParams.get('updated') === '1';
@@ -341,7 +350,7 @@ const email = isPlaceholderEmail(signedIn.user.email) ? null : signedIn.user.ema
         </li>
       )}
       {google && (
-        <li>
+        <li class={methods.has('google') ? undefined : 'google-method'}>
           <span class="method-name">{t('profile.method.google')}</span>
           {methods.has('google') ? (
             <span class="badge badge-plain">{t('profile.method.linked')}</span>
@@ -351,6 +360,11 @@ const email = isPlaceholderEmail(signedIn.user.email) ? null : signedIn.user.ema
                 {t('profile.method.link', { method: t('profile.method.google') })}
               </button>
             </form>
+          )}
+          {googleLinkError && !methods.has('google') && (
+            <p class="form-error" role="alert">
+              {t(googleLinkError)}
+            </p>
           )}
         </li>
       )}

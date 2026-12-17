@@ -39,6 +39,7 @@
   "signIn.error.telegram-expired": "That Telegram sign-in is too old. Try again.",
   "signIn.error.telegram-taken": "That Telegram account is already linked to another Clavis account.",
   "signIn.error.google": "Google sign-in didn't work. Try again.",
+  "signIn.error.google-taken": "That Google account is already linked to another Clavis account. Sign in with Google to use that account.",
   "signIn.error.generic": "Something went wrong. Try again.",
   "signIn.telegram.title": "Continue with Telegram",
   "signIn.telegram.body": "Tap the button and confirm in Telegram. Clavis gets your Telegram ID, nothing else is kept.",
