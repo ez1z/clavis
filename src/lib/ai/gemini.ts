@@ -14,7 +14,8 @@ export interface AiEnv {
 }
 
 export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
-export const TIMEOUT_MS = 15_000;
+/** Turkmen answers took up to ~16 s on gemini-3.5-flash-lite (2026-12-18); waiting costs no CPU time. */
+export const TIMEOUT_MS = 25_000;
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 export interface GenerateRequest {
