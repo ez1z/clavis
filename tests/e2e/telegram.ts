@@ -14,6 +14,15 @@ export function botToken(): string {
   return token;
 }
 
+export function webhookSecret(): string {
+  const vars = readFileSync(new URL('../../.dev.vars', import.meta.url), 'utf8');
+  const secret = /^TELEGRAM_WEBHOOK_SECRET=(.+)$/m.exec(vars)?.[1]?.trim();
+  if (!secret) {
+    throw new Error('TELEGRAM_WEBHOOK_SECRET missing from .dev.vars (copy .dev.vars.example)');
+  }
+  return secret;
+}
+
 /** A Telegram id of its own for each test run, so nothing is shared between tests. */
 export function telegramId(info: TestInfo): number {
   let hash = 0;
@@ -30,13 +39,24 @@ export const THEMES = {
 
 export async function launchUrl(
   id: number,
-  { lang = 'ru', theme = 'light' as keyof typeof THEMES, tamper = false } = {},
+  {
+    lang = 'ru',
+    theme = 'light' as keyof typeof THEMES,
+    tamper = false,
+    startParam,
+  }: {
+    lang?: string;
+    theme?: keyof typeof THEMES;
+    tamper?: boolean;
+    startParam?: string;
+  } = {},
 ): Promise<string> {
   let initData = await signInitData(
     {
       user: JSON.stringify({ id, first_name: 'Test', language_code: lang }),
       auth_date: String(Math.floor(Date.now() / 1000)),
       query_id: 'e2e',
+      ...(startParam ? { start_param: startParam } : {}),
     },
     botToken(),
   );
