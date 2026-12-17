@@ -467,4 +467,23 @@ const year = new Date().getFullYear();
       display: none;
     }
   }
+  /* Small desktops: Turkmen and English menu labels are long, so tighten the
+     spacing to keep the menu on one line next to the language switch. */
+  @media (min-width: 1024px) and (max-width: 1199px) {
+    .header-inner {
+      gap: var(--space-4);
+    }
+    .header-nav ul {
+      gap: 0;
+    }
+    .header-nav a {
+      padding-inline: var(--space-2);
+    }
+    .header-actions {
+      gap: var(--space-2);
+    }
+    .sign-in {
+      padding-inline: var(--space-4);
+    }
+  }
 </style>
