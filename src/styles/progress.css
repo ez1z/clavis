@@ -1,0 +1,25 @@
+/* Progress bar: tracker, My Clav, the share page and Home's Next deadline card.
+   Imported only there, so other pages stay small (SPEC budget). */
+.board-progress progress,
+.progress-bar {
+  width: 100%;
+  height: 0.5rem;
+  border: 0;
+  border-radius: var(--radius-badge);
+  background: var(--brand-soft);
+  accent-color: var(--brand);
+  overflow: hidden;
+  appearance: none;
+}
+.board-progress progress::-webkit-progress-bar,
+.progress-bar::-webkit-progress-bar {
+  background: var(--brand-soft);
+}
+.board-progress progress::-webkit-progress-value,
+.progress-bar::-webkit-progress-value {
+  background: var(--brand);
+}
+.board-progress progress::-moz-progress-bar,
+.progress-bar::-moz-progress-bar {
+  background: var(--brand);
+}

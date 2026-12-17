@@ -1,16 +1,21 @@
 ---
+import '../styles/cards.css';
 import { getTranslations, type Lang } from '../i18n';
 import type { ProgramCard } from '../lib/db/queries';
 import type { UsdTmtRate } from '../lib/format';
 import { languageName } from '../lib/format';
 import { levelLabel, tuitionText, yearsText } from '../lib/view';
 import CapFlag from './CapFlag.astro';
+import CardIcon from './CardIcon.astro';
 import CompareToggle from './CompareToggle.astro';
-import Fact from './Fact.astro';
 import MinistryBadge from './MinistryBadge.astro';
 import Text from './Text.astro';
 
-/** Three key facts: tuition, length (with total years when a pre-year applies), language. */
+/**
+ * Title, where it is taught, its tags, then three key facts in rows that line
+ * up from card to card: tuition, length (with total years when a pre-year
+ * applies), language. The whole card opens the program.
+ */
 interface Props {
   lang: Lang;
   program: ProgramCard;
@@ -21,6 +26,8 @@ const { lang, program: p, rate, headingLevel = 'h3' } = Astro.props;
 const t = getTranslations(lang);
 const Heading = headingLevel;
 const money = tuitionText(t, lang, p, rate);
+// "about $3,800 · about 66,500 TMT": one line each, so they stack under the price.
+const moneyNotes = money?.note ? money.note.split(' · ') : [];
 
 let pathNote: string | null = null;
 if (p.level === 'bachelor') {
@@ -37,50 +44,49 @@ if (p.level === 'bachelor') {
 }
 ---
 
-<article class="card program-card">
-  <div class="badges">
-    <span class="badge badge-plain">{levelLabel(t, p.level)}</span>
-    {p.provider.ministryStatus && <MinistryBadge lang={lang} status={p.provider.ministryStatus} />}
-    {money?.overCap && <CapFlag lang={lang} />}
-  </div>
+<article class="card result-card program-card">
   <Heading class="card-title">
     <a href={`/${lang}/programs/${p.slug}`}>
       <Text value={p.name} lang={lang} />
     </a>
   </Heading>
-  <p class="provider text-small text-muted">
-    <Text value={p.provider.name} lang={lang} label={false} /> · {p.provider.city},{' '}
-    <Text value={p.provider.countryName} lang={lang} label={false} />
+  <p class="card-meta">
+    <CardIcon name="building" />
+    <span>
+      <Text value={p.provider.name} lang={lang} label={false} /> · {p.provider.city},{' '}
+      <Text value={p.provider.countryName} lang={lang} label={false} />
+    </span>
   </p>
-  <dl class="facts">
-    <Fact term={t('summary.tuition')} note={money?.note}>
-      {money ? t('common.perYear', { amount: money.main }) : t('common.costNotConfirmed')}
-    </Fact>
-    <Fact term={t('summary.duration')} note={pathNote}>
-      {yearsText(t, p.durationYears)}
-    </Fact>
-    <Fact term={t('summary.taughtIn')}>{languageName(lang, p.languageOfStudy)}</Fact>
+  <div class="card-tags">
+    <span class="badge badge-plain">{levelLabel(t, p.level)}</span>
+    {p.provider.ministryStatus && <MinistryBadge lang={lang} status={p.provider.ministryStatus} />}
+    {money?.overCap && <CapFlag lang={lang} />}
+  </div>
+  <dl class="card-facts">
+    <div>
+      <dt>{t('summary.tuition')}</dt>
+      <dd>
+        {money ? t('common.perYear', { amount: money.main }) : t('common.costNotConfirmed')}
+        {moneyNotes.map((note) => (
+          <span class="note">{note}</span>
+        ))}
+      </dd>
+    </div>
+    <div>
+      <dt>{t('summary.duration')}</dt>
+      <dd>
+        {yearsText(t, p.durationYears)}
+        {pathNote && <span class="note">{pathNote}</span>}
+      </dd>
+    </div>
+    <div>
+      <dt>{t('summary.taughtIn')}</dt>
+      <dd>{languageName(lang, p.languageOfStudy)}</dd>
+    </div>
   </dl>
   {p.level === 'bachelor' && (
-    <div class="actions">
+    <div class="card-actions">
       <CompareToggle lang={lang} compareKey={String(p.id)} />
     </div>
   )}
 </article>
-
-<style>
-  .badges {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .program-card .facts {
-    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-  }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: auto;
-  }
-</style>

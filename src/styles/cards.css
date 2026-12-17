@@ -1,0 +1,94 @@
+/* Result cards: ProgramCard, UniversityCard, ScholarshipCard. Imported by those
+   components only, so other pages stay small (SPEC budget).
+   Title first, a muted line for where, small tags, then key facts as rows
+   (label left, value right) that line up from card to card. The title link
+   covers the whole card; tags and buttons inside stay clickable on top. */
+.result-card {
+  position: relative;
+}
+.result-card:hover {
+  border-color: var(--brand);
+}
+.result-card .card-title a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.result-card button {
+  position: relative;
+  z-index: 1;
+}
+.card-meta,
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.card-meta {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.card-meta svg {
+  flex-shrink: 0;
+}
+.card-meta,
+.card-facts dt,
+.card-facts .note {
+  color: var(--ink-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: var(--weight-regular);
+}
+/* Tags are small to look at; the Ministry badge keeps a 44 px tap area. */
+.result-card .card-tags .ministry-badge {
+  min-height: 0;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-label);
+}
+.result-card .card-tags .ministry-badge::before {
+  content: '';
+  position: absolute;
+  inset: -10px 0;
+}
+.card-facts {
+  display: grid;
+  margin: 0;
+}
+.card-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+.card-facts > div + div {
+  margin-top: var(--space-2);
+}
+.card-facts dd {
+  margin: 0 0 0 auto;
+  font-weight: var(--weight-semibold);
+  text-align: end;
+}
+.card-facts .note {
+  display: block;
+}
+/* A long value (a scholarship's amount): label above, text below, 3 lines. */
+.card-facts > .stacked {
+  display: grid;
+}
+.card-facts > .stacked dd {
+  margin: 0;
+  text-align: start;
+  font-weight: var(--weight-medium);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.card-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+}
