@@ -1,7 +1,8 @@
 ---
 import '../styles/controls.css';
 import { getTranslations, type Lang } from '../i18n';
-import FilterPanel, { type FilterPanelProps } from '../islands/FilterPanel';
+import FilterPanel from './FilterPanel.astro';
+import type { FilterPanelProps } from '../lib/search/filter-panel';
 
 /**
  * Where the filters live: a bottom sheet on phones (opened by FiltersButton
@@ -33,7 +34,7 @@ const sheetId = `${panel.id}-sheet`;
       </svg>
     </button>
   </div>
-  <FilterPanel client:visible {...panel} />
+  <FilterPanel {...panel} />
 </div>
 
 <style is:global>

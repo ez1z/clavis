@@ -13,8 +13,7 @@ const SCHOLARSHIP = '/en/scholarships/demo-scholarship-1';
 
 /**
  * Opens the filter controls: the sheet on phones; on desktop they're always shown.
- * With JavaScript on, waits for the island (client:visible) to hydrate, which on
- * phones only happens once the sheet is open.
+ * With JavaScript on, waits for the filter script to wire the form.
  */
 async function openFilters(page: Page, projectName: string, live = true) {
   if (isPhone(projectName)) {
@@ -23,7 +22,7 @@ async function openFilters(page: Page, projectName: string, live = true) {
   const sheet = page.locator('#filters-sheet');
   await expect(sheet).toBeVisible();
   if (live) {
-    await expect(page.locator('astro-island:has(#filters)')).not.toHaveAttribute('ssr', /.*/);
+    await expect(page.locator('#filters')).toHaveAttribute('data-ready', '');
   }
   return sheet;
 }
