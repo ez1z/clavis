@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  hasEnglishTest,
   localRequirements,
   minimumLines,
   otherTestsText,
@@ -71,5 +72,31 @@ describe('minimumLines', () => {
       { test: 'grade', min: 4.5 },
     ]);
     expect(minimumLines(base)).toEqual([]);
+  });
+});
+
+describe('whether an English test is listed', () => {
+  const none = { ...base, otherTests: [] };
+  it('counts IELTS, TOEFL and Duolingo minimums', () => {
+    expect(hasEnglishTest(none)).toBe(false);
+    expect(hasEnglishTest({ ...none, toeflMin: 80 })).toBe(true);
+    expect(hasEnglishTest({ ...none, duolingoMin: 110 })).toBe(true);
+  });
+  it('counts a test line with no minimum, in any page language', () => {
+    for (const name of ['English test', 'PTE', 'MUET', 'Iňlis dili synagy', 'Английский язык']) {
+      expect(hasEnglishTest({ ...none, otherTests: [{ name, min: null }] })).toBe(true);
+    }
+    expect(
+      hasEnglishTest({
+        ...none,
+        otherTests: [{ name: 'Accepted tests', min: 'TOEFL, IELTS or Duolingo; no minimum' }],
+      }),
+    ).toBe(true);
+  });
+  it('does not count other tests', () => {
+    expect(hasEnglishTest(base)).toBe(false);
+    expect(hasEnglishTest({ ...none, otherTests: [{ name: 'SAT or ACT', min: null }] })).toBe(
+      false,
+    );
   });
 });

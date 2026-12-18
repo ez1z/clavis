@@ -4,7 +4,7 @@
  * rate and "Report a mistake". Same rules: published records only, indexed
  * reads (tests/unit/db/query-plans.test.ts), total years computed, never stored.
  */
-import { localRequirements } from '../requirements.ts';
+import { hasEnglishTest, localRequirements } from '../requirements.ts';
 import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Lang } from '../../i18n/config.ts';
 import { daysBetween, isScholarshipOpen } from '../dates.ts';
@@ -153,6 +153,8 @@ export interface UniversityPage {
     nextDeadline: string | null;
     /** Lowest IELTS asked for any bachelor's; null when none lists one. */
     ieltsMin: number | null;
+    /** Some bachelor's lists an English test (TOEFL, Duolingo or one with no minimum). */
+    englishListed: boolean;
     openScholarships: number;
   };
 }
@@ -395,6 +397,7 @@ export async function getUniversityPage(
       tuitionMaxUsd: tuitions.length > 0 ? Math.max(...tuitions) : null,
       nextDeadline: deadlines[0] ?? null,
       ieltsMin: ielts.length > 0 ? Math.min(...ielts) : null,
+      englishListed: bachelors.some((p) => hasEnglishTest(p.requirements)),
       openScholarships: found.filter((s) => s.open).length,
     },
   };

@@ -183,9 +183,11 @@ const allPrograms = page ? [...page.bachelors, ...page.preYears] : [];
               })}
         </Fact>
         <Fact term={t('summary.english')}>
-          {s.ieltsMin === null
-            ? t('requirements.noEnglishTest')
-            : t('requirements.ieltsFrom', { score: formatNumber(lang, s.ieltsMin) })}
+          {s.ieltsMin !== null
+            ? t('requirements.ieltsFrom', { score: formatNumber(lang, s.ieltsMin) })
+            : s.englishListed
+              ? t('summary.englishOnPrograms')
+              : t('requirements.noEnglishTest')}
         </Fact>
         <Fact
           term={t('admission.title')}
