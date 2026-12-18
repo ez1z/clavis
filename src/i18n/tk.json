@@ -1316,5 +1316,7 @@
   "about.team.body": "Clavis-i Clavis topary döredýär. Ol garaşsyz: Bilim ministrligine, hiç bir uniwersitete ýa-da agentlige degişli däl.",
   "about.team.check": "Her ýazgyny resmi çeşmeler bilen barlaýarys we haçan hem-de nirede barlanandygyny görkezýäris. Şeýle-de bolsa, ýüz tutmazdan öň elmydama uniwersitetden anyklaň.",
   "footer.rulesHeading": "Düzgünler",
-  "privacy.bot.body": "Telegramda Clavis botuna ýazsaňyz, size jogap bermek üçin habaryňyz we Telegramdaky adyňyz Clavis toparyna gelýär. Jogap size ýetsin diýip, bot habaryň haýsy çatdan gelendigini 30 gün ýatda saklaýar; habarlaryň özi Telegramda galýar."
+  "privacy.bot.body": "Telegramda Clavis botuna ýazsaňyz, size jogap bermek üçin habaryňyz we Telegramdaky adyňyz Clavis toparyna gelýär. Jogap size ýetsin diýip, bot habaryň haýsy çatdan gelendigini 30 gün ýatda saklaýar; habarlaryň özi Telegramda galýar.",
+  "requirements.englishOnProgram": "Programmanyň sahypasynda görkezilen",
+  "summary.englishOnPrograms": "Her programmanyň sahypasynda görkezilen"
 }

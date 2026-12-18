@@ -1316,5 +1316,7 @@
   "about.team.body": "Clavis is made by the Clavis team. It's independent: it isn't part of the Ministry of Education, any university or any agency.",
   "about.team.check": "We check every record against official sources and show when and where. Still, always check with the university before you apply.",
   "footer.rulesHeading": "Rules",
-  "privacy.bot.body": "If you write to the Clavis bot in Telegram, your message and your Telegram name go to the Clavis team so they can answer. The bot remembers which chat a message came from for 30 days so the answer reaches you; the messages themselves stay in Telegram."
+  "privacy.bot.body": "If you write to the Clavis bot in Telegram, your message and your Telegram name go to the Clavis team so they can answer. The bot remembers which chat a message came from for 30 days so the answer reaches you; the messages themselves stay in Telegram.",
+  "requirements.englishOnProgram": "Listed on the programme page",
+  "summary.englishOnPrograms": "Listed on each programme's page"
 }

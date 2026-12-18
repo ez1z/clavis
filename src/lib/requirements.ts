@@ -68,3 +68,19 @@ export function localRequirements(
   const otherTests = parseOtherTests(translated.text);
   return otherTests.length > 0 ? { ...requirements, otherTests } : requirements;
 }
+
+/** An English test by name, in any of the three page languages ("English test", "Iňlis dili", "Английский"). */
+const ENGLISH_TEST = /\b(ielts|toefl|duolingo|pte|cambridge|muet)\b|english|iňlis|inlis|англ/i;
+
+/**
+ * Whether the program lists any English test: an IELTS, TOEFL or Duolingo minimum,
+ * or another test line that names one (some ask for a test but publish no minimum).
+ */
+export function hasEnglishTest(r: ProgramRequirements): boolean {
+  return (
+    r.ieltsMin !== null ||
+    r.toeflMin !== null ||
+    r.duolingoMin !== null ||
+    r.otherTests.some((test) => ENGLISH_TEST.test(test.name) || ENGLISH_TEST.test(test.min ?? ''))
+  );
+}

@@ -3,7 +3,7 @@ import { getTranslations, type Lang, type MessageKey } from '../i18n';
 import type { ProgramRequirements } from '../lib/db/schema';
 import { DOCUMENTS } from '../lib/db/values';
 import { formatNumber } from '../lib/format';
-import { minimumLines } from '../lib/requirements';
+import { hasEnglishTest, minimumLines } from '../lib/requirements';
 import type { TestCode } from '../lib/db/values';
 import { otherTestCode, type PlaceGroup } from '../lib/tests';
 
@@ -26,6 +26,8 @@ const whereLabel = (code: TestCode) => {
   const group = places?.[code];
   return group ? t(`tests.whereIn.${group}`) : t('tests.where');
 };
+// "No English test listed" only when nothing on the page names one.
+const noEnglish = !hasEnglishTest(r);
 const empty =
   r.ieltsMin === null &&
   minimums.length === 0 &&
@@ -41,16 +43,17 @@ const empty =
       <dt>{t('requirements.tests')}</dt>
       <dd>
         <ul>
-          <li>
-            {r.ieltsMin === null
-              ? t('requirements.noEnglishTest')
-              : t('requirements.ielts', { score: formatNumber(lang, r.ieltsMin) })}
-            {places && r.ieltsMin !== null && (
-              <a class="where" href={`/${lang}/tests/ielts`}>
-                {whereLabel('ielts')}
-              </a>
-            )}
-          </li>
+          {noEnglish && <li>{t('requirements.noEnglishTest')}</li>}
+          {r.ieltsMin !== null && (
+            <li>
+              {t('requirements.ielts', { score: formatNumber(lang, r.ieltsMin) })}
+              {places && (
+                <a class="where" href={`/${lang}/tests/ielts`}>
+                  {whereLabel('ielts')}
+                </a>
+              )}
+            </li>
+          )}
           {minimums.map((m) => (
             <li>
               {t(`requirements.${m.test}`, { score: formatNumber(lang, m.min) })}
