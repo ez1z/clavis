@@ -359,6 +359,18 @@ select {
   cursor: pointer;
 }
 
+textarea.input {
+  resize: vertical;
+}
+
+/* Scrollbars: thin, in theme colours. */
+html {
+  scrollbar-color: var(--ink-muted) transparent;
+}
+* {
+  scrollbar-width: thin;
+}
+
 /* Tick boxes and round choices, drawn from tokens instead of each browser's
    own look: brand fill with a cream tick, a brand dot for radio buttons. */
 input[type='checkbox'],
@@ -440,32 +452,6 @@ input[type='radio']:disabled {
 .notice-success {
   background: var(--brand-soft);
   box-shadow: inset 0 0 0 2px var(--brand);
-}
-
-/* Progress bar: tracker, My Clav, the share page and Home's Next deadline card.
-   Page-only styles live next to their islands (save.css, tracker.css, …). */
-.board-progress progress,
-.progress-bar {
-  width: 100%;
-  height: 0.5rem;
-  border: 0;
-  border-radius: var(--radius-badge);
-  background: var(--brand-soft);
-  accent-color: var(--brand);
-  overflow: hidden;
-  appearance: none;
-}
-.board-progress progress::-webkit-progress-bar,
-.progress-bar::-webkit-progress-bar {
-  background: var(--brand-soft);
-}
-.board-progress progress::-webkit-progress-value,
-.progress-bar::-webkit-progress-value {
-  background: var(--brand);
-}
-.board-progress progress::-moz-progress-bar,
-.progress-bar::-moz-progress-bar {
-  background: var(--brand);
 }
 
 /* Google refuses sign-in inside app webviews, so the Mini App hides it (lib/telegram-app.ts). */

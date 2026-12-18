@@ -1,22 +1,49 @@
 ---
+import '../styles/cards.css';
 import { getTranslations, type Lang, type MessageKey } from '../i18n';
 import type { ScholarshipCard } from '../lib/db/catalog';
-import { deadlineText, triStateKey } from '../lib/view';
-import Fact from './Fact.astro';
+import { formatDate } from '../lib/format';
+import { triStateKey } from '../lib/view';
+import CardIcon from './CardIcon.astro';
 import Text from './Text.astro';
 
-/** Three key facts: coverage, deadline, country. */
+/**
+ * Coverage first (it is what students look for), then the name, who gives it,
+ * and three key facts: deadline, country, amount. The whole card opens it.
+ */
 interface Props {
   lang: Lang;
   scholarship: ScholarshipCard;
 }
 const { lang, scholarship: s } = Astro.props;
 const t = getTranslations(lang);
+
+// The deadline as a date with its status under it ("in 29 days", "Closed").
+let deadline: string;
+let deadlineNote: string | null = null;
+let soon = false;
+if (s.rolling) {
+  deadline = t('deadline.rolling');
+} else if (s.deadline === null) {
+  deadline = t('deadline.notConfirmed');
+} else {
+  deadline = formatDate(lang, s.deadline);
+  if (s.open === false || (s.daysLeft ?? 0) < 0) deadlineNote = t('deadline.closed');
+  else if (s.daysLeft === 0) {
+    deadlineNote = t('deadline.today');
+    soon = true;
+  } else if (s.daysLeft !== null && s.daysLeft !== undefined) {
+    deadlineNote = t('deadline.inDays', { n: s.daysLeft });
+    soon = s.daysLeft <= 30;
+  }
+}
 ---
 
-<article class:list={['card', 'scholarship-card', { closed: !s.open }]}>
-  <div class="badges">
-    <span class="badge">{t(`coverage.${s.coverage}` as MessageKey)}</span>
+<article class:list={['card', 'result-card', 'scholarship-card', { closed: !s.open }]}>
+  <div class="card-tags">
+    <span class:list={['badge', { 'badge-plain': s.coverage !== 'full' }]}>
+      {t(`coverage.${s.coverage}` as MessageKey)}
+    </span>
     {s.openToTurkmen === 'yes' && (
       <span class="badge badge-plain">{t(triStateKey('scholarship.turkmen', 'yes'))}</span>
     )}
@@ -26,25 +53,37 @@ const t = getTranslations(lang);
       <Text value={s.name} lang={lang} />
     </a>
   </h3>
-  <p class="text-small text-muted">{t('scholarship.by', { provider: s.provider })}</p>
-  <dl class="facts">
-    <Fact term={t('summary.deadline')}>{deadlineText(t, lang, s)}</Fact>
-    <Fact term={t('summary.amount')}>
-      {s.amountText ? <Text value={s.amountText} lang={lang} /> : t('common.notConfirmed')}
-    </Fact>
-    <Fact term={t('filter.country')}>
-      <Text value={s.countryName} lang={lang} label={false} />
-    </Fact>
+  <p class="card-meta">
+    <CardIcon name="building" />
+    <span>{t('scholarship.by', { provider: s.provider })}</span>
+  </p>
+  <dl class="card-facts">
+    <div>
+      <dt>{t('summary.deadline')}</dt>
+      <dd>
+        {deadline}
+        {deadlineNote && <span class:list={['note', { soon }]}>{deadlineNote}</span>}
+      </dd>
+    </div>
+    <div>
+      <dt>{t('filter.country')}</dt>
+      <dd>
+        <Text value={s.countryName} lang={lang} label={false} />
+      </dd>
+    </div>
+    <div class="stacked">
+      <dt>{t('summary.amount')}</dt>
+      <dd>{s.amountText ? <Text value={s.amountText} lang={lang} /> : t('common.notConfirmed')}</dd>
+    </div>
   </dl>
 </article>
 
 <style>
-  .badges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
   .closed {
     background: var(--surface);
+  }
+  .soon {
+    color: var(--ink);
+    font-weight: var(--weight-semibold);
   }
 </style>

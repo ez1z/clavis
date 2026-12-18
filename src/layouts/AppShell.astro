@@ -38,6 +38,9 @@ const {
 } = Astro.props;
 const t = getTranslations(lang);
 const items = navItems(lang);
+// On desktop, My Clav is the button on the right ("Sign in" until signed in),
+// so the header menu leaves it out; the phone bottom bar keeps all five.
+const headerItems = items.filter((item) => item.section !== 'my');
 const current = activeSection(Astro.url.pathname);
 const ariaCurrent = (section: string) => (section === current ? 'page' : undefined);
 const botLink = telegramBotLink();
@@ -68,7 +71,7 @@ const phoneLinks = [
 
       <nav class="header-nav" aria-label={t('nav.label')}>
         <ul>
-          {items.map((item) => (
+          {headerItems.map((item) => (
             <li>
               <a href={item.href} aria-current={ariaCurrent(item.section)}>
                 {t(item.labelKey)}
@@ -80,7 +83,12 @@ const phoneLinks = [
 
       <div class="header-actions">
         <LanguageSwitch lang={lang} />
-        <a class="sign-in" href={`/${lang}/my`} data-my-label={t('nav.my')}>
+        <a
+          class="sign-in"
+          href={`/${lang}/my`}
+          data-my-label={t('nav.my')}
+          aria-current={ariaCurrent('my')}
+        >
           {signedIn ? t('nav.my') : t('auth.signIn')}
         </a>
       </div>
@@ -503,6 +511,11 @@ const phoneLinks = [
       font-weight: var(--weight-semibold);
       text-decoration: none;
       white-space: nowrap;
+    }
+    .sign-in[aria-current='page'] {
+      box-shadow:
+        0 0 0 2px var(--surface),
+        0 0 0 4px var(--brand);
     }
     main {
       padding-block: var(--space-6);

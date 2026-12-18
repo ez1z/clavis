@@ -1,0 +1,46 @@
+/* Drop-down lists and number fields beyond the basics in base.css.
+   Imported only by pages and layouts that have them, so other pages stay
+   small (SPEC budget). Date and file fields, fold-outs, tiles: forms.css. */
+
+/* Where the browser lets us (Chromium), the open list is ours too: a raised
+   panel in theme colours with roomy rows, instead of the system's blue list.
+   Other browsers keep their own list and the closed box above. */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select::picker-icon {
+    display: none;
+  }
+  ::picker(select) {
+    padding: var(--space-1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface-raised);
+    color: var(--ink);
+    box-shadow: var(--shadow-raised);
+  }
+  select option {
+    gap: var(--space-2);
+    min-height: var(--touch-target);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-chip);
+  }
+  select option:hover,
+  select option:focus-visible {
+    background: var(--brand-soft);
+  }
+  select option::checkmark {
+    color: var(--brand);
+  }
+}
+
+/* Number fields: no tiny up/down arrows. */
+input[type='number'] {
+  appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+}

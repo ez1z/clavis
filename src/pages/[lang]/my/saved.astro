@@ -73,6 +73,7 @@ const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 <style>
   .saved {
     display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
     gap: var(--space-3);
     margin: 0;
     padding: 0;

@@ -25,15 +25,17 @@ test.describe('Home in every language and theme', () => {
         expect(colours.background).toBe(SURFACE[theme]);
         expect(colours.text).toBe(INK[theme]);
 
-        // The five tabs, translated, in the nav for this width (short labels on phones).
+        // The tabs, translated, in the nav for this width (short labels on phones).
+        // On desktop My Clav is the button on the right, not a menu item.
         const nav = mainNav(page, testInfo.project.name);
         await expect(nav).toBeVisible();
         const sections = ['universities', 'scholarships', 'discussions'];
-        const middle = isPhone(testInfo.project.name)
+        const phone = isPhone(testInfo.project.name);
+        const middle = phone
           ? sections.map((s) => `nav.tab.${s}`)
           : sections.map((s) => `nav.${s}`);
         await expect(nav.getByRole('link')).toHaveText(
-          ['nav.home', ...middle, 'nav.my'].map((key) => msg(lang, key)),
+          ['nav.home', ...middle, ...(phone ? ['nav.my'] : [])].map((key) => msg(lang, key)),
         );
         await expect(nav.getByRole('link', { name: msg(lang, 'nav.home') })).toHaveAttribute(
           'aria-current',
@@ -73,6 +75,8 @@ test.describe('App shell layout', () => {
       await expect(headerNav).toBeVisible();
       await expect(signIn).toBeVisible();
       await expect(bottomBar).toBeHidden();
+      // One way to My Clav on desktop: the button, not a second menu item.
+      await expect(page.locator('header').getByRole('link', { name: 'My Clav' })).toHaveCount(0);
     }
     await expect(page.getByRole('link', { name: 'Clavis home' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Language' })).toBeVisible();
@@ -228,7 +232,9 @@ test.describe('Without JavaScript', () => {
   test('Home renders fully as plain HTML', async ({ page }, testInfo) => {
     await page.goto('/ru');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(msg('ru', 'home.headline'));
-    await expect(mainNav(page, testInfo.project.name).getByRole('link')).toHaveCount(5);
+    await expect(mainNav(page, testInfo.project.name).getByRole('link')).toHaveCount(
+      isPhone(testInfo.project.name) ? 5 : 4,
+    );
     // The language switch is plain links.
     await page
       .getByRole('navigation', { name: msg('ru', 'lang.label') })
