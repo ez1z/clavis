@@ -18,6 +18,9 @@ const t = getTranslations(Astro.props.lang);
     <li>{t('discussions.rules.contacts')}</li>
   </ul>
   <p class="muted-note">{t('discussions.rules.report')}</p>
+  <p class="muted-note">
+    <a href={`/${Astro.props.lang}/community-rules`}>{t('rules.full')}</a>
+  </p>
 </aside>
 
 <style>

@@ -45,6 +45,17 @@ const current = activeSection(Astro.url.pathname);
 const ariaCurrent = (section: string) => (section === current ? 'page' : undefined);
 const botLink = telegramBotLink();
 const year = new Date().getFullYear();
+const legalLinks = [
+  { href: `/${lang}/privacy`, label: 'footer.privacy' },
+  { href: `/${lang}/terms`, label: 'footer.terms' },
+  { href: `/${lang}/community-rules`, label: 'footer.rules' },
+] as const;
+// Phones have no footer: these links sit at the end of every page instead.
+const phoneLinks = [
+  { href: `/${lang}/about`, label: 'footer.about' },
+  { href: `/${lang}/contact`, label: 'footer.contact' },
+  ...legalLinks,
+] as const;
 ---
 
 <BaseLayout lang={lang} title={title} description={description} noindex={noindex}>
@@ -86,6 +97,15 @@ const year = new Date().getFullYear();
 
   <main id="main" class="container" tabindex="-1">
     <slot />
+    <nav class="phone-links" aria-label={t('footer.more')}>
+      <ul>
+        {phoneLinks.map((link) => (
+          <li>
+            <a href={link.href}>{t(link.label)}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
   </main>
 
   <footer class="site-footer">
@@ -130,8 +150,20 @@ const year = new Date().getFullYear();
             <a href={`/${lang}/how-we-check`}>{t('footer.howWeCheck')}</a>
           </li>
           <li>
-            <a href={`/${lang}/privacy`}>{t('footer.privacy')}</a>
+            <a href={`/${lang}/contact`}>{t('footer.contact')}</a>
           </li>
+        </ul>
+      </nav>
+      <nav class="footer-col" aria-labelledby="footer-rules">
+        <h2 id="footer-rules" class="footer-heading">
+          {t('footer.rulesHeading')}
+        </h2>
+        <ul>
+          {legalLinks.map((link) => (
+            <li>
+              <a href={link.href}>{t(link.label)}</a>
+            </li>
+          ))}
         </ul>
       </nav>
     </div>
@@ -334,6 +366,27 @@ const year = new Date().getFullYear();
     font-size: var(--text-small);
     line-height: var(--leading-small);
   }
+  /* Phones: About, Contact and the policies, small, at the end of the page. */
+  .phone-links {
+    margin-top: var(--space-6);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+  }
+  .phone-links ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .phone-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+    color: var(--ink-muted);
+    font-size: var(--text-small);
+  }
   main:focus {
     outline: none;
   }
@@ -469,8 +522,11 @@ const year = new Date().getFullYear();
     .site-footer {
       display: block;
     }
+    .phone-links {
+      display: none;
+    }
     .footer-grid {
-      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
       gap: var(--space-6);
     }
     .footer-brand {

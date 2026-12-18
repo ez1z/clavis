@@ -12,5 +12,12 @@ const lang = Astro.params.lang as Lang;
   lang={lang}
   metaTitle="about.metaTitle"
   title="about.title"
-  sections={[{ body: ['about.p1', 'about.p2', 'about.p3', 'about.p4'] }]}
+  sections={[
+    { body: ['about.p1', 'about.p2', 'about.p3', 'about.p4'] },
+    {
+      title: 'about.team.title',
+      body: ['about.team.body', 'about.team.check'],
+      link: { href: `/${lang}/contact`, label: 'legal.contactLink' },
+    },
+  ]}
 />

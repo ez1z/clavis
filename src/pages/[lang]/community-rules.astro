@@ -1,0 +1,38 @@
+---
+import ContentPage from '../../components/ContentPage.astro';
+import { LANGS, type Lang } from '../../i18n';
+
+export function getStaticPaths() {
+  return LANGS.map((lang) => ({ params: { lang } }));
+}
+const lang = Astro.params.lang as Lang;
+---
+
+<ContentPage
+  lang={lang}
+  metaTitle="rules.metaTitle"
+  title="rules.title"
+  sections={[
+    { body: ['rules.intro'] },
+    {
+      title: 'rules.list.title',
+      body: [],
+      list: [
+        'rules.kind',
+        'rules.topic',
+        'discussions.rules.ads',
+        'discussions.rules.essays',
+        'discussions.rules.contacts',
+        'rules.others',
+        'rules.honest',
+        'rules.spam',
+      ],
+    },
+    { title: 'rules.badges.title', body: ['rules.badges.body'] },
+    {
+      title: 'rules.reports.title',
+      body: ['discussions.rules.report', 'rules.reports.body'],
+      link: { href: `/${lang}/discussions`, label: 'rules.toDiscussions' },
+    },
+  ]}
+/>

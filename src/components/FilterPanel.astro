@@ -1,0 +1,70 @@
+---
+import type { FilterPanelProps } from '../lib/search/filter-panel';
+
+/**
+ * Search filters as a plain GET form, server-rendered so it works without
+ * JavaScript; the script below makes it live (lib/search/filter-panel.ts).
+ * The page builds the groups and labels; this component only renders them.
+ */
+type Props = FilterPanelProps;
+const { id, action, countUrl, hidden, groups, applyLabel, clearLabel, clearHref } = Astro.props;
+---
+
+<form id={id} class="filter-form" method="get" action={action} data-count-url={countUrl}>
+  {hidden.map(([name, value]) => (
+    <input type="hidden" name={name} value={value} />
+  ))}
+  {groups.map((group) => (
+    <fieldset class="filter-group">
+      <legend>{group.legend}</legend>
+      {group.kind === 'range' ? (
+        <div class="range">
+          {[group.min, group.max].map((end) => (
+            <label class="number">
+              <span>{end.label}</span>
+              <input
+                type="number"
+                name={end.name}
+                min="0"
+                step="500"
+                inputmode="numeric"
+                value={end.value === null ? '' : String(end.value)}
+              />
+            </label>
+          ))}
+        </div>
+      ) : (
+        group.options.map((option) => (
+          <label class="option">
+            <input
+              type={group.kind}
+              name={group.name}
+              value={option.value}
+              checked={option.checked}
+            />
+            <span>
+              {option.label}
+              {option.hint && <span class="hint"> {option.hint}</span>}
+            </span>
+          </label>
+        ))
+      )}
+    </fieldset>
+  ))}
+  <div class="filter-actions">
+    <button type="submit" class="button">
+      {applyLabel}
+    </button>
+    <a class="button button-quiet" href={clearHref}>
+      {clearLabel}
+    </a>
+  </div>
+</form>
+
+<script>
+  import { wireFilterForm } from '../lib/search/filter-panel';
+
+  for (const form of document.querySelectorAll<HTMLFormElement>('form.filter-form')) {
+    wireFilterForm(form);
+  }
+</script>

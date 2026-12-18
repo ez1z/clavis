@@ -1,0 +1,36 @@
+---
+import ContentPage from '../../components/ContentPage.astro';
+import { LANGS, type Lang } from '../../i18n';
+import { POLICY_UPDATED } from '../../lib/site';
+
+export function getStaticPaths() {
+  return LANGS.map((lang) => ({ params: { lang } }));
+}
+const lang = Astro.params.lang as Lang;
+const contactLink = { href: `/${lang}/contact`, label: 'legal.contactLink' } as const;
+---
+
+<ContentPage
+  lang={lang}
+  metaTitle="terms.metaTitle"
+  title="terms.title"
+  updated={POLICY_UPDATED}
+  sections={[
+    { body: ['terms.intro'] },
+    { title: 'terms.info.title', body: ['terms.info.body'] },
+    { title: 'terms.official.title', body: ['terms.official.body'] },
+    { title: 'terms.noAgency.title', body: ['terms.noAgency.body'] },
+    { title: 'terms.ai.title', body: ['terms.ai.body'] },
+    { title: 'terms.account.title', body: ['terms.account.body'] },
+    {
+      title: 'terms.posts.title',
+      body: ['terms.posts.body'],
+      link: { href: `/${lang}/community-rules`, label: 'footer.rules' },
+    },
+    { title: 'terms.use.title', body: ['terms.use.body'] },
+    { title: 'terms.links.title', body: ['terms.links.body'] },
+    { title: 'terms.noGuarantee.title', body: ['terms.noGuarantee.body'] },
+    { title: 'legal.changes.title', body: ['terms.changes.body'] },
+    { title: 'legal.contact.title', body: ['legal.contact.body'], link: contactLink },
+  ]}
+/>
