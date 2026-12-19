@@ -155,6 +155,25 @@ test.describe('Find a program', () => {
     await expect(page).toHaveURL(/tab=costs/);
     await expect(page.getByText(msg('en', 'university.costsNote'))).toBeVisible();
   });
+
+  test('the back link returns to the search and university the student came from', async ({
+    page,
+  }, info) => {
+    const back = () => {
+      const crumbs = page.getByRole('navigation', { name: msg('en', 'common.breadcrumb') });
+      return isPhone(info.project.name) ? crumbs.locator('a.back') : crumbs.locator('ol a').last();
+    };
+    await page.goto('/en/search?tab=universities&q=demo');
+    await page.locator('.university-card .card-title a').first().click();
+    await expect(page).toHaveURL(/\/en\/universities\//);
+    const university = page.url();
+    await page.locator('a[href*="/en/programs/"]').first().click();
+    await expect(page).toHaveURL(/\/en\/programs\//);
+    await back().click();
+    await expect(page).toHaveURL(university);
+    await back().click();
+    await expect(page).toHaveURL(/\/en\/search\?.*q=demo/);
+  });
 });
 
 test.describe('University facts', () => {
