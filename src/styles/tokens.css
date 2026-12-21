@@ -82,9 +82,10 @@
   /* Sizing and layout */
   --touch-target: 2.75rem; /* 44 */
   --focus-ring-width: 3px;
-  --content-max: 1200px;
+  /* Pages fill the window on desktop; only long text keeps a reading width. */
+  --reading-max: 72ch;
   --page-pad: var(--space-4);
-  --page-pad-desktop: var(--space-6);
+  --page-pad-desktop: clamp(2rem, 3vw, 3.5rem);
   --bottom-bar-height: 4rem;
 
   /* Motion: page changes, the tab indicator, opening panels. */

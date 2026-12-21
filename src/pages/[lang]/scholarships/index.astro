@@ -177,8 +177,9 @@ more.set(PARAM.page, String(f.page + 1));
       align-items: start;
       gap: var(--space-6);
     }
+    /* As many columns as fit: 2 on a small laptop, 3–4 on a wide screen. */
     .grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
     }
     .show-more {
       width: auto;

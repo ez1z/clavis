@@ -101,11 +101,10 @@ a {
   color: var(--ink-muted);
 }
 
-/* Page container: 1200 px max content, 16 px side padding on phone, 32 px on desktop. */
+/* Page container: the full window width, 16 px side padding on phone and
+   32–56 px on desktop (grows a little with the window). No centred column. */
 .container {
   width: 100%;
-  max-width: calc(var(--content-max) + 2 * var(--page-pad));
-  margin-inline: auto;
   padding-inline: var(--page-pad);
 }
 

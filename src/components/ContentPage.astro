@@ -155,7 +155,10 @@ const promises = [
   .content {
     display: grid;
     gap: var(--space-4);
-    max-width: 44rem;
+  }
+  /* Sections use the full width; long text keeps a comfortable line length. */
+  .content :global(:is(p, li)) {
+    max-width: var(--reading-max);
   }
   .section {
     display: grid;
@@ -203,8 +206,7 @@ const promises = [
   }
   @media (min-width: 1024px) {
     .page {
-      grid-template-columns: minmax(0, 44rem) minmax(16rem, 22rem);
-      justify-content: space-between;
+      grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
       column-gap: var(--space-6);
     }
     .head {
