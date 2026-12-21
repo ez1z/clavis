@@ -130,8 +130,10 @@ const results = (r: { min: number | null; max: number }) =>
   .page {
     display: grid;
     gap: var(--space-5);
-    max-width: 48rem;
     padding-block: var(--space-5);
+  }
+  .page :global(p) {
+    max-width: var(--reading-max);
   }
   .head,
   .group {
