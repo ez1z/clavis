@@ -49,37 +49,38 @@ const { name } = Astro.props;
   aria-hidden="true"
   focusable="false"
 >
+  {/* The five menu icons are Lucide (lucide.dev, ISC licence): house, landmark,
+      graduation-cap, messages-square, circle-user-round. */}
   {name === 'home' && (
     <>
-      <path d="M3.5 10.5 12 3.5l8.5 7" />
-      <path d="M5.5 9v11h13V9" />
-      <path d="M10 20v-5.5h4V20" />
+      <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+      <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
     </>
   )}
   {name === 'universities' && (
     <>
-      <path d="M3 9.5 12 4.5l9 5" />
-      <path d="M5.5 10.5v7M10 10.5v7M14 10.5v7M18.5 10.5v7" />
-      <path d="M3.5 20.5h17" />
+      <path d="M10 18v-7M14 18v-7M18 18v-7M6 18v-7M3 22h18" />
+      <path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z" />
     </>
   )}
   {name === 'scholarships' && (
     <>
-      <path d="M2.5 9 12 4.5 21.5 9 12 13.5z" />
-      <path d="M6.5 11v4.5c0 1.6 2.5 3 5.5 3s5.5-1.4 5.5-3V11" />
-      <path d="M21.5 9v5.5" />
+      <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" />
+      <path d="M22 10v6" />
+      <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
     </>
   )}
   {name === 'discussions' && (
     <>
-      <path d="M20.5 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.4-4.6a7.5 7.5 0 1 1 15.1-3.4z" />
-      <path d="M9 10.5h6M9 13.5h4" />
+      <path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+      <path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" />
     </>
   )}
   {name === 'my' && (
     <>
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4.5 20.5c0-3.9 3.4-6.5 7.5-6.5s7.5 2.6 7.5 6.5" />
+      <path d="M17.925 20.056a6 6 0 0 0-11.851.001" />
+      <circle cx="12" cy="11" r="4" />
+      <circle cx="12" cy="12" r="10" />
     </>
   )}
   {name === 'shield' && (

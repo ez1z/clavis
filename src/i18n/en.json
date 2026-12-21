@@ -75,7 +75,7 @@
   "profile.nicknameHint": "Shown on your posts in Discussions. Optional. Don't use your real name.",
   "profile.language": "Language",
   "profile.theme": "Theme",
-  "profile.theme.system": "Same as my device",
+  "profile.theme.system": "Default (dark)",
   "profile.theme.light": "Light",
   "profile.theme.dark": "Dark",
   "profile.reminders": "Deadline reminders",
