@@ -45,7 +45,8 @@ const [countries, withPrograms, deadlines, threads] = await Promise.all([
 ]);
 // Only countries you can browse: popular ones first, then any other with programs.
 const browsable = countries.filter((c) => withPrograms.has(c.code));
-const popular = browsable.slice(0, 4);
+// Every country with programmes (a handful), most popular first.
+const popular = browsable.slice(0, 8);
 ---
 
 <AppShell lang={lang} title={t('home.title')}>
