@@ -275,6 +275,6 @@ test.describe('Keyboard', () => {
       const style = getComputedStyle(document.activeElement as Element);
       return { style: style.outlineStyle, width: style.outlineWidth, colour: style.outlineColor };
     });
-    expect(outline).toEqual({ style: 'solid', width: '3px', colour: 'rgb(35, 79, 59)' });
+    expect(outline).toEqual({ style: 'solid', width: '3px', colour: 'rgb(143, 216, 255)' });
   });
 });
