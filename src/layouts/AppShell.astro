@@ -4,15 +4,16 @@ import Icon from '../components/Icon.astro';
 import LanguageSwitch from '../components/LanguageSwitch.astro';
 import Logo from '../components/Logo.astro';
 import MinistryExplainers from '../components/MinistryExplainers.astro';
+import type { MinistryStatus } from '../lib/db/values';
 import { getTranslations, type Lang } from '../i18n';
 import { activeSection, navItems } from '../lib/nav';
 import { telegramBotLink } from '../lib/site';
 import BaseLayout from './BaseLayout.astro';
 
 /**
- * App shell: desktop header (logo, five tabs, language switch, Sign in) and,
+ * App shell: desktop header (logo, five menu links, language switch, Sign in) and,
  * below 1024 px, a slim header (logo, language switch) plus a floating glass
- * bottom bar with the same five tabs as icons (each keeps its name for screen
+ * bottom bar with the same tabs plus My Clav, six as icons (each keeps its name for screen
  * readers).
  */
 interface Props {
@@ -27,6 +28,11 @@ interface Props {
    * pages are the same for everyone, so they always say "Sign in" (it opens My Clav).
    */
   signedIn?: boolean;
+  /**
+   * The Ministry statuses this page can show, so only those explanations are sent.
+   * A programme or university page shows one; the default is all three.
+   */
+  ministryStatuses?: readonly MinistryStatus[] | undefined;
 }
 
 const {
@@ -36,11 +42,12 @@ const {
   noindex = false,
   compare = false,
   signedIn = false,
+  ministryStatuses,
 } = Astro.props;
 const t = getTranslations(lang);
 const items = navItems(lang);
 // On desktop, My Clav is the button on the right ("Sign in" until signed in),
-// so the header menu leaves it out; the phone bottom bar keeps all five.
+// so the header menu leaves it out; the phone bottom bar keeps all six.
 const headerItems = items.filter((item) => item.section !== 'my');
 const current = activeSection(Astro.url.pathname);
 const ariaCurrent = (section: string) => (section === current ? 'page' : undefined);
@@ -115,16 +122,17 @@ const legalLinks = [
             {t('footer.explore')}
           </h2>
           <ul>
-            {items.slice(1).map((item) => (
-              <li>
-                <a href={item.href}>{t(item.labelKey)}</a>
-              </li>
-            ))}
+            {/* The check page is in the header right above, so the footer leaves it out. */}
+            {items
+              .slice(1)
+              .filter((item) => item.section !== 'ministry')
+              .map((item) => (
+                <li>
+                  <a href={item.href}>{t(item.labelKey)}</a>
+                </li>
+              ))}
             <li>
               <a href={`/${lang}/compare`}>{t('compare.title')}</a>
-            </li>
-            <li>
-              <a href={`/${lang}/check`}>{t('ministry.check')}</a>
             </li>
           </ul>
         </nav>
@@ -166,7 +174,7 @@ const legalLinks = [
     </div>
   </footer>
 
-  <MinistryExplainers lang={lang} />
+  <MinistryExplainers lang={lang} statuses={ministryStatuses} />
   {compare !== false && (
     <CompareBar lang={lang} current={Array.isArray(compare) ? compare : undefined} />
   )}
@@ -175,14 +183,14 @@ const legalLinks = [
     <ul>
       {items.map((item) => (
         <li>
-          <a href={item.href} aria-current={ariaCurrent(item.section)}>
+          {/* The name is the link's label: icons only, and fewer bytes on every page. */}
+          <a href={item.href} aria-current={ariaCurrent(item.section)} aria-label={t(item.tabKey)}>
             <span class="tab-icon">
               {/* From the cached /nav-icons.svg (see pages/nav-icons.svg.ts). */}
-              <svg class="icon" width="24" height="24" aria-hidden="true">
+              <svg class="icon" aria-hidden="true">
                 <use href={`/nav-icons.svg#${item.section}`}></use>
               </svg>
             </span>
-            <span class="tab-label visually-hidden">{t(item.tabKey)}</span>
           </a>
         </li>
       ))}
@@ -368,7 +376,7 @@ const legalLinks = [
     outline: none;
   }
 
-  /* Phone bottom bar: a floating glass capsule of five icon tabs. Its height plus
+  /* Phone bottom bar: a floating glass capsule of six icon tabs. Its height plus
      the gap under it is --bottom-bar-height, which the page keeps clear of. */
   .bottom-bar {
     position: fixed;
@@ -390,7 +398,7 @@ const legalLinks = [
     max-width: 30rem;
     list-style: none;
   }
-  /* Five equal tabs, the same on every phone. */
+  /* Six equal tabs, the same on every phone (at 320 px each is about 46 px). */
   .bottom-bar li {
     flex: 1 1 0;
     min-width: 0;
@@ -413,6 +421,10 @@ const legalLinks = [
     width: 3rem;
     height: 2.5rem;
     border-radius: var(--radius-badge);
+  }
+  .tab-icon svg {
+    width: 1.5rem;
+    height: 1.5rem;
   }
   .bottom-bar a[aria-current='page'] .tab-icon {
     background: var(--brand-soft);

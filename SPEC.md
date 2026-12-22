@@ -173,7 +173,7 @@ On dark or green backgrounds, swap `#234F3B` for `#FAF3E3`. App icon: the cream 
 
 | Component | Notes |
 | --- | --- |
-| `AppShell` | Desktop header (logo, Home, Universities, Scholarships, Discussions, My Clav, language switch, Sign in); phone bottom bar: a floating glass capsule with the same 5 tabs as icons only (Lucide), each named for screen readers |
+| `AppShell` | Desktop header (logo, Home, Universities, Ministry check, Scholarships, Discussions, My Clav, language switch, Sign in); phone bottom bar: a floating glass capsule with the same 6 tabs as icons only (Lucide), each named for screen readers |
 | `SearchBox` | 64 px tall, 2 px brand border, search icon, button flush to the right edge filling its full height |
 | `FilterPanel` (island) | Left column on desktop, bottom sheet on phone; removable chips; live result count |
 | `SegmentedTabs` | Programs / Universities switch on search |
@@ -203,7 +203,7 @@ Each screen top to bottom. Phone first; desktop differences after the arrow.
 - **Scholarship page:** badges (Full coverage, Bachelor's, Open to Turkmen citizens) → name and provider → `SummaryBox` (covers, pre-year included or not, amount, deadline with "in N days", official page) → `EligibilityChecklist` → "Programs you can use it at" → How to apply steps → Track this + save. → Desktop: content left, summary + checklist + actions in the right column.
 - **Discussion thread:** question card (topic tag, Answered badge, title, body, author · time · replies) → pinned "Helped the asker" reply with Studies here badge → other replies (Helpful, Reply, Report) → reply box fixed at the bottom. → Desktop: topics list and Ask a question on the left, thread in the middle, Similar questions and Discussion rules on the right.
 - **My Clav › Tracker:** tabs Tracker / Saved / Profile → stage filter chips with counts → items grouped by stage, each with a stage dropdown, deadline and progress bar → Share progress with parents. → Desktop: title row with Share and "+ Add application", next-deadline banner, 4 columns (Planning, Preparing, Submitted, Decision) with drag and drop.
-- **Phone bottom bar on every screen:** Home, Universities, Scholarships, Discussions, My Clav.
+- **Phone bottom bar on every screen:** Home, Universities, Ministry check, Scholarships, Discussions, My Clav.
 
 ## Accounts, tracker, discussions, reminders
 

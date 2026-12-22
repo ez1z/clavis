@@ -36,14 +36,19 @@ test.describe('Home in every language and theme', () => {
         // On desktop My Clav is the button on the right, not a menu item.
         const nav = mainNav(page, testInfo.project.name);
         await expect(nav).toBeVisible();
-        const sections = ['universities', 'scholarships', 'discussions'];
+        const sections = ['universities', 'ministry', 'scholarships', 'discussions'];
         const phone = isPhone(testInfo.project.name);
         const middle = phone
           ? sections.map((s) => `nav.tab.${s}`)
           : sections.map((s) => `nav.${s}`);
-        await expect(nav.getByRole('link')).toHaveText(
-          ['nav.home', ...middle, ...(phone ? ['nav.my'] : [])].map((key) => msg(lang, key)),
+        const names = ['nav.home', ...middle, ...(phone ? ['nav.my'] : [])].map((key) =>
+          msg(lang, key),
         );
+        const links = nav.getByRole('link');
+        await expect(links).toHaveCount(names.length);
+        for (const [i, name] of names.entries()) {
+          await expect(links.nth(i)).toHaveAccessibleName(name);
+        }
         await expect(nav.getByRole('link', { name: msg(lang, 'nav.home') })).toHaveAttribute(
           'aria-current',
           'page',
@@ -140,7 +145,7 @@ test.describe('App shell layout', () => {
     }
   });
 
-  test('bottom bar: five equal icon tabs, each named for screen readers', async ({
+  test('bottom bar: six equal icon tabs, each named for screen readers', async ({
     page,
   }, testInfo) => {
     test.skip(!isPhone(testInfo.project.name), 'The bottom bar is for phones only.');
@@ -159,12 +164,9 @@ test.describe('App shell layout', () => {
             scrolls: bar ? bar.scrollWidth > bar.clientWidth : true,
             tabSpread: Math.max(...tabs) - Math.min(...tabs),
             smallest: Math.min(...links.map((a) => Math.min(a.offsetWidth, a.offsetHeight))),
-            // Only icons show: every label is visually hidden but still read out.
-            visibleLabels: links.filter((a) => {
-              const label = a.querySelector<HTMLElement>('.tab-label');
-              return !label || label.getBoundingClientRect().width > 1;
-            }).length,
-            names: links.map((a) => a.textContent?.trim() ?? ''),
+            // Only icons show: no tab has visible text, and each is named for screen readers.
+            visibleLabels: links.filter((a) => (a.textContent ?? '').trim() !== '').length,
+            names: links.map((a) => a.getAttribute('aria-label')?.trim() ?? ''),
           };
         });
         const where = `${lang} at ${width}px`;
@@ -244,7 +246,7 @@ test.describe('Without JavaScript', () => {
     await page.goto('/ru');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(msg('ru', 'home.headline'));
     await expect(mainNav(page, testInfo.project.name).getByRole('link')).toHaveCount(
-      isPhone(testInfo.project.name) ? 5 : 4,
+      isPhone(testInfo.project.name) ? 6 : 5,
     );
     // The language switch is plain links.
     await page

@@ -109,7 +109,11 @@ const allPrograms = page ? [...page.bachelors, ...page.preYears] : [];
 {!page || !u || !s ? (
   <NotFound lang={lang} />
 ) : (
-  <AppShell lang={lang} title={t('university.metaTitle', { name: u.name.text })}>
+  <AppShell
+    lang={lang}
+    title={t('university.metaTitle', { name: u.name.text })}
+    ministryStatuses={[u.ministryStatus]}
+  >
     <Breadcrumb
       lang={lang}
       items={[{ href: `/${lang}/search?tab=universities`, label: t('search.tab.universities') }]}

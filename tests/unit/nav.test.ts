@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { activeSection, navItems } from '../../src/lib/nav';
 
 describe('navItems', () => {
-  it('lists the five tabs in order, under the page language', () => {
+  it('lists the six tabs in order, under the page language', () => {
     const items = navItems('ru');
     expect(items.map((item) => item.section)).toEqual([
       'home',
       'universities',
+      'ministry',
       'scholarships',
       'discussions',
       'my',
@@ -22,6 +23,8 @@ describe('activeSection', () => {
     ['/en/search', 'universities'],
     ['/en/universities/demo-university-1', 'universities'],
     ['/en/programs/demo-program', 'universities'],
+    ['/en/check', 'ministry'],
+    ['/ru/check', 'ministry'],
     ['/ru/scholarships', 'scholarships'],
     ['/ru/scholarships/demo-scholarship', 'scholarships'],
     ['/tk/discussions/tests', 'discussions'],
