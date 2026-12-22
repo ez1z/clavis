@@ -9,12 +9,15 @@ import type { BatchItem } from 'drizzle-orm/batch';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../src/lib/db/client.ts';
 import { rebuildSearchIndex } from '../src/lib/db/search-index.ts';
+import { rebuildMinistrySearch } from '../src/lib/ministry-list.ts';
 import {
   cityCosts,
   cityFacts,
   countries,
   documentSteps,
   currencyRates,
+  ministryListEntries,
+  ministryLists,
   pathwayColleges,
   pathways,
   programs,
@@ -54,6 +57,8 @@ export async function loadDemoData(db: Db, data: DemoData): Promise<Record<strin
           isNotNull(trackerItems.scholarshipId),
         ),
       ),
+    db.delete(ministryListEntries),
+    db.delete(ministryLists),
     db.delete(scholarshipPrograms),
     db.delete(scholarshipUniversities),
     db.delete(pathways),
@@ -126,6 +131,8 @@ export async function loadDemoData(db: Db, data: DemoData): Promise<Record<strin
     [cityCosts, data.cityCosts],
     [cityFacts, data.cityFacts],
     [documentSteps, data.documentSteps],
+    [ministryLists, data.ministryLists],
+    [ministryListEntries, data.ministryListEntries],
   ] as const;
   for (const [table, rows] of inserts) {
     for (const part of chunks<(typeof rows)[number]>([...rows], table)) {
@@ -136,6 +143,7 @@ export async function loadDemoData(db: Db, data: DemoData): Promise<Record<strin
   const [first, ...rest] = statements;
   if (first) await db.batch([first, ...rest]);
   const indexed = await rebuildSearchIndex(db);
+  await rebuildMinistrySearch(db);
 
   return {
     ...Object.fromEntries(

@@ -1090,3 +1090,64 @@ export const aiUsage = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.day, t.subject] })],
 );
+
+/**
+ * A list published by Turkmenistan's Ministry of Education, as copied from its
+ * own page (bilim.gov.tm/reyting): which view of the page, when it was read and
+ * how much of it was read. `complete` false means rows may be missing, so "not
+ * on the list" can't be read as "not approved".
+ */
+export const ministryLists = sqliteTable(
+  'ministry_lists',
+  {
+    id: integer('id').primaryKey(),
+    /** Stable name of the view, e.g. 'payments_2026' ("Töleg geçýänler", 2026). */
+    code: text('code').notNull(),
+    titleEn: text('title_en').notNull(),
+    titleTk: text('title_tk').notNull(),
+    titleRu: text('title_ru').notNull(),
+    sourceUrl: text('source_url').notNull(),
+    lastChecked: text('last_checked').notNull(),
+    /** Rows copied from the page. */
+    rowsRead: integer('rows_read').notNull(),
+    complete: integer('complete', { mode: 'boolean' }).notNull().default(false),
+    noteEn: text('note_en'),
+    noteTk: text('note_tk'),
+    noteRu: text('note_ru'),
+  },
+  (t) => [uniqueIndex('ministry_lists_code_unique').on(t.code)],
+);
+
+/**
+ * One row of a Ministry list, spelled as the Ministry spells it (the same
+ * university can appear more than once, once per ranking). `passes` is the
+ * row's own result: false where the page marks it "Geçenok". `university_id`
+ * links the row to the Clavis university it names, where there is one.
+ * Searched through `ministry_search` (FTS5, rowid = id; migration 0018).
+ */
+export const ministryListEntries = sqliteTable(
+  'ministry_list_entries',
+  {
+    id: integer('id').primaryKey(),
+    listId: integer('list_id')
+      .notNull()
+      .references(() => ministryLists.id, { onDelete: 'cascade' }),
+    /** The row's number on the Ministry's page. */
+    position: integer('position').notNull(),
+    name: text('name').notNull(),
+    /** ISO 3166 alpha-2; 'XN' for Northern Cyprus, which has no code of its own. */
+    countryCode: text('country_code').notNull(),
+    countryEn: text('country_en').notNull(),
+    countryTk: text('country_tk').notNull(),
+    countryRu: text('country_ru').notNull(),
+    passes: integer('passes', { mode: 'boolean' }).notNull(),
+    universityId: integer('university_id').references(() => universities.id, {
+      onDelete: 'set null',
+    }),
+  },
+  (t) => [
+    uniqueIndex('ministry_list_entries_position_unique').on(t.listId, t.position),
+    index('ministry_list_entries_country_idx').on(t.listId, t.countryCode, t.name),
+    index('ministry_list_entries_university_idx').on(t.universityId),
+  ],
+);
