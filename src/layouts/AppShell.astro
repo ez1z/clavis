@@ -4,6 +4,7 @@ import Icon from '../components/Icon.astro';
 import LanguageSwitch from '../components/LanguageSwitch.astro';
 import Logo from '../components/Logo.astro';
 import MinistryExplainers from '../components/MinistryExplainers.astro';
+import type { MinistryStatus } from '../lib/db/values';
 import { getTranslations, type Lang } from '../i18n';
 import { activeSection, navItems } from '../lib/nav';
 import { telegramBotLink } from '../lib/site';
@@ -27,6 +28,11 @@ interface Props {
    * pages are the same for everyone, so they always say "Sign in" (it opens My Clav).
    */
   signedIn?: boolean;
+  /**
+   * The Ministry statuses this page can show, so only those explanations are sent.
+   * A programme or university page shows one; the default is all three.
+   */
+  ministryStatuses?: readonly MinistryStatus[] | undefined;
 }
 
 const {
@@ -36,6 +42,7 @@ const {
   noindex = false,
   compare = false,
   signedIn = false,
+  ministryStatuses,
 } = Astro.props;
 const t = getTranslations(lang);
 const items = navItems(lang);
@@ -180,7 +187,7 @@ const phoneLinks = [
     </div>
   </footer>
 
-  <MinistryExplainers lang={lang} />
+  <MinistryExplainers lang={lang} statuses={ministryStatuses} />
   {compare !== false && (
     <CompareBar lang={lang} current={Array.isArray(compare) ? compare : undefined} />
   )}

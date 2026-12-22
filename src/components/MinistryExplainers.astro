@@ -1,17 +1,19 @@
 ---
 import { getTranslations, type Lang, type MessageKey } from '../i18n';
-import { MINISTRY_STATUSES } from '../lib/db/values';
+import { MINISTRY_STATUSES, type MinistryStatus } from '../lib/db/values';
 import { ministryLabel } from '../lib/view';
 
 /** The three Ministry status explanations, rendered once per page as popovers. */
 interface Props {
   lang: Lang;
+  /** Only the statuses the page can show (a programme page shows one); default all three. */
+  statuses?: readonly MinistryStatus[] | undefined;
 }
-const { lang } = Astro.props;
+const { lang, statuses = MINISTRY_STATUSES } = Astro.props;
 const t = getTranslations(lang);
 ---
 
-{MINISTRY_STATUSES.map((status) => (
+{statuses.map((status) => (
   <div
     id={`ministry-explain-${status}`}
     class="explainer"
