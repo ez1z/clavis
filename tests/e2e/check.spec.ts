@@ -71,9 +71,9 @@ test.describe('without JavaScript', () => {
 
 test('the main menu links to the page and marks it as current', async ({ page }, testInfo) => {
   await page.goto('/tk/search');
-  await mainNavLink(page, testInfo.project.name, 'tk', 'check').click();
+  await mainNavLink(page, testInfo.project.name, 'tk', 'ministry').click();
   await expect(page).toHaveURL(/\/tk\/check$/);
-  await expect(mainNavLink(page, testInfo.project.name, 'tk', 'check')).toHaveAttribute(
+  await expect(mainNavLink(page, testInfo.project.name, 'tk', 'ministry')).toHaveAttribute(
     'aria-current',
     'page',
   );

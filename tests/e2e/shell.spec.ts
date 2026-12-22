@@ -36,7 +36,7 @@ test.describe('Home in every language and theme', () => {
         // On desktop My Clav is the button on the right, not a menu item.
         const nav = mainNav(page, testInfo.project.name);
         await expect(nav).toBeVisible();
-        const sections = ['universities', 'check', 'scholarships', 'discussions'];
+        const sections = ['universities', 'ministry', 'scholarships', 'discussions'];
         const phone = isPhone(testInfo.project.name);
         const middle = phone
           ? sections.map((s) => `nav.tab.${s}`)

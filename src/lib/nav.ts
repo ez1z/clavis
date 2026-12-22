@@ -1,7 +1,8 @@
 import { splitLangPath, type Lang } from '../i18n/config';
 import type { MessageKey } from '../i18n';
 
-export type NavSection = 'home' | 'universities' | 'check' | 'scholarships' | 'discussions' | 'my';
+export type NavSection =
+  'home' | 'universities' | 'ministry' | 'scholarships' | 'discussions' | 'my';
 
 export interface NavItem {
   section: NavSection;
@@ -21,7 +22,12 @@ export function navItems(lang: Lang): NavItem[] {
       tabKey: 'nav.tab.universities',
       href: `/${lang}/search`,
     },
-    { section: 'check', labelKey: 'nav.check', tabKey: 'nav.tab.check', href: `/${lang}/check` },
+    {
+      section: 'ministry',
+      labelKey: 'nav.ministry',
+      tabKey: 'nav.tab.ministry',
+      href: `/${lang}/check`,
+    },
     {
       section: 'scholarships',
       labelKey: 'nav.scholarships',
@@ -44,7 +50,7 @@ const SECTION_PREFIXES: [prefix: string, section: NavSection][] = [
   ['/programs', 'universities'],
   ['/colleges', 'universities'],
   ['/compare', 'universities'],
-  ['/check', 'check'],
+  ['/check', 'ministry'],
   ['/scholarships', 'scholarships'],
   ['/discussions', 'discussions'],
   ['/my', 'my'],

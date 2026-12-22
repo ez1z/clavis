@@ -132,7 +132,7 @@ const phoneLinks = [
           {/* The check page is in the header right above, so the footer leaves it out. */}
           {items
             .slice(1)
-            .filter((item) => item.section !== 'check')
+            .filter((item) => item.section !== 'ministry')
             .map((item) => (
               <li>
                 <a href={item.href}>{t(item.labelKey)}</a>
