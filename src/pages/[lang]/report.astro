@@ -12,6 +12,8 @@ import {
   submitReport,
   type ReportResult,
 } from '../../lib/report';
+import { alertAfterResponse } from '../../lib/bot/after';
+import { notifyAdmins } from '../../lib/bot/alerts';
 import { clientIp, getDb } from '../../lib/server';
 
 // A form page: rendered per request, never cached. Astro's origin check guards the POST.
@@ -39,6 +41,11 @@ if (Astro.request.method === 'POST') {
     allow: async () => (await env.REPORT_LIMITER.limit({ key: `report:${ip}` })).success,
   });
   target = result.target;
+  if (result.ok) {
+    alertAfterResponse(Astro.locals, 'admin alert', (d) =>
+      notifyAdmins(d.db, d.send, d.siteUrl, 'mistake'),
+    );
+  }
   if (!result.ok) Astro.response.status = result.error === 'rate' ? 429 : 400;
 } else {
   const parsed = reportTargetSchema.safeParse({

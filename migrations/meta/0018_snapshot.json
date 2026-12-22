@@ -2,7 +2,7 @@
   "version": "6",
   "dialect": "sqlite",
   "id": "5e8f2f8e-8635-4a0e-be87-511c14ae722b",
-  "prevId": "d88aba54-89eb-4b96-9943-50b82e0f8986",
+  "prevId": "8234ba73-9588-4ef1-8fb5-5813842508de",
   "tables": {
     "account": {
       "name": "account",
@@ -105,6 +105,14 @@
           "name": "account_user_idx",
           "columns": [
             "user_id"
+          ],
+          "isUnique": false
+        },
+        "account_provider_account_idx": {
+          "name": "account_provider_account_idx",
+          "columns": [
+            "provider_id",
+            "account_id"
           ],
           "isUnique": false
         }
@@ -781,241 +789,6 @@
         }
       }
     },
-    "ministry_list_entries": {
-      "name": "ministry_list_entries",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "list_id": {
-          "name": "list_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "country_code": {
-          "name": "country_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "country_en": {
-          "name": "country_en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "country_tk": {
-          "name": "country_tk",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "country_ru": {
-          "name": "country_ru",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "passes": {
-          "name": "passes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "university_id": {
-          "name": "university_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "ministry_list_entries_position_unique": {
-          "name": "ministry_list_entries_position_unique",
-          "columns": [
-            "list_id",
-            "position"
-          ],
-          "isUnique": true
-        },
-        "ministry_list_entries_country_idx": {
-          "name": "ministry_list_entries_country_idx",
-          "columns": [
-            "list_id",
-            "country_code",
-            "name"
-          ],
-          "isUnique": false
-        },
-        "ministry_list_entries_university_idx": {
-          "name": "ministry_list_entries_university_idx",
-          "columns": [
-            "university_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "ministry_list_entries_list_id_ministry_lists_id_fk": {
-          "name": "ministry_list_entries_list_id_ministry_lists_id_fk",
-          "tableFrom": "ministry_list_entries",
-          "tableTo": "ministry_lists",
-          "columnsFrom": [
-            "list_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "ministry_list_entries_university_id_universities_id_fk": {
-          "name": "ministry_list_entries_university_id_universities_id_fk",
-          "tableFrom": "ministry_list_entries",
-          "tableTo": "universities",
-          "columnsFrom": [
-            "university_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "ministry_lists": {
-      "name": "ministry_lists",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "title_en": {
-          "name": "title_en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "title_tk": {
-          "name": "title_tk",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "title_ru": {
-          "name": "title_ru",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "source_url": {
-          "name": "source_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "last_checked": {
-          "name": "last_checked",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "rows_read": {
-          "name": "rows_read",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "complete": {
-          "name": "complete",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "note_en": {
-          "name": "note_en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "note_tk": {
-          "name": "note_tk",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "note_ru": {
-          "name": "note_ru",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "ministry_lists_code_unique": {
-          "name": "ministry_lists_code_unique",
-          "columns": [
-            "code"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "mistake_reports": {
       "name": "mistake_reports",
       "columns": {
@@ -1320,6 +1093,22 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'none'"
+        },
+        "notify_replies": {
+          "name": "notify_replies",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "notify_changes": {
+          "name": "notify_changes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {},
@@ -1690,6 +1479,52 @@
           "value": "\"reminder_log\".\"days_before\" in (30, 7, 1)"
         }
       }
+    },
+    "reminder_snoozes": {
+      "name": "reminder_snoozes",
+      "columns": {
+        "tracker_item_id": {
+          "name": "tracker_item_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "remind_on": {
+          "name": "remind_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "reminder_snoozes_remind_on_idx": {
+          "name": "reminder_snoozes_remind_on_idx",
+          "columns": [
+            "remind_on"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "reminder_snoozes_tracker_item_id_tracker_items_id_fk": {
+          "name": "reminder_snoozes_tracker_item_id_tracker_items_id_fk",
+          "tableFrom": "reminder_snoozes",
+          "tableTo": "tracker_items",
+          "columnsFrom": [
+            "tracker_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "replies": {
       "name": "replies",
@@ -4026,6 +3861,241 @@
             "identifier"
           ],
           "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "ministry_list_entries": {
+      "name": "ministry_list_entries",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "list_id": {
+          "name": "list_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "country_en": {
+          "name": "country_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "country_tk": {
+          "name": "country_tk",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "country_ru": {
+          "name": "country_ru",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "passes": {
+          "name": "passes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "university_id": {
+          "name": "university_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ministry_list_entries_position_unique": {
+          "name": "ministry_list_entries_position_unique",
+          "columns": [
+            "list_id",
+            "position"
+          ],
+          "isUnique": true
+        },
+        "ministry_list_entries_country_idx": {
+          "name": "ministry_list_entries_country_idx",
+          "columns": [
+            "list_id",
+            "country_code",
+            "name"
+          ],
+          "isUnique": false
+        },
+        "ministry_list_entries_university_idx": {
+          "name": "ministry_list_entries_university_idx",
+          "columns": [
+            "university_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "ministry_list_entries_list_id_ministry_lists_id_fk": {
+          "name": "ministry_list_entries_list_id_ministry_lists_id_fk",
+          "tableFrom": "ministry_list_entries",
+          "tableTo": "ministry_lists",
+          "columnsFrom": [
+            "list_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ministry_list_entries_university_id_universities_id_fk": {
+          "name": "ministry_list_entries_university_id_universities_id_fk",
+          "tableFrom": "ministry_list_entries",
+          "tableTo": "universities",
+          "columnsFrom": [
+            "university_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "ministry_lists": {
+      "name": "ministry_lists",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title_en": {
+          "name": "title_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title_tk": {
+          "name": "title_tk",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title_ru": {
+          "name": "title_ru",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_checked": {
+          "name": "last_checked",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rows_read": {
+          "name": "rows_read",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "complete": {
+          "name": "complete",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "note_en": {
+          "name": "note_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "note_tk": {
+          "name": "note_tk",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "note_ru": {
+          "name": "note_ru",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ministry_lists_code_unique": {
+          "name": "ministry_lists_code_unique",
+          "columns": [
+            "code"
+          ],
+          "isUnique": true
         }
       },
       "foreignKeys": {},

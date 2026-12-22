@@ -3,13 +3,15 @@
  * Ashgabat is UTC+5 with no daylight saving.
  *
  * - 04:00 (09:00 Ashgabat): deadline reminders and test registration reminders, by the
- *   Telegram bot (or email, when set up).
+ *   Telegram bot (or email, when set up), then the Telegram digest of changes to saved and
+ *   tracked records (lib/bot/alerts.ts).
  * - 04:30 (09:30 Ashgabat): official exchange rates from the Central Bank of Turkmenistan.
  * - 23:00 (04:00 Ashgabat, the quietest hour): old AI answers and counts cleared, then the
  *   D1 backup to R2, when R2 is set up.
  */
 import { emailEnabled, getMailer, getTelegramSender, siteUrl } from './auth/server.ts';
 import { cleanupAi } from './ai/store.ts';
+import { runWatchDigest } from './bot/alerts.ts';
 import { BACKUP_CRON, runBackup } from './backup.ts';
 import { createDb } from './db/client.ts';
 import { RATES_CRON, updateOfficialRates } from './official-rates.ts';
@@ -41,6 +43,14 @@ export async function runScheduled(cron: string, env: Env): Promise<void> {
       );
     } catch (error) {
       console.error('[clavis test reminders] run failed', error);
+    }
+    if (deps.telegram) {
+      const digest = await runWatchDigest({
+        db: deps.db,
+        telegram: deps.telegram,
+        siteUrl: deps.siteUrl,
+      });
+      console.info(`[clavis changes] sent ${digest.sent}, failed ${digest.failed}`);
     }
   }
   if (cron === RATES_CRON) {

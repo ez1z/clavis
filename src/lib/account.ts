@@ -28,6 +28,9 @@ export { THEME_COOKIE, THEMES, type Theme } from './theme.ts';
 export const profileSchema = z.object({
   preferredLang: z.enum(LANGS).optional(),
   reminderChannel: z.enum(REMINDER_CHANNELS).optional(),
+  /** Telegram alerts (lib/bot/alerts.ts); only kept when Telegram is linked. */
+  notifyReplies: z.boolean().optional(),
+  notifyChanges: z.boolean().optional(),
   displayName: z
     .string()
     .trim()

@@ -1,6 +1,8 @@
 import type { APIRoute } from 'astro';
 import * as z from 'zod';
 import { json, readWrite, reply, requireWriter } from '../../../lib/api';
+import { alertAfterResponse } from '../../../lib/bot/after';
+import { notifyAdmins } from '../../../lib/bot/alerts';
 import { badgeRequestSchema, requestBadge, withdrawBadgeRequest } from '../../../lib/discussions';
 import { getDb } from '../../../lib/server';
 
@@ -15,7 +17,7 @@ const bodySchema = z.discriminatedUnion('action', [
 ]);
 
 /** Ask for a "Studies here" badge (an admin checks it, M7), or withdraw the request. */
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, locals }) => {
   const req = await readWrite(request);
   if (!req) return json({ error: 'invalid' }, 400);
   const gate = await requireWriter(request, req);
@@ -33,6 +35,9 @@ export const POST: APIRoute = async ({ request }) => {
   }
   const result = await requestBadge(db, userId, input.data);
   if (result === 'ok') {
+    alertAfterResponse(locals, 'admin alert', (d) =>
+      notifyAdmins(d.db, d.send, d.siteUrl, 'badge'),
+    );
     const url = new URL(req.back, 'http://x');
     url.searchParams.set('badge', 'requested');
     return reply(req, { ok: true, to: `${url.pathname}${url.search}#badge` });

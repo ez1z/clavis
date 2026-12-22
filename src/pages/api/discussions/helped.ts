@@ -1,6 +1,8 @@
 import type { APIRoute } from 'astro';
 import * as z from 'zod';
 import { json, readWrite, reply, requireWriter } from '../../../lib/api';
+import { alertAfterResponse } from '../../../lib/bot/after';
+import { notifyHelped } from '../../../lib/bot/alerts';
 import { setHelped } from '../../../lib/discussions';
 import { getDb } from '../../../lib/server';
 
@@ -14,7 +16,7 @@ const bodySchema = z.object({
 });
 
 /** The asker pins the reply that helped ("Helped me"), or unpins it. */
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, locals }) => {
   const req = await readWrite(request);
   if (!req) return json({ error: 'invalid' }, 400);
   const gate = await requireWriter(request, req);
@@ -28,7 +30,15 @@ export const POST: APIRoute = async ({ request }) => {
     input.data.threadId,
     input.data.replyId,
   );
-  if (result === 'ok') return reply(req, { ok: true });
+  if (result === 'ok') {
+    const replyId = input.data.replyId;
+    if (replyId !== null) {
+      alertAfterResponse(locals, 'helped alert', (d) =>
+        notifyHelped(d.db, d.send, d.siteUrl, replyId),
+      );
+    }
+    return reply(req, { ok: true });
+  }
   return reply(req, {
     ok: false,
     error: result === 'notAsker' ? 'generic' : 'notFound',
