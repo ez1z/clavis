@@ -40,11 +40,10 @@
   /* Big headings: light that shifts from white to blue to mint (every stop is
      above 10:1 on the page). */
   --ink-gradient: linear-gradient(120deg, #ffffff, #bfd4ff 55%, #9ff5e2);
-  /* The soft colour light behind every page: three blurred discs in gradients. */
+  /* The soft colour light behind every page: two blurred discs in gradients. */
   --aurora:
-    radial-gradient(60% 45% at 8% 0%, rgb(74 91 255 / 0.4), transparent 70%),
-    radial-gradient(50% 40% at 100% 25%, rgb(17 201 168 / 0.3), transparent 70%),
-    radial-gradient(60% 45% at 30% 100%, rgb(162 77 255 / 0.26), transparent 70%);
+    radial-gradient(70% 50% at 0 0, rgb(74 91 255 / 0.4), transparent 70%),
+    radial-gradient(70% 50% at 100% 100%, rgb(17 201 168 / 0.28), transparent 70%);
 
   /* Footer band: a deeper glass strip. --footer-ink on --footer-bg is 16:1,
      --footer-muted 11:1. */
@@ -137,13 +136,11 @@
   --border: rgb(11 16 32 / 0.14);
   --danger: #b3261e;
   --brand-fill: linear-gradient(135deg, #3049d6, #0b7d6a);
-  --glass-edge: inset 0 1px 0 rgb(255 255 255 / 0.8);
   --glow: 0 8px 24px rgb(35 67 217 / 0.22);
   --ink-gradient: linear-gradient(120deg, #0b1020, #2343d9);
   --aurora:
-    radial-gradient(60% 45% at 8% 0%, rgb(124 155 255 / 0.35), transparent 70%),
-    radial-gradient(50% 40% at 100% 25%, rgb(63 224 197 / 0.3), transparent 70%),
-    radial-gradient(60% 45% at 30% 100%, rgb(200 150 255 / 0.28), transparent 70%);
+    radial-gradient(70% 50% at 0 0, rgb(124 155 255 / 0.35), transparent 70%),
+    radial-gradient(70% 50% at 100% 100%, rgb(63 224 197 / 0.3), transparent 70%);
   --footer-bg: #0b1020;
   --scrim: rgb(11 16 32 / 0.45);
   --shadow-raised: 0 16px 40px rgb(11 16 32 / 0.18);

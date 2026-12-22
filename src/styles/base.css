@@ -313,22 +313,13 @@ a {
 }
 
 /* Glass headings: the big page titles carry the light gradient (--ink-gradient).
-   Where a browser can't clip a background to text, they stay plain --ink. */
-@supports ((-webkit-background-clip: text) or (background-clip: text)) {
-  .page-title,
-  .gradient-text {
-    background: var(--ink-gradient);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-}
-@media (forced-colors: active) {
-  .page-title,
-  .gradient-text {
-    background: none;
-    color: CanvasText;
-  }
+   In forced-colours mode the browser paints them in the system text colour. */
+.page-title,
+.gradient-text {
+  background: var(--ink-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .muted-note {

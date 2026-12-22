@@ -187,7 +187,22 @@ const phoneLinks = [
         <li>
           <a href={item.href} aria-current={ariaCurrent(item.section)}>
             <span class="tab-icon">
-              <Icon name={item.section} />
+              {/* From the cached /nav-icons.svg (see pages/nav-icons.svg.ts). */}
+              <svg
+                class="icon"
+                viewBox="0 0 24 24"
+                width="24"
+                height="24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <use href={`/nav-icons.svg#${item.section}`}></use>
+              </svg>
             </span>
             <span class="tab-label visually-hidden">{t(item.tabKey)}</span>
           </a>
@@ -440,9 +455,6 @@ const phoneLinks = [
     width: 3rem;
     height: 2.5rem;
     border-radius: var(--radius-badge);
-    transition:
-      background-color var(--duration-fast) var(--ease-out),
-      color var(--duration-fast) var(--ease-out);
   }
   .bottom-bar a:hover .tab-icon {
     color: var(--ink);
