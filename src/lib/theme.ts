@@ -1,6 +1,6 @@
 /**
  * Theme (Profile › Theme) is a setting of the device: a `clavis_theme` cookie,
- * `light` or `dark`; no cookie follows the system setting.
+ * `light` or `dark`; no cookie ("Default") is the dark glass look for everyone.
  *
  * Cached pages are the same for everyone, so a tiny inline script in <head>
  * applies the cookie before first paint. It is fixed text, so the CSP (M8)
@@ -12,7 +12,7 @@ export type Theme = (typeof THEMES)[number];
 export const THEME_COOKIE = 'clavis_theme';
 
 /**
- * Inside the Telegram Mini App, "system" means Telegram's light or dark,
+ * Inside the Telegram Mini App, the default follows Telegram's light or dark,
  * which lib/telegram-app.ts keeps in sessionStorage (`clavis_tg_scheme`).
  * A theme chosen in Profile still wins.
  */

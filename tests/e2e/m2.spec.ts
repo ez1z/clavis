@@ -13,8 +13,7 @@ const SCHOLARSHIP = '/en/scholarships/demo-scholarship-1';
 
 /**
  * Opens the filter controls: the sheet on phones; on desktop they're always shown.
- * With JavaScript on, waits for the island (client:visible) to hydrate, which on
- * phones only happens once the sheet is open.
+ * With JavaScript on, waits for the filter script to wire the form.
  */
 async function openFilters(page: Page, projectName: string, live = true) {
   if (isPhone(projectName)) {
@@ -23,7 +22,7 @@ async function openFilters(page: Page, projectName: string, live = true) {
   const sheet = page.locator('#filters-sheet');
   await expect(sheet).toBeVisible();
   if (live) {
-    await expect(page.locator('astro-island:has(#filters)')).not.toHaveAttribute('ssr', /.*/);
+    await expect(page.locator('#filters')).toHaveAttribute('data-ready', '');
   }
   return sheet;
 }
@@ -50,12 +49,10 @@ test.describe('First visit', () => {
     await expect(page.getByRole('heading', { name: msg('tk', 'home.deadlines') })).toBeVisible({
       visible: !isPhone(testInfo.project.name),
     });
-    // The trust line: Home's own list everywhere, and the footer's line on desktop
-    // (phones have no footer, only the bottom bar).
+    // The trust line: Home's own list, and the footer's line (phones too).
     await expect(page.getByRole('list', { name: msg('tk', 'home.trust') })).toBeVisible();
-    await expect(page.getByText(msg('tk', 'home.trust'), { exact: true })).toBeVisible({
-      visible: !isPhone(testInfo.project.name),
-    });
+    await page.getByRole('contentinfo').scrollIntoViewIfNeeded();
+    await expect(page.getByText(msg('tk', 'home.trust'), { exact: true })).toBeVisible();
     expect(await hasNoHorizontalOverflow(page)).toBe(true);
 
     // A country tile opens Search filtered to that country.
@@ -155,6 +152,25 @@ test.describe('Find a program', () => {
     await page.getByRole('link', { name: msg('en', 'university.tab.costs') }).click();
     await expect(page).toHaveURL(/tab=costs/);
     await expect(page.getByText(msg('en', 'university.costsNote'))).toBeVisible();
+  });
+
+  test('the back link returns to the search and university the student came from', async ({
+    page,
+  }, info) => {
+    const back = () => {
+      const crumbs = page.getByRole('navigation', { name: msg('en', 'common.breadcrumb') });
+      return isPhone(info.project.name) ? crumbs.locator('a.back') : crumbs.locator('ol a').last();
+    };
+    await page.goto('/en/search?tab=universities&q=demo');
+    await page.locator('.university-card .card-title a').first().click();
+    await expect(page).toHaveURL(/\/en\/universities\//);
+    const university = page.url();
+    await page.locator('a[href*="/en/programs/"]').first().click();
+    await expect(page).toHaveURL(/\/en\/programs\//);
+    await back().click();
+    await expect(page).toHaveURL(university);
+    await back().click();
+    await expect(page).toHaveURL(/\/en\/search\?.*q=demo/);
   });
 });
 
@@ -283,6 +299,9 @@ test.describe('With JavaScript off', () => {
     '/en/about',
     '/tk/how-we-check',
     '/ru/privacy',
+    '/en/terms',
+    '/tk/contact',
+    '/ru/community-rules',
   ]) {
     test(`${path} renders`, async ({ page }) => {
       const response = await page.goto(path);

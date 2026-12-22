@@ -33,7 +33,7 @@ export interface MatchResults {
   programs: ScoredProgram[];
   total: number;
   hasMore: boolean;
-  /** From all ranked programs, most matches first. */
+  /** From all ranked programs, best-fitting first (by each one's best program). */
   universities: UniversityInMatches[];
   dropped: Record<DropReason, number>;
   /** Only when nothing matched. */
@@ -49,8 +49,10 @@ function universitiesOf(ranked: ScoredProgram[]): UniversityInMatches[] {
     entry.count += 1;
     byProvider.set(key, entry);
   }
-  // Most matches first; the order of the ranking breaks ties (best program first).
-  return [...byProvider.values()].sort((a, b) => b.count - a.count).slice(0, UNIVERSITIES_SHOWN);
+  // Best fit first: in the order their best program ranks. Counting matches
+  // instead put universities with many similar programs on top, even when
+  // their programs fit worse (a list of only one country).
+  return [...byProvider.values()].slice(0, UNIVERSITIES_SHOWN);
 }
 
 /** The next budget step (no limit after the top one), or accepting a pre-year: whichever brings more back. */

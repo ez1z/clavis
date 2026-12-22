@@ -25,6 +25,8 @@ import type {
   documentSteps,
   countries,
   currencyRates,
+  ministryListEntries,
+  ministryLists,
   pathwayColleges,
   pathways,
   ProgramRequirements,
@@ -66,9 +68,40 @@ export interface DemoData {
   cityCosts: Row<typeof cityCosts>[];
   cityFacts: Row<typeof cityFacts>[];
   documentSteps: Row<typeof documentSteps>[];
+  ministryLists: Row<typeof ministryLists>[];
+  ministryListEntries: Row<typeof ministryListEntries>[];
 }
 
 const source = (path: string) => `https://example.com/demo/${path}`;
+
+const DEMO_COUNTRY_NAMES = {
+  GB: { en: 'United Kingdom', tk: 'Beýik Britaniýa', ru: 'Великобритания' },
+  TR: { en: 'Türkiye', tk: 'Türkiýe', ru: 'Турция' },
+  RU: { en: 'Russia', tk: 'Russiýa', ru: 'Россия' },
+  HU: { en: 'Hungary', tk: 'Wengriýa', ru: 'Венгрия' },
+} as const;
+
+function ministryRow(
+  position: number,
+  name: string,
+  countryCode: keyof typeof DEMO_COUNTRY_NAMES,
+  passes: boolean,
+  universityId: number | null,
+): Row<typeof ministryListEntries> {
+  const country = DEMO_COUNTRY_NAMES[countryCode];
+  return {
+    id: position,
+    listId: 1,
+    position,
+    name,
+    countryCode,
+    countryEn: country.en,
+    countryTk: country.tk,
+    countryRu: country.ru,
+    passes,
+    universityId,
+  };
+}
 
 const BASIC_DOCUMENTS: DocumentCode[] = [
   'passport',
@@ -860,6 +893,31 @@ export function buildDemoData(today: string): DemoData {
   return {
     countries: countryRows,
     universities: universityRows,
+    // Demo: a short Ministry list for the Check a university page. Rows 1-3 name
+    // demo universities; row 4 is on the list but marked as not passing.
+    ministryLists: [
+      {
+        id: 1,
+        code: 'demo',
+        titleEn: 'Demo list',
+        titleTk: 'Demo sanaw',
+        titleRu: 'Демо-список',
+        sourceUrl: source('ministry-list'),
+        lastChecked: checked,
+        rowsRead: 5,
+        complete: false,
+        noteEn: 'Demo: only part of the list was copied.',
+        noteTk: 'Demo: sanawyň diňe bir bölegi göçürildi.',
+        noteRu: 'Демо: скопирована только часть списка.',
+      },
+    ],
+    ministryListEntries: [
+      ministryRow(1, 'Demo University 7', 'GB', true, 7),
+      ministryRow(2, 'Demo University 1', 'TR', true, 1),
+      ministryRow(3, 'Demo University 4 (DU4)', 'RU', true, 4),
+      ministryRow(4, 'Demo University 3', 'TR', false, 3),
+      ministryRow(5, 'Example Technical University', 'HU', true, null),
+    ],
     pathwayColleges: collegeRows,
     programs: programRows,
     pathways: pathwayRows,

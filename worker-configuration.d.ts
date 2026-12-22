@@ -18,6 +18,7 @@ interface __BaseEnv_Env {
 	AI_USER_DAILY: string;
 	AI_IP_DAILY: string;
 	GEMINI_FAKE: string;
+	CONTACT_EMAIL: string;
 	BETTER_AUTH_SECRET: string;
 	TELEGRAM_BOT_TOKEN: string;
 	GOOGLE_CLIENT_ID: string;

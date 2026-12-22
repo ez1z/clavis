@@ -1,0 +1,36 @@
+---
+import ContentPage from '../../components/ContentPage.astro';
+import { LANGS, type Lang } from '../../i18n';
+import { contact } from '../../lib/site';
+
+export function getStaticPaths() {
+  return LANGS.map((lang) => ({ params: { lang } }));
+}
+const lang = Astro.params.lang as Lang;
+const team = contact();
+---
+
+<ContentPage
+  lang={lang}
+  metaTitle="contact.metaTitle"
+  title="contact.title"
+  sections={[
+    { body: ['contact.intro'] },
+    { title: 'contact.mistakes.title', body: ['contact.mistakes.body'] },
+    {
+      title: 'contact.questions.title',
+      body: ['contact.questions.body'],
+      link: { href: `/${lang}/discussions`, label: 'rules.toDiscussions' },
+    },
+    {
+      title: 'contact.team.title',
+      body: [team?.kind === 'email' ? 'contact.team.email' : 'contact.team.telegram'],
+      link: team && {
+        href: team.href,
+        label: team.kind === 'email' ? 'contact.button.email' : 'contact.button.telegram',
+        detail: team.label,
+        external: team.kind === 'telegram',
+      },
+    },
+  ]}
+/>

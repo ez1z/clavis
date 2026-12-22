@@ -59,6 +59,7 @@
     "SITE_URL": "http://localhost:4321",
     "TELEGRAM_BOT_USERNAME": "clavis_dev_bot",
     "EMAIL_FROM": "no-reply@clavis.example",
+    "CONTACT_EMAIL": "",
     "DEV_MAILBOX": "1",
     // AI reviews (src/lib/ai). GEMINI_FAKE lets dev and tests run without a key; it only
     // works on localhost. Model and caps: confirm the current free-tier model and its
@@ -98,6 +99,7 @@
         // reminders by Telegram. To turn it on, set an address here and add the
         // send_email binding below (DEPLOY.md, "Turning email on").
         "EMAIL_FROM": "",
+        "CONTACT_EMAIL": "",
         // Off: the local test mailbox ("1") never exists in production.
         "DEV_MAILBOX": "",
         // GEMINI_API_KEY is a Wrangler secret (DEPLOY.md). Confirm the model and its free

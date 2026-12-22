@@ -385,6 +385,8 @@ const myAutoName = viewerId ? authorName(t, { id: viewerId, nickname: null }) : 
       bottom: calc(var(--bottom-bar-height) + var(--space-2));
       z-index: 1;
       box-shadow: var(--shadow-raised);
+      /* Solid, so the replies scrolling under it never show through. */
+      background: var(--surface-solid);
     }
   }
 </style>

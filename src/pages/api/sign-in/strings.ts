@@ -28,6 +28,8 @@ export const GET: APIRoute = ({ url }) => {
       otherEmail: t('signIn.otherEmail'),
       close: t('signIn.close'),
       privacy: t('signIn.privacy'),
+      privacyLink: t('footer.privacy'),
+      termsLink: t('footer.terms'),
       errorEmail: t('signIn.error.email'),
       errorCode: t('signIn.error.code'),
       errorRate: t('signIn.error.rate'),

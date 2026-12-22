@@ -11,8 +11,9 @@ import BaseLayout from './BaseLayout.astro';
 
 /**
  * App shell: desktop header (logo, five tabs, language switch, Sign in) and,
- * below 1024 px, a slim header (logo, language switch) plus the bottom bar with
- * the same five tabs.
+ * below 1024 px, a slim header (logo, language switch) plus a floating glass
+ * bottom bar with the same five tabs as icons (each keeps its name for screen
+ * readers).
  */
 interface Props {
   lang: Lang;
@@ -38,10 +39,18 @@ const {
 } = Astro.props;
 const t = getTranslations(lang);
 const items = navItems(lang);
+// On desktop, My Clav is the button on the right ("Sign in" until signed in),
+// so the header menu leaves it out; the phone bottom bar keeps all five.
+const headerItems = items.filter((item) => item.section !== 'my');
 const current = activeSection(Astro.url.pathname);
 const ariaCurrent = (section: string) => (section === current ? 'page' : undefined);
 const botLink = telegramBotLink();
 const year = new Date().getFullYear();
+const legalLinks = [
+  { href: `/${lang}/privacy`, label: 'footer.privacy' },
+  { href: `/${lang}/terms`, label: 'footer.terms' },
+  { href: `/${lang}/community-rules`, label: 'footer.rules' },
+] as const;
 ---
 
 <BaseLayout lang={lang} title={title} description={description} noindex={noindex}>
@@ -57,7 +66,7 @@ const year = new Date().getFullYear();
 
       <nav class="header-nav" aria-label={t('nav.label')}>
         <ul>
-          {items.map((item) => (
+          {headerItems.map((item) => (
             <li>
               <a href={item.href} aria-current={ariaCurrent(item.section)}>
                 {t(item.labelKey)}
@@ -69,7 +78,12 @@ const year = new Date().getFullYear();
 
       <div class="header-actions">
         <LanguageSwitch lang={lang} />
-        <a class="sign-in" href={`/${lang}/my`} data-my-label={t('nav.my')}>
+        <a
+          class="sign-in"
+          href={`/${lang}/my`}
+          data-my-label={t('nav.my')}
+          aria-current={ariaCurrent('my')}
+        >
           {signedIn ? t('nav.my') : t('auth.signIn')}
         </a>
       </div>
@@ -81,57 +95,74 @@ const year = new Date().getFullYear();
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-grid">
-      <div class="footer-brand">
-        <p class="footer-logo">
-          <Logo size="large" />
-          <span class="visually-hidden">Clavis</span>
-        </p>
-        <p class="tagline">{t('footer.tagline')}</p>
-        {botLink && (
-          <a class="tg-link" href={botLink} rel="noopener">
-            <Icon name="send" />
-            <span>{t('footer.telegram')}</span>
-          </a>
-        )}
-      </div>
-      <nav class="footer-col" aria-labelledby="footer-explore">
-        <h2 id="footer-explore" class="footer-heading">
-          {t('footer.explore')}
-        </h2>
-        <ul>
-          {items.slice(1).map((item) => (
+    <div class="footer-card">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <p class="footer-logo">
+            <Logo size="large" />
+            <span class="visually-hidden">Clavis</span>
+          </p>
+          <p class="tagline">{t('footer.tagline')}</p>
+          {botLink && (
+            <a class="tg-link" href={botLink} rel="noopener">
+              <Icon name="send" />
+              <span>{t('footer.telegram')}</span>
+            </a>
+          )}
+        </div>
+        <nav class="footer-col footer-explore" aria-labelledby="footer-explore">
+          <h2 id="footer-explore" class="footer-heading">
+            {t('footer.explore')}
+          </h2>
+          <ul>
+            {items.slice(1).map((item) => (
+              <li>
+                <a href={item.href}>{t(item.labelKey)}</a>
+              </li>
+            ))}
             <li>
-              <a href={item.href}>{t(item.labelKey)}</a>
+              <a href={`/${lang}/compare`}>{t('compare.title')}</a>
             </li>
-          ))}
-          <li>
-            <a href={`/${lang}/compare`}>{t('compare.title')}</a>
-          </li>
-        </ul>
-      </nav>
-      <nav class="footer-col" aria-labelledby="footer-about">
-        <h2 id="footer-about" class="footer-heading">
-          {t('footer.clavis')}
-        </h2>
-        <ul>
-          <li>
-            <a href={`/${lang}/about`}>{t('footer.about')}</a>
-          </li>
-          <li>
-            <a href={`/${lang}/how-we-check`}>{t('footer.howWeCheck')}</a>
-          </li>
-          <li>
-            <a href={`/${lang}/privacy`}>{t('footer.privacy')}</a>
-          </li>
-        </ul>
-      </nav>
-    </div>
-    <div class="container footer-bottom">
-      <p>{t('home.trust')}</p>
-      <p>
-        © {year} Clavis · {t('footer.made')}
-      </p>
+            <li>
+              <a href={`/${lang}/check`}>{t('ministry.check')}</a>
+            </li>
+          </ul>
+        </nav>
+        <nav class="footer-col" aria-labelledby="footer-about">
+          <h2 id="footer-about" class="footer-heading">
+            {t('footer.clavis')}
+          </h2>
+          <ul>
+            <li>
+              <a href={`/${lang}/about`}>{t('footer.about')}</a>
+            </li>
+            <li>
+              <a href={`/${lang}/how-we-check`}>{t('footer.howWeCheck')}</a>
+            </li>
+            <li>
+              <a href={`/${lang}/contact`}>{t('footer.contact')}</a>
+            </li>
+          </ul>
+        </nav>
+        <nav class="footer-col" aria-labelledby="footer-rules">
+          <h2 id="footer-rules" class="footer-heading">
+            {t('footer.rulesHeading')}
+          </h2>
+          <ul>
+            {legalLinks.map((link) => (
+              <li>
+                <a href={link.href}>{t(link.label)}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <p>{t('home.trust')}</p>
+        <p>
+          © {year} Clavis · {t('footer.made')}
+        </p>
+      </div>
     </div>
   </footer>
 
@@ -146,9 +177,12 @@ const year = new Date().getFullYear();
         <li>
           <a href={item.href} aria-current={ariaCurrent(item.section)}>
             <span class="tab-icon">
-              <Icon name={item.section} />
+              {/* From the cached /nav-icons.svg (see pages/nav-icons.svg.ts). */}
+              <svg class="icon" width="24" height="24" aria-hidden="true">
+                <use href={`/nav-icons.svg#${item.section}`}></use>
+              </svg>
             </span>
-            <span class="tab-label">{t(item.tabKey)}</span>
+            <span class="tab-label visually-hidden">{t(item.tabKey)}</span>
           </a>
         </li>
       ))}
@@ -184,7 +218,7 @@ const year = new Date().getFullYear();
 
   /* Header */
   .site-header {
-    background: var(--surface);
+    background: var(--surface-raised);
     border-bottom: 1px solid var(--border);
   }
   .header-inner {
@@ -227,34 +261,36 @@ const year = new Date().getFullYear();
   .site-footer {
     flex-shrink: 0;
   }
-  /* Phones: no footer, only the bottom bar; main keeps clear of it. */
   main {
     flex: 1 0 auto;
-    padding-block: var(--space-5)
-      calc(var(--bottom-bar-height) + env(safe-area-inset-bottom, 0px) + var(--space-6));
+    padding-block: var(--space-5) var(--space-6);
   }
 
-  /* Footer (desktop only): a deep-green band, cream text and logo, like the app icon. */
+  /* Footer: a rounded glass card under the page, on phones and desktop. On phones
+     it keeps clear of the floating bottom bar. */
   .site-footer {
-    --logo-ink: var(--footer-ink);
-    display: none;
-    background: var(--footer-bg);
-    color: var(--footer-ink);
-    padding-block: var(--space-6) var(--space-5);
+    color: var(--ink);
+    padding-inline: var(--page-pad);
+    padding-block: var(--space-4)
+      calc(var(--bottom-bar-height) + env(safe-area-inset-bottom, 0px) + var(--space-4));
+  }
+  .footer-card {
+    display: grid;
+    gap: var(--space-5);
+    padding: var(--space-5) var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card-large);
+    background: var(--surface-raised);
+    box-shadow: var(--glass-edge);
   }
   .site-footer a {
-    color: var(--footer-ink);
-  }
-  .site-footer :focus-visible {
-    outline-color: var(--footer-ink);
+    color: var(--ink);
   }
   .footer-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-5) var(--space-4);
+    gap: var(--space-5);
   }
   .footer-brand {
-    grid-column: 1 / -1;
     display: grid;
     align-content: start;
     justify-items: start;
@@ -265,7 +301,7 @@ const year = new Date().getFullYear();
     display: inline-flex;
   }
   .tagline {
-    color: var(--footer-muted);
+    color: var(--ink-muted);
     font-weight: var(--weight-medium);
   }
   .tg-link {
@@ -275,54 +311,56 @@ const year = new Date().getFullYear();
     gap: var(--space-2);
     min-height: var(--touch-target);
     padding-inline: var(--space-4);
-    border: 2px solid var(--footer-line);
+    border: 1px solid var(--border);
     border-radius: var(--radius-button);
+    background: var(--brand-soft);
     font-weight: var(--weight-semibold);
     text-decoration: none;
   }
   .tg-link:hover {
-    border-color: var(--footer-ink);
+    border-color: var(--brand);
   }
   .footer-heading {
     margin-bottom: var(--space-2);
-    color: var(--footer-muted);
+    color: var(--ink-muted);
     font-size: var(--text-label);
     line-height: var(--leading-label);
     font-weight: var(--weight-semibold);
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
+  /* Phones: each group's links are chips that wrap. */
   .footer-col ul {
-    display: grid;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
     margin: 0;
     padding: 0;
     list-style: none;
   }
+  /* Phones already have Explore's first four links in the bottom bar. */
+  .footer-explore li:nth-child(-n + 4) {
+    display: none;
+  }
   .footer-col a {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     min-height: var(--touch-target);
+    padding-inline: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-chip);
     font-weight: var(--weight-medium);
     text-decoration: none;
-  }
-  .footer-col a:hover {
-    text-decoration: underline;
-  }
-  /* The rule is a full-width flex item, so it lines up with the content, not the padding. */
-  .footer-bottom::before {
-    content: '';
-    flex-basis: 100%;
-    height: 1px;
-    margin-bottom: var(--space-2);
-    background: var(--footer-line);
   }
   .footer-bottom {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     gap: var(--space-2) var(--space-5);
-    margin-top: var(--space-5);
-    color: var(--footer-muted);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+    color: var(--ink-muted);
     font-size: var(--text-small);
     line-height: var(--leading-small);
   }
@@ -330,50 +368,42 @@ const year = new Date().getFullYear();
     outline: none;
   }
 
-  /* Phone bottom bar */
+  /* Phone bottom bar: a floating glass capsule of five icon tabs. Its height plus
+     the gap under it is --bottom-bar-height, which the page keeps clear of. */
   .bottom-bar {
     position: fixed;
-    inset-inline: 0;
-    bottom: 0;
+    inset-inline: var(--space-3);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-2));
     z-index: 50;
-    background: var(--surface-raised);
-    border-top: 1px solid var(--border);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-badge);
+    background: var(--surface-float);
+    box-shadow: var(--glass-edge), var(--shadow-raised);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
   }
   .bottom-bar ul {
     display: flex;
     gap: 0;
     margin: 0 auto;
-    padding: 0 var(--space-1);
-    max-width: 40rem;
+    padding: 0 var(--space-2);
+    max-width: 30rem;
     list-style: none;
-    /* Only with very large system text (or a window under 320 px): scroll the bar,
-       never widen the page, and don't show a scrollbar track under the tabs. */
-    overflow-x: auto;
-    scrollbar-width: none;
   }
-  /* Five equal tabs, the same on every phone. The short tab labels (nav.tab.*)
-     keep every word under ~54 px at 13 px, so they fit a 320 px screen; two-word
-     and hyphenated labels wrap ("Baş / sahypa", "Sorag- / Jogap"). The default
-     min-width (the longest word) only matters with very large system text. */
+  /* Five equal tabs, the same on every phone. */
   .bottom-bar li {
     flex: 1 1 0;
+    min-width: 0;
   }
   .bottom-bar a {
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--space-1);
-    min-height: var(--bottom-bar-height);
+    min-height: calc(var(--bottom-bar-height) - var(--space-2));
     min-width: var(--touch-target);
-    padding-block: var(--space-2);
-    /* Room on both sides, so two neighbouring labels never run together. */
-    padding-inline: calc(var(--space-1) / 2);
-    border-radius: var(--radius-chip);
+    border-radius: var(--radius-badge);
     color: var(--ink-muted);
     text-decoration: none;
-    text-align: center;
   }
   .tab-icon {
     display: inline-flex;
@@ -381,23 +411,15 @@ const year = new Date().getFullYear();
     align-items: center;
     justify-content: center;
     width: 3rem;
-    height: 2rem;
+    height: 2.5rem;
     border-radius: var(--radius-badge);
-  }
-  .tab-label {
-    max-width: 100%;
-    font-size: var(--text-label);
-    line-height: var(--leading-label);
-    font-weight: var(--weight-semibold);
-    /* Wrap only between words or after a hyphen. */
-    overflow-wrap: normal;
-  }
-  .bottom-bar a[aria-current='page'] {
-    color: var(--ink);
   }
   .bottom-bar a[aria-current='page'] .tab-icon {
     background: var(--brand-soft);
     color: var(--brand);
+    box-shadow:
+      inset 0 0 0 1px var(--brand-soft),
+      var(--glow);
   }
 
   /* Desktop */
@@ -444,24 +466,50 @@ const year = new Date().getFullYear();
       min-height: var(--touch-target);
       padding-inline: var(--space-5);
       border-radius: var(--radius-button);
-      background: var(--brand);
+      background: var(--brand-fill);
       color: var(--on-brand);
-      font-weight: var(--weight-semibold);
+      box-shadow: var(--glow);
+      font-weight: var(--weight-bold);
       text-decoration: none;
       white-space: nowrap;
+    }
+    .sign-in[aria-current='page'] {
+      box-shadow:
+        0 0 0 2px var(--surface),
+        0 0 0 4px var(--brand);
     }
     main {
       padding-block: var(--space-6);
     }
     .site-footer {
-      display: block;
+      padding-block: var(--space-4) var(--space-6);
     }
+    .footer-card {
+      padding: var(--space-6);
+    }
+    /* Desktop: brand on the left, then the three groups as plain link lists.
+       Explore's six links take two columns, so every group is three rows tall. */
     .footer-grid {
-      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-columns: minmax(16rem, 1.3fr) minmax(0, 2fr) repeat(2, minmax(0, 1fr));
       gap: var(--space-6);
     }
-    .footer-brand {
-      grid-column: auto;
+    .footer-col ul {
+      display: grid;
+      gap: 0 var(--space-5);
+    }
+    .footer-explore ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .footer-explore li:nth-child(-n + 4) {
+      display: list-item;
+    }
+    .footer-col a {
+      padding-inline: 0;
+      border: 0;
+      border-radius: 0;
+    }
+    .footer-col a:hover {
+      color: var(--brand);
     }
     .bottom-bar {
       display: none;

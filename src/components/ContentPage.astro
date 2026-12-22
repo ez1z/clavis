@@ -1,25 +1,39 @@
 ---
 import { getTranslations, type Lang, type MessageKey } from '../i18n';
+import { formatDate } from '../lib/format';
 import AppShell from '../layouts/AppShell.astro';
 import Icon from './Icon.astro';
 import Logo from './Logo.astro';
 
 /**
- * A static text page (About, How we check, Privacy): a title with the logo mark,
- * the first paragraph as a lead, sections as cards, and Clavis's three promises
- * beside them on desktop. Prerendered once per language.
+ * A static text page (About, How we check, Privacy, Terms, Contact, Community
+ * rules): a title with the logo mark, the first paragraph as a lead, sections as
+ * cards, and Clavis's three promises beside them on desktop. Prerendered once
+ * per language.
  */
+interface SectionLink {
+  href: string;
+  label: MessageKey;
+  /** Shown under the button, e.g. the bot's @name or the email address. */
+  detail?: string | undefined;
+  external?: boolean;
+}
 interface Section {
   title?: MessageKey;
   body: MessageKey[];
+  /** Bullet points after the paragraphs. */
+  list?: MessageKey[];
+  link?: SectionLink | null | undefined;
 }
 interface Props {
   lang: Lang;
   metaTitle: MessageKey;
   title: MessageKey;
   sections: Section[];
+  /** `YYYY-MM-DD` the text last changed, shown under the title (policies). */
+  updated?: string;
 }
-const { lang, metaTitle, title, sections } = Astro.props;
+const { lang, metaTitle, title, sections, updated } = Astro.props;
 const t = getTranslations(lang);
 const promises = [
   { icon: 'shield', key: 'home.trust.ministry' },
@@ -34,7 +48,12 @@ const promises = [
       <span class="art" aria-hidden="true">
         <Logo markOnly size="large" />
       </span>
-      <h1 class="page-title">{t(title)}</h1>
+      <div class="head-text">
+        <h1 class="page-title">{t(title)}</h1>
+        {updated && (
+          <p class="updated">{t('legal.updated', { date: formatDate(lang, updated) })}</p>
+        )}
+      </div>
     </header>
     <article class="content">
       {sections.map((section, i) => (
@@ -43,6 +62,25 @@ const promises = [
           {section.body.map((key, j) => (
             <p class:list={{ lead: i === 0 && j === 0 }}>{t(key)}</p>
           ))}
+          {section.list && (
+            <ul class="points">
+              {section.list.map((key) => (
+                <li>{t(key)}</li>
+              ))}
+            </ul>
+          )}
+          {section.link && (
+            <p class="link-row">
+              <a
+                class="button button-secondary"
+                href={section.link.href}
+                rel={section.link.external ? 'noopener' : undefined}
+              >
+                {t(section.link.label)}
+              </a>
+              {section.link.detail && <span class="detail">{section.link.detail}</span>}
+            </p>
+          )}
         </section>
       ))}
       <slot />
@@ -83,13 +121,44 @@ const promises = [
     border-radius: var(--radius-badge);
     background: var(--logo-sun);
   }
+  .head-text {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .updated {
+    color: var(--ink-muted);
+    font-size: var(--text-small);
+    line-height: var(--leading-small);
+  }
+  .points {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding-inline-start: var(--space-5);
+  }
+  .link-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  .link-row .button {
+    flex-shrink: 0;
+  }
+  .detail {
+    color: var(--ink-muted);
+    font-weight: var(--weight-medium);
+  }
   .art :global(.logo) {
     height: 2.75rem;
   }
   .content {
     display: grid;
     gap: var(--space-4);
-    max-width: 44rem;
+  }
+  /* Sections use the full width; long text keeps a comfortable line length. */
+  .content :global(:is(p, li):not([class])) {
+    max-width: var(--reading-max);
   }
   .section {
     display: grid;
@@ -137,8 +206,7 @@ const promises = [
   }
   @media (min-width: 1024px) {
     .page {
-      grid-template-columns: minmax(0, 44rem) minmax(16rem, 22rem);
-      justify-content: space-between;
+      grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
       column-gap: var(--space-6);
     }
     .head {

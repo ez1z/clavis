@@ -1,43 +1,64 @@
 /*
  * Clavis design tokens. The only place raw colour values may appear.
- * Light is the default. Dark applies with [data-theme="dark"], or with the
- * system setting when no theme is chosen ([data-theme="light"] opts out).
+ * Look: "Aýna" (glass): frosted see-through panels over soft colour light, picked
+ * 2026-12-22. Dark is the default for everyone; light applies only when chosen
+ * (Profile › Theme, or a light Telegram theme): [data-theme="light"].
+ * The colour light behind the page is CSS gradients only (no images), so it
+ * costs nothing to download.
  */
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* Colour: light */
-  --surface: #faf3e3;
-  --surface-raised: #ffffff;
-  --ink: #16261d;
-  --ink-muted: #4a5a50;
-  --brand: #234f3b;
-  --on-brand: #faf3e3;
-  --brand-soft: #e3eddd;
-  --accent: #e4775a;
-  --on-accent: #16261d;
-  --border: #dcd4c2;
-  --danger: #b3261e;
+  /* Colour: dark (default) */
+  --surface: #0a0e22;
+  /* Glass panels: see-through white over the page; text on them stays above 4.5:1
+     because the page behind is always dark. */
+  --surface-raised: rgb(255 255 255 / 0.07);
+  /* Solid panels for things that float over other content (sheets, popovers,
+     sticky bars), so text never mixes with what scrolls under it. */
+  --surface-solid: #161c3a;
+  /* Floating glass (the phone bottom bar): see-through enough to show the blur,
+     solid enough that page text under it never shows through. */
+  --surface-float: rgb(22 28 58 / 0.78);
+  --ink: #f4f7ff;
+  --ink-muted: #c6cee8;
+  --brand: #8fd8ff;
+  --on-brand: #061021;
+  --brand-soft: rgb(143 216 255 / 0.14);
+  --accent: #ff9b7a;
+  --on-accent: #1a0a05;
+  --border: rgb(255 255 255 / 0.16);
+  --danger: #ffb4ab;
 
-  /* Footer band: deep green with cream text in both themes, like the app icon.
-     --footer-ink on --footer-bg is 8.4:1, --footer-muted 6.3:1. */
-  --footer-bg: #234f3b;
-  --footer-ink: #faf3e3;
-  --footer-muted: #cbd8c6;
-  --footer-line: #3b6650;
+  /* Glass: the main button fill, the blur behind floating bars, and the thin light
+     edge along a panel's top. --on-brand on either gradient end is above 7:1. */
+  --brand-fill: linear-gradient(135deg, #7c9bff, #3fe0c5);
+  --glass-blur: blur(16px);
+  --glass-edge: inset 0 1px 0 rgb(255 255 255 / 0.14);
+  --glow: 0 0 24px rgb(124 155 255 / 0.35);
+  /* Big headings: light that shifts from white to blue to mint (every stop is
+     above 10:1 on the page). */
+  --ink-gradient: linear-gradient(120deg, #ffffff, #bfd4ff 55%, #9ff5e2);
+  /* The soft colour light behind every page: two blurred discs in gradients. */
+  --aurora:
+    radial-gradient(70% 50% at 0 0, rgb(74 91 255 / 0.4), transparent 70%),
+    radial-gradient(70% 50% at 100% 100%, rgb(17 201 168 / 0.28), transparent 70%);
 
-  /* Elevation: sheets, popovers and the compare bar (not in SPEC's table; no text sits on these). */
-  --scrim: rgb(0 0 0 / 0.4);
-  --shadow-raised: 0 12px 40px rgb(0 0 0 / 0.22);
+  /* Footer band (desktop): a deeper strip under the page, with the usual text colours. */
+  --footer-bg: #070a18;
 
-  /* Logo: the dark-green building and book turn cream on dark; the leaf-green
-     pages and the coral flag are never recoloured. */
-  --logo-ink: #234f3b;
+  /* Elevation: sheets, popovers and the compare bar (no text sits on these). */
+  --scrim: rgb(2 4 12 / 0.6);
+  --shadow-raised: 0 16px 48px rgb(0 0 0 / 0.45);
+
+  /* Logo: the building and book are light on the dark page; the leaf-green pages
+     and the coral flag are never recoloured. */
+  --logo-ink: #f4f7ff;
   --logo-leaf: #86ae80;
   --logo-flag: #e4775a;
-  /* The soft sun disc behind the mark in the logo artwork (decorative, no text on it). */
-  --logo-sun: #f3e4cc;
+  /* The soft disc behind the mark in the logo artwork (decorative, no text on it). */
+  --logo-sun: rgb(124 155 255 / 0.16);
 
   /* Type */
   --font-sans:
@@ -69,22 +90,23 @@
   --space-5: 1.5rem; /* 24 */
   --space-6: 2rem; /* 32 */
 
-  /* Shape */
-  --radius-input: 8px;
-  --radius-check: 5px;
-  --radius-chip: 8px;
-  --radius-button: 14px;
-  --radius-card: 14px;
-  --radius-sheet: 20px;
-  --radius-card-large: 20px;
+  /* Shape: soft, rounded glass; buttons and chips are pills. */
+  --radius-input: 14px;
+  --radius-check: 6px;
+  --radius-chip: 999px;
+  --radius-button: 999px;
+  --radius-card: 20px;
+  --radius-sheet: 28px;
+  --radius-card-large: 28px;
   --radius-badge: 999px;
 
   /* Sizing and layout */
   --touch-target: 2.75rem; /* 44 */
   --focus-ring-width: 3px;
-  --content-max: 1200px;
+  /* Pages fill the window on desktop; only long text keeps a reading width. */
+  --reading-max: 72ch;
   --page-pad: var(--space-4);
-  --page-pad-desktop: var(--space-6);
+  --page-pad-desktop: clamp(2rem, 3vw, 3.5rem);
   --bottom-bar-height: 4rem;
 
   /* Motion: page changes, the tab indicator, opening panels. */
@@ -93,42 +115,31 @@
   --duration-medium: 250ms;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    color-scheme: dark;
-    --surface: #111b16;
-    --surface-raised: #1a2721;
-    --ink: #f3ecdd;
-    --ink-muted: #b4bfb7;
-    --brand: #7fbf98;
-    --on-brand: #0f1a14;
-    --brand-soft: #20382b;
-    --accent: #f0906f;
-    --on-accent: #16261d;
-    --border: #2e3d35;
-    --danger: #f2b8b5;
-    --logo-ink: #faf3e3;
-    --logo-sun: #1f3328;
-    --footer-bg: #0b140f;
-    --footer-line: #24352c;
-  }
-}
-
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --surface: #111b16;
-  --surface-raised: #1a2721;
-  --ink: #f3ecdd;
-  --ink-muted: #b4bfb7;
-  --brand: #7fbf98;
-  --on-brand: #0f1a14;
-  --brand-soft: #20382b;
-  --accent: #f0906f;
-  --on-accent: #16261d;
-  --border: #2e3d35;
-  --danger: #f2b8b5;
-  --logo-ink: #faf3e3;
-  --logo-sun: #1f3328;
-  --footer-bg: #0b140f;
-  --footer-line: #24352c;
+/* Light glass, only when chosen. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --surface: #eef1fa;
+  --surface-raised: rgb(255 255 255 / 0.66);
+  --surface-solid: #ffffff;
+  --surface-float: rgb(255 255 255 / 0.82);
+  --ink: #0b1020;
+  --ink-muted: #424b63;
+  --brand: #2343d9;
+  --on-brand: #ffffff;
+  --brand-soft: rgb(35 67 217 / 0.1);
+  --accent: #c2410c;
+  --on-accent: #ffffff;
+  --border: rgb(11 16 32 / 0.14);
+  --danger: #b3261e;
+  --brand-fill: linear-gradient(135deg, #3049d6, #0b7d6a);
+  --glow: 0 8px 24px rgb(35 67 217 / 0.22);
+  --ink-gradient: linear-gradient(120deg, #0b1020, #2343d9);
+  --aurora:
+    radial-gradient(70% 50% at 0 0, rgb(124 155 255 / 0.35), transparent 70%),
+    radial-gradient(70% 50% at 100% 100%, rgb(63 224 197 / 0.3), transparent 70%);
+  --footer-bg: #ffffff;
+  --scrim: rgb(11 16 32 / 0.45);
+  --shadow-raised: 0 16px 40px rgb(11 16 32 / 0.18);
+  --logo-ink: #1b2a6b;
+  --logo-sun: rgb(35 67 217 / 0.1);
 }

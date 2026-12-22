@@ -1,6 +1,6 @@
 /**
  * Filter groups and removable chips for the search and scholarship pages,
- * built on the server from the parsed filters. The FilterPanel island only
+ * built on the server from the parsed filters. The FilterPanel component only
  * renders what it is given.
  */
 import type { Lang, MessageKey, Translate } from '../../i18n';
@@ -9,7 +9,7 @@ import { COVERAGES, FIELDS, MINISTRY_STATUSES, PROGRAM_LEVELS } from '../db/valu
 import { languageName, formatUsd } from '../format.ts';
 import { LENGTH_BUCKETS, TOTAL_YEARS_FILTERS } from '../paths.ts';
 import { fieldLabel, levelLabel, ministryLabel } from '../view.ts';
-import type { FilterGroup } from '../../islands/FilterPanel.tsx';
+import type { FilterGroup } from './filter-panel.ts';
 import {
   PARAM,
   type ProgramFilters,

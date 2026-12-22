@@ -27,6 +27,8 @@ export interface SignInStrings {
   otherEmail: string;
   close: string;
   privacy: string;
+  privacyLink: string;
+  termsLink: string;
   errorEmail: string;
   errorCode: string;
   errorRate: string;
@@ -227,6 +229,11 @@ export default function SignInSheet(props: SignInSheetProps) {
             </>
           )}
           <p class="muted-note">{s.privacy}</p>
+          <p class="muted-note sheet-legal">
+            <a href={`/${lang}/privacy`}>{s.privacyLink}</a>
+            <span aria-hidden="true"> · </span>
+            <a href={`/${lang}/terms`}>{s.termsLink}</a>
+          </p>
         </>
       ) : (
         <>

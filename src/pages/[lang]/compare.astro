@@ -17,7 +17,9 @@ import {
   yearsText,
   type TuitionFacts,
 } from '../../lib/view';
+import { hasEnglishTest, withMinimums } from '../../lib/requirements';
 import { getDb, today } from '../../lib/server';
+import type { ProgramRequirements } from '../../lib/db/schema';
 
 // Compare is per visitor and never cached (lib/cache.ts).
 export const prerender = false;
@@ -40,6 +42,18 @@ const removeHref = (key: string) => {
   const rest = items.filter((item) => compareKey(item) !== key);
   const query = serializeCompareIds(rest).toString();
   return query ? `/${lang}/compare?${query}` : `/${lang}/compare`;
+};
+
+/** IELTS when listed, else TOEFL or Duolingo, else a pointer to the program's own list. */
+const englishCell = (stored: ProgramRequirements) => {
+  const r = withMinimums(stored);
+  if (r.ieltsMin !== null)
+    return t('requirements.ielts', { score: formatNumber(lang, r.ieltsMin) });
+  if (r.toeflMin !== null)
+    return t('requirements.toefl', { score: formatNumber(lang, r.toeflMin) });
+  if (r.duolingoMin !== null)
+    return t('requirements.duolingo', { score: formatNumber(lang, r.duolingoMin) });
+  return hasEnglishTest(r) ? t('requirements.englishOnProgram') : t('requirements.noEnglishTest');
 };
 
 const money = (p: TuitionFacts) => {
@@ -75,14 +89,7 @@ const rows: Row[] = [
   },
   {
     label: t('compare.row.english'),
-    cell: (c) => ({
-      main:
-        c.bachelor.requirements.ieltsMin === null
-          ? t('requirements.noEnglishTest')
-          : t('requirements.ielts', {
-              score: formatNumber(lang, c.bachelor.requirements.ieltsMin),
-            }),
-    }),
+    cell: (c) => ({ main: englishCell(c.bachelor.requirements) }),
   },
   {
     label: t('compare.row.deadline'),
@@ -260,7 +267,7 @@ const rows: Row[] = [
     inset-inline-start: 0;
     z-index: 1;
     width: 10rem;
-    background: var(--surface-raised);
+    background: var(--surface-solid);
     color: var(--ink-muted);
     font-weight: var(--weight-medium);
     font-size: var(--text-small);

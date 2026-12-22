@@ -1,0 +1,298 @@
+---
+/**
+ * Check a university: search the Ministry of Education of Turkmenistan's own
+ * list (bilim.gov.tm/reyting) by name, or browse it by country. Each row shows
+ * the Ministry's result for it and links to the Clavis page where there is
+ * one. Says where the list comes from, when it was read, how much of it was
+ * read, and that "not found" isn't proof of "not approved" when it is partial.
+ */
+import EmptyState from '../../components/EmptyState.astro';
+import MinistryBadge from '../../components/MinistryBadge.astro';
+import MinistryExplainers from '../../components/MinistryExplainers.astro';
+import SearchBox from '../../components/SearchBox.astro';
+import { getTranslations, isLang } from '../../i18n';
+import AppShell from '../../layouts/AppShell.astro';
+import { formatDate, formatNumber } from '../../lib/format';
+import {
+  CHECK_PAGE_SIZE,
+  clavisMatches,
+  getMinistryList,
+  ministryCountries,
+  parseCheckQuery,
+  searchMinistryList,
+  serializeCheckQuery,
+} from '../../lib/ministry-list';
+import { getDb } from '../../lib/server';
+
+export const prerender = false;
+
+const { lang } = Astro.params;
+if (!isLang(lang)) return new Response(null, { status: 404 });
+const t = getTranslations(lang);
+const db = getDb();
+const query = parseCheckQuery(Astro.url.searchParams);
+const list = await getMinistryList(db, lang);
+
+const [countries, results, inClavis] = list
+  ? await Promise.all([
+      ministryCountries(db, lang, list.id),
+      searchMinistryList(db, lang, list.id, query),
+      clavisMatches(db, query.q),
+    ])
+  : [[], null, []];
+
+const country = query.country ? countries.find((c) => c.code === query.country) : undefined;
+const shownIds = new Set(results?.rows.map((r) => r.university?.slug).filter(Boolean));
+const alsoInClavis = inClavis.filter((u) => !shownIds.has(u.slug));
+const pages = results ? Math.max(1, Math.ceil(results.total / CHECK_PAGE_SIZE)) : 1;
+const pageHref = (page: number) => {
+  const qs = serializeCheckQuery({ ...query, page });
+  return `/${lang}/check${qs ? `?${qs}` : ''}`;
+};
+const countryHref = (code: string) => `/${lang}/check?country=${code}`;
+const heading = country ? t('check.countryTitle', { country: country.name }) : t('check.title');
+---
+
+<AppShell lang={lang} title={heading} description={t('check.intro')}>
+  <div class="page">
+    <header class="head">
+      <h1 class="page-title">{heading}</h1>
+      <p class="text-muted">{t('check.intro')}</p>
+    </header>
+
+    <SearchBox
+      lang={lang}
+      id="check-q"
+      value={query.q}
+      action={`/${lang}/check`}
+      label={t('check.searchLabel')}
+      placeholder={t('check.searchPlaceholder')}
+      hidden={query.country ? { country: query.country } : {}}
+    />
+    {country && (
+      <p class="scope">
+        {t('check.inCountry', { country: country.name })}
+        <a href={`/${lang}/check${query.q ? `?q=${encodeURIComponent(query.q)}` : ''}`}>
+          {t('check.allCountries')}
+        </a>
+      </p>
+    )}
+
+    {!list ? (
+      <EmptyState title={t('check.noList')} />
+    ) : results ? (
+      <section class="results" aria-labelledby="check-results">
+        <h2 id="check-results" class="section-title">
+          {t('check.rows', { n: results.total })}
+        </h2>
+        {results.total === 0 ? (
+          <div class="card not-found">
+            <p class="text-title">{t('check.notFound')}</p>
+            <p>{list.complete ? t('check.notFoundComplete') : t('check.notFoundPartial')}</p>
+          </div>
+        ) : (
+          <ul class="rows">
+            {results.rows.map((row) => (
+              <li class="card row">
+                <div class="row-main">
+                  <p class="text-title row-name">{row.name}</p>
+                  <p class="text-muted">
+                    {row.university
+                      ? t('common.inCountry', { city: row.university.city, country: row.country })
+                      : row.country}
+                    {' · '}
+                    {t('check.position', { n: formatNumber(lang, row.position) })}
+                  </p>
+                </div>
+                <span class:list={['badge', row.passes ? 'passes' : 'fails']}>
+                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                    {row.passes ? (
+                      <path
+                        d="M3.5 8.5l3 3 6-7"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      />
+                    ) : (
+                      <path
+                        d="M4 4l8 8M12 4l-8 8"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      />
+                    )}
+                  </svg>
+                  {row.passes ? t('check.passes') : t('check.fails')}
+                </span>
+                {row.university && (
+                  <a class="open" href={`/${lang}/universities/${row.university.slug}`}>
+                    {t('check.openInClavis')}
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {pages > 1 && (
+          <nav class="pager" aria-label={t('check.pages')}>
+            {query.page > 1 && (
+              <a class="button button-secondary" href={pageHref(query.page - 1)} rel="prev">
+                {t('check.previous')}
+              </a>
+            )}
+            <span class="text-muted">{t('check.pageOf', { page: query.page, pages })}</span>
+            {query.page < pages && (
+              <a class="button button-secondary" href={pageHref(query.page + 1)} rel="next">
+                {t('check.next')}
+              </a>
+            )}
+          </nav>
+        )}
+        {alsoInClavis.length > 0 && (
+          <section class="also" aria-labelledby="check-also">
+            <h2 id="check-also" class="section-title">
+              {t('check.alsoInClavis')}
+            </h2>
+            <p class="text-muted">{t('check.alsoInClavisNote')}</p>
+            <ul class="rows">
+              {alsoInClavis.map((u) => (
+                <li class="card row">
+                  <div class="row-main">
+                    <a class="text-title" href={`/${lang}/universities/${u.slug}`}>
+                      {u.name}
+                    </a>
+                    <p class="text-muted">{u.city}</p>
+                  </div>
+                  <MinistryBadge lang={lang} status={u.ministryStatus} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </section>
+    ) : (
+      <section aria-labelledby="check-countries">
+        <h2 id="check-countries" class="section-title">
+          {t('check.byCountry')}
+        </h2>
+        <ul class="countries">
+          {countries.map((c) => (
+            <li>
+              <a class="chip" href={countryHref(c.code)}>
+                <span>{c.name}</span>
+                <span class="text-muted">{formatNumber(lang, c.rows)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {list && (
+      <aside class="card about" aria-labelledby="check-about">
+        <h2 id="check-about" class="text-title">
+          {t('check.aboutTitle')}
+        </h2>
+        <p>{t('check.aboutBody', { title: list.title })}</p>
+        <p>{t('check.aboutRows')}</p>
+        {!list.complete && list.note && <p>{list.note}</p>}
+        <p>{t('check.aboutPrograms')}</p>
+        <p class="text-muted">
+          {t('common.lastChecked', { date: formatDate(lang, list.lastChecked) })}
+          {' · '}
+          <a href={list.sourceUrl} rel="noopener">
+            {t('common.source')}
+          </a>
+          {' · '}
+          {t('check.rowsRead', { n: formatNumber(lang, list.rowsRead) })}
+        </p>
+      </aside>
+    )}
+  </div>
+  <MinistryExplainers lang={lang} />
+</AppShell>
+
+<style>
+  .page {
+    display: grid;
+    gap: var(--space-5);
+    padding-block: var(--space-5);
+  }
+  .head {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .head p,
+  .about p {
+    max-width: var(--reading-max);
+  }
+  .scope {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .scope a,
+  .open {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+  }
+  .results,
+  .also {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .rows,
+  .countries {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+    gap: var(--space-3);
+  }
+  .row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .row-main {
+    display: grid;
+    gap: var(--space-1);
+    flex: 1 1 18rem;
+    min-width: 0;
+  }
+  .row-name {
+    overflow-wrap: anywhere;
+  }
+  .badge.fails {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--ink-muted);
+  }
+  .countries {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .countries .chip {
+    gap: var(--space-2);
+  }
+  .pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .about {
+    gap: var(--space-2);
+  }
+  .about a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+  }
+</style>

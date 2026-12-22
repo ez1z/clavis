@@ -116,7 +116,7 @@ describe('languageName', () => {
 describe('Turkmen without Intl locale data (the Workers runtime has none)', () => {
   test('formats dates, months, numbers, money, languages and lists itself', () => {
     const nbsp = String.fromCharCode(0xa0);
-    expect(formatDate('tk', '2027-01-27')).toBe('27 ýan 2027');
+    expect(formatDate('tk', '2027-01-27')).toBe('27 ýanwar 2027');
     expect(formatMonth('tk', 9)).toBe('Sentýabr');
     expect(formatNumber('tk', 3.5)).toBe('3,5');
     expect(formatNumber('tk', 12000)).toBe(`12${nbsp}000`);

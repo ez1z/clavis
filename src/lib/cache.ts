@@ -6,6 +6,7 @@
  * admin, Compare and form pages are never cached.
  */
 import { isLang, splitLangPath } from '../i18n/config.ts';
+import { parseCheckQuery, serializeCheckQuery } from './check-query.ts';
 import {
   parseProgramFilters,
   parseScholarshipFilters,
@@ -111,6 +112,10 @@ export function cachePolicy(url: URL): CachePolicy | null {
   const board = BOARD.exec(rest);
   if (board && board[1] !== 'ask') {
     return { ttl: TTL.discussions, query: pageQuery(params), anonymousOnly: true };
+  }
+  // Check a university: the Ministry list changes only when a new copy is loaded.
+  if (rest === '/check') {
+    return { ttl: TTL.search, query: serializeCheckQuery(parseCheckQuery(params)) };
   }
   // Where to take a test: sittings move with the date, so a detail page's time.
   if (TEST_PAGE.test(rest)) return { ttl: TTL.detail, query: '' };
