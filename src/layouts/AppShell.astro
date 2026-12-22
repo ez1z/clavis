@@ -95,76 +95,73 @@ const legalLinks = [
   </main>
 
   <footer class="site-footer">
-    <div class="container">
-      <div class="footer-card">
-        <div class="footer-grid">
-          <div class="footer-brand">
-            <p class="footer-logo">
-              <Logo size="large" />
-              <span class="visually-hidden">Clavis</span>
-            </p>
-            <p class="tagline">{t('footer.tagline')}</p>
-            {botLink && (
-              <a class="tg-link" href={botLink} rel="noopener">
-                <Icon name="send" />
-                <span>{t('footer.telegram')}</span>
-              </a>
-            )}
-          </div>
-          <nav class="footer-col footer-explore" aria-labelledby="footer-explore">
-            <h2 id="footer-explore" class="footer-heading">
-              {t('footer.explore')}
-            </h2>
-            <ul>
-              {/* Phones already have these four in the bottom bar. */}
-              {items.slice(1).map((item) => (
-                <li class="in-bar">
-                  <a href={item.href}>{t(item.labelKey)}</a>
-                </li>
-              ))}
-              <li>
-                <a href={`/${lang}/compare`}>{t('compare.title')}</a>
-              </li>
-              <li>
-                <a href={`/${lang}/check`}>{t('ministry.check')}</a>
-              </li>
-            </ul>
-          </nav>
-          <nav class="footer-col" aria-labelledby="footer-about">
-            <h2 id="footer-about" class="footer-heading">
-              {t('footer.clavis')}
-            </h2>
-            <ul>
-              <li>
-                <a href={`/${lang}/about`}>{t('footer.about')}</a>
-              </li>
-              <li>
-                <a href={`/${lang}/how-we-check`}>{t('footer.howWeCheck')}</a>
-              </li>
-              <li>
-                <a href={`/${lang}/contact`}>{t('footer.contact')}</a>
-              </li>
-            </ul>
-          </nav>
-          <nav class="footer-col" aria-labelledby="footer-rules">
-            <h2 id="footer-rules" class="footer-heading">
-              {t('footer.rulesHeading')}
-            </h2>
-            <ul>
-              {legalLinks.map((link) => (
-                <li>
-                  <a href={link.href}>{t(link.label)}</a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </div>
-        <div class="footer-bottom">
-          <p>{t('home.trust')}</p>
-          <p>
-            © {year} Clavis · {t('footer.made')}
+    <div class="footer-card">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <p class="footer-logo">
+            <Logo size="large" />
+            <span class="visually-hidden">Clavis</span>
           </p>
+          <p class="tagline">{t('footer.tagline')}</p>
+          {botLink && (
+            <a class="tg-link" href={botLink} rel="noopener">
+              <Icon name="send" />
+              <span>{t('footer.telegram')}</span>
+            </a>
+          )}
         </div>
+        <nav class="footer-col footer-explore" aria-labelledby="footer-explore">
+          <h2 id="footer-explore" class="footer-heading">
+            {t('footer.explore')}
+          </h2>
+          <ul>
+            {items.slice(1).map((item) => (
+              <li>
+                <a href={item.href}>{t(item.labelKey)}</a>
+              </li>
+            ))}
+            <li>
+              <a href={`/${lang}/compare`}>{t('compare.title')}</a>
+            </li>
+            <li>
+              <a href={`/${lang}/check`}>{t('ministry.check')}</a>
+            </li>
+          </ul>
+        </nav>
+        <nav class="footer-col" aria-labelledby="footer-about">
+          <h2 id="footer-about" class="footer-heading">
+            {t('footer.clavis')}
+          </h2>
+          <ul>
+            <li>
+              <a href={`/${lang}/about`}>{t('footer.about')}</a>
+            </li>
+            <li>
+              <a href={`/${lang}/how-we-check`}>{t('footer.howWeCheck')}</a>
+            </li>
+            <li>
+              <a href={`/${lang}/contact`}>{t('footer.contact')}</a>
+            </li>
+          </ul>
+        </nav>
+        <nav class="footer-col" aria-labelledby="footer-rules">
+          <h2 id="footer-rules" class="footer-heading">
+            {t('footer.rulesHeading')}
+          </h2>
+          <ul>
+            {legalLinks.map((link) => (
+              <li>
+                <a href={link.href}>{t(link.label)}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <p>{t('home.trust')}</p>
+        <p>
+          © {year} Clavis · {t('footer.made')}
+        </p>
       </div>
     </div>
   </footer>
@@ -273,29 +270,18 @@ const legalLinks = [
      it keeps clear of the floating bottom bar. */
   .site-footer {
     color: var(--ink);
+    padding-inline: var(--page-pad);
     padding-block: var(--space-4)
       calc(var(--bottom-bar-height) + env(safe-area-inset-bottom, 0px) + var(--space-4));
   }
   .footer-card {
-    position: relative;
     display: grid;
     gap: var(--space-5);
     padding: var(--space-5) var(--space-4);
     border: 1px solid var(--border);
     border-radius: var(--radius-card-large);
-    /* No backdrop blur: on long pages it slowed the first paint on phones. */
     background: var(--surface-raised);
     box-shadow: var(--glass-edge);
-    overflow: hidden;
-  }
-  /* A thin line of the brand light along the top edge (decorative). */
-  .footer-card::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto;
-    height: 2px;
-    background: var(--brand-fill);
-    opacity: 0.8;
   }
   .site-footer a {
     color: var(--ink);
@@ -334,10 +320,6 @@ const legalLinks = [
   .tg-link:hover {
     border-color: var(--brand);
   }
-  /* Inside the Telegram Mini App the student is already in Telegram. */
-  :global(:root[data-telegram-app]) .tg-link {
-    display: none;
-  }
   .footer-heading {
     margin-bottom: var(--space-2);
     color: var(--ink-muted);
@@ -356,7 +338,8 @@ const legalLinks = [
     padding: 0;
     list-style: none;
   }
-  .footer-col .in-bar {
+  /* Phones already have Explore's first four links in the bottom bar. */
+  .footer-explore li:nth-child(-n + 4) {
     display: none;
   }
   .footer-col a {
@@ -369,9 +352,6 @@ const legalLinks = [
     border-radius: var(--radius-chip);
     font-weight: var(--weight-medium);
     text-decoration: none;
-  }
-  .footer-col a:hover {
-    border-color: var(--brand);
   }
   .footer-bottom {
     display: flex;
@@ -520,7 +500,7 @@ const legalLinks = [
     .footer-explore ul {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .footer-col .in-bar {
+    .footer-explore li:nth-child(-n + 4) {
       display: list-item;
     }
     .footer-col a {
