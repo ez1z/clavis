@@ -216,12 +216,15 @@ const heading = country ? t('check.countryTitle', { country: country.name }) : t
   .page {
     display: grid;
     gap: var(--space-5);
-    max-width: 56rem;
     padding-block: var(--space-5);
   }
   .head {
     display: grid;
     gap: var(--space-2);
+  }
+  .head p,
+  .about p {
+    max-width: var(--reading-max);
   }
   .scope {
     display: flex;
@@ -248,6 +251,7 @@ const heading = country ? t('check.countryTitle', { country: country.name }) : t
   }
   .rows {
     display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
     gap: var(--space-3);
   }
   .row {
