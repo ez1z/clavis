@@ -12,9 +12,10 @@ import MinistryBadge from './MinistryBadge.astro';
 import Text from './Text.astro';
 
 /**
- * Title, where it is taught, its tags, then three key facts in rows that line
- * up from card to card: tuition, length (with total years when a pre-year
- * applies), language. The whole card opens the program.
+ * Title, where it is taught, its tags (level, language, Ministry, cap), then two
+ * key facts in rows that line up from card to card: tuition and length (with
+ * total years when a pre-year applies). Kept short so a phone shows more
+ * results per screen; everything else is on the program page.
  */
 interface Props {
   lang: Lang;
@@ -26,8 +27,6 @@ const { lang, program: p, rate, headingLevel = 'h3' } = Astro.props;
 const t = getTranslations(lang);
 const Heading = headingLevel;
 const money = tuitionText(t, lang, p, rate);
-// "about $3,800 · about 66,500 TMT": one line each, so they stack under the price.
-const moneyNotes = money?.note ? money.note.split(' · ') : [];
 
 let pathNote: string | null = null;
 if (p.level === 'bachelor') {
@@ -59,6 +58,7 @@ if (p.level === 'bachelor') {
   </p>
   <div class="card-tags">
     <span class="badge badge-plain">{levelLabel(t, p.level)}</span>
+    <span class="badge badge-plain">{languageName(lang, p.languageOfStudy)}</span>
     {p.provider.ministryStatus && <MinistryBadge lang={lang} status={p.provider.ministryStatus} />}
     {money?.overCap && <CapFlag lang={lang} />}
   </div>
@@ -67,9 +67,7 @@ if (p.level === 'bachelor') {
       <dt>{t('summary.tuition')}</dt>
       <dd>
         {money ? t('common.perYear', { amount: money.main }) : t('common.costNotConfirmed')}
-        {moneyNotes.map((note) => (
-          <span class="note">{note}</span>
-        ))}
+        {money?.note && <span class="note">{money.note}</span>}
       </dd>
     </div>
     <div>
@@ -78,10 +76,6 @@ if (p.level === 'bachelor') {
         {yearsText(t, p.durationYears)}
         {pathNote && <span class="note">{pathNote}</span>}
       </dd>
-    </div>
-    <div>
-      <dt>{t('summary.taughtIn')}</dt>
-      <dd>{languageName(lang, p.languageOfStudy)}</dd>
     </div>
   </dl>
   {p.level === 'bachelor' && (

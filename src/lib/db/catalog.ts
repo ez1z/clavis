@@ -506,6 +506,8 @@ export interface ScholarshipCard extends ScholarshipSummary {
   countryName: LocalText;
   covers: Cover[];
   amountText: LocalText | null;
+  /** When the deadline and amount were last checked on the official page. */
+  lastChecked: string;
 }
 
 export function scholarshipSearchQuery(
@@ -523,7 +525,12 @@ export function scholarshipSearchQuery(
   const group = sql`case when ${upcoming} then 0 when ${open} then 1 else 2 end`;
   return db
     .select({
-      scholarship: pick(s, [...scholarshipSummaryKeys, 'covers', 'amountText'] as const),
+      scholarship: pick(s, [
+        ...scholarshipSummaryKeys,
+        'covers',
+        'amountText',
+        'lastChecked',
+      ] as const),
       total: sql<number>`count(*) over ()`,
     })
     .from(s)
@@ -574,6 +581,7 @@ export async function searchScholarships(
       countryName: texts.name('country', s.countryCode, s.countryCode),
       covers: s.covers,
       amountText: texts.get('scholarship', s.id, 'amount_text', s.amountText),
+      lastChecked: s.lastChecked,
     })),
     total,
     page: f.page,
