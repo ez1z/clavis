@@ -31,9 +31,13 @@
     gap: var(--space-6);
     min-width: 0;
   }
+  /* The content column can be wide on big screens: keep paragraphs readable. */
+  .content :global(p) {
+    max-width: var(--reading-max);
+  }
   @media (min-width: 1024px) {
     .detail {
-      grid-template-columns: minmax(0, 1fr) minmax(340px, 380px);
+      grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
       grid-template-areas:
         'head side'
         'content side';

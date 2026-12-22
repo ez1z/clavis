@@ -5,6 +5,7 @@
  * says how the chance was worked out), name and university, up to three
  * reasons, a line of confirmed city facts, cost and path, warnings, Save.
  */
+import CapFlag from '../CapFlag.astro';
 import Fact from '../Fact.astro';
 import Icon from '../Icon.astro';
 import MinistryBadge from '../MinistryBadge.astro';
@@ -78,6 +79,7 @@ const shownWarnings = warnings.filter((w) => w.code !== 'chance_unknown');
 <article class="card match-card">
   <div class="match-card-top">
     {p.provider.ministryStatus && <MinistryBadge lang={lang} status={p.provider.ministryStatus} />}
+    {money?.overCap && <CapFlag lang={lang} />}
     <details class:list={['match-chance', `match-chance-${chance}`]}>
       <summary>{t(`match.chance.${chance}`)}</summary>
       <div class="match-chance-panel">

@@ -7,20 +7,6 @@
 
 const NBSP = String.fromCharCode(0xa0);
 
-const MONTHS_SHORT = [
-  'ýan',
-  'few',
-  'mar',
-  'apr',
-  'maý',
-  'iýun',
-  'iýul',
-  'awg',
-  'sen',
-  'okt',
-  'noý',
-  'dek',
-];
 const MONTHS_LONG = [
   'Ýanwar',
   'Fewral',
@@ -79,7 +65,8 @@ export function tkCurrency(value: number, currency: string): string {
 /** "27 ýan 2027" for `YYYY-MM-DD`. */
 export function tkDate(iso: string): string {
   const [year, month, day] = iso.split('-').map(Number);
-  return `${day} ${MONTHS_SHORT[(month ?? 1) - 1]} ${year}`;
+  // Full month names: short CLDR forms like "few" or "sen" read as other words.
+  return `${day} ${(MONTHS_LONG[(month ?? 1) - 1] ?? '').toLowerCase()} ${year}`;
 }
 
 export function tkMonth(month: number): string {

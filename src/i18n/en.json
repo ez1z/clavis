@@ -666,6 +666,7 @@
   "path.direct": "Direct entry",
   "path.withPreYear": "With {level}",
   "path.total": "{n, plural, one {# year total} other {# years total}}",
+  "path.leadsToCount": "Leads to {n, plural, one {# bachelor's program} other {# bachelor's programs}}",
   "path.stepYears": "{n, plural, one {# yr} other {# yrs}}",
   "path.guaranteed": "Entry to the bachelor's is guaranteed once you pass the pre-year.",
   "path.notGuaranteed": "Entry isn't guaranteed: the university decides after the pre-year.",
