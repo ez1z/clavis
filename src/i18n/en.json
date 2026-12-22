@@ -1351,6 +1351,5 @@
   "check.aboutBody": "It is the Ministry of Education of Turkmenistan's page “International rating — 2026”, view “{title}”. The Ministry marks each row as passing (“Geçýär”) or not (“Geçenok”).",
   "check.aboutRows": "One university can appear more than once, spelled the way each ranking spells it, and its rows can have different results. Check every row with its name.",
   "check.aboutPrograms": "The Ministry lists universities, not programmes. A branch campus can be listed under its main university's name and country.",
-  "check.rowsRead": "{n} rows copied",
-  "ministry.check": "Check a university"
+  "check.rowsRead": "{n} rows copied"
 }

@@ -1351,6 +1351,5 @@
   "check.aboutBody": "Bu Türkmenistanyň Bilim ministrliginiň «Halkara reýting — 2026» sahypasynyň «{title}» bölümi. Ministrlik her setiri «Geçýär» ýa-da «Geçenok» diýip belleýär.",
   "check.aboutRows": "Bir uniwersitet sanawda her reýtingiň ýazyşy boýunça birnäçe gezek duş gelip biler we onuň setirleriniň netijesi dürli bolup biler. Onuň ady bilen ähli setirleri barlaň.",
   "check.aboutPrograms": "Ministrlik maksatnamalary däl-de, uniwersitetleri sanaýar. Şahamça esasy uniwersitetiň ady we ýurdy bilen görkezilip bilner.",
-  "check.rowsRead": "Göçürilen setirler: {n}",
-  "ministry.check": "Uniwersiteti barla"
+  "check.rowsRead": "Göçürilen setirler: {n}"
 }

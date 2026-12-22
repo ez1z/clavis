@@ -129,11 +129,15 @@ const phoneLinks = [
           {t('footer.explore')}
         </h2>
         <ul>
-          {items.slice(1).map((item) => (
-            <li>
-              <a href={item.href}>{t(item.labelKey)}</a>
-            </li>
-          ))}
+          {/* The check page is in the header right above, so the footer leaves it out. */}
+          {items
+            .slice(1)
+            .filter((item) => item.section !== 'check')
+            .map((item) => (
+              <li>
+                <a href={item.href}>{t(item.labelKey)}</a>
+              </li>
+            ))}
           <li>
             <a href={`/${lang}/compare`}>{t('compare.title')}</a>
           </li>
@@ -185,14 +189,14 @@ const phoneLinks = [
     <ul>
       {items.map((item) => (
         <li>
-          <a href={item.href} aria-current={ariaCurrent(item.section)}>
+          {/* The name is the link's label: icons only, and fewer bytes on every page. */}
+          <a href={item.href} aria-current={ariaCurrent(item.section)} aria-label={t(item.tabKey)}>
             <span class="tab-icon">
               {/* From the cached /nav-icons.svg (see pages/nav-icons.svg.ts). */}
-              <svg class="icon" width="24" height="24" aria-hidden="true">
+              <svg class="icon" aria-hidden="true">
                 <use href={`/nav-icons.svg#${item.section}`}></use>
               </svg>
             </span>
-            <span class="tab-label visually-hidden">{t(item.tabKey)}</span>
           </a>
         </li>
       ))}
@@ -437,6 +441,10 @@ const phoneLinks = [
     width: 3rem;
     height: 2.5rem;
     border-radius: var(--radius-badge);
+  }
+  .tab-icon svg {
+    width: 1.5rem;
+    height: 1.5rem;
   }
   .bottom-bar a[aria-current='page'] .tab-icon {
     background: var(--brand-soft);

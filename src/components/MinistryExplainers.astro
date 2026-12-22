@@ -24,10 +24,7 @@ const t = getTranslations(lang);
     </p>
     <p>{t(`ministry.explain.${status}` as MessageKey)}</p>
     <div class="actions">
-      <span class="links">
-        <a href={`/${lang}/check`}>{t('ministry.check')}</a>
-        <a href={`/${lang}/how-we-check`}>{t('ministry.howWeCheck')}</a>
-      </span>
+      <a href={`/${lang}/how-we-check`}>{t('ministry.howWeCheck')}</a>
       <button
         type="button"
         class="close"
@@ -63,11 +60,6 @@ const t = getTranslations(lang);
     justify-content: space-between;
     gap: var(--space-3);
     margin-top: var(--space-4);
-  }
-  .links {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: var(--space-4);
   }
   .actions a {
     display: inline-flex;
