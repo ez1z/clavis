@@ -36,7 +36,7 @@ test.describe('Home in every language and theme', () => {
         // On desktop My Clav is the button on the right, not a menu item.
         const nav = mainNav(page, testInfo.project.name);
         await expect(nav).toBeVisible();
-        const sections = ['universities', 'scholarships', 'discussions'];
+        const sections = ['universities', 'check', 'scholarships', 'discussions'];
         const phone = isPhone(testInfo.project.name);
         const middle = phone
           ? sections.map((s) => `nav.tab.${s}`)
@@ -140,7 +140,7 @@ test.describe('App shell layout', () => {
     }
   });
 
-  test('bottom bar: five equal icon tabs, each named for screen readers', async ({
+  test('bottom bar: six equal icon tabs, each named for screen readers', async ({
     page,
   }, testInfo) => {
     test.skip(!isPhone(testInfo.project.name), 'The bottom bar is for phones only.');
@@ -244,7 +244,7 @@ test.describe('Without JavaScript', () => {
     await page.goto('/ru');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(msg('ru', 'home.headline'));
     await expect(mainNav(page, testInfo.project.name).getByRole('link')).toHaveCount(
-      isPhone(testInfo.project.name) ? 5 : 4,
+      isPhone(testInfo.project.name) ? 6 : 5,
     );
     // The language switch is plain links.
     await page

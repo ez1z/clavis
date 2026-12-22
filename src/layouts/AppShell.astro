@@ -10,9 +10,9 @@ import { telegramBotLink } from '../lib/site';
 import BaseLayout from './BaseLayout.astro';
 
 /**
- * App shell: desktop header (logo, five tabs, language switch, Sign in) and,
+ * App shell: desktop header (logo, five menu links, language switch, Sign in) and,
  * below 1024 px, a slim header (logo, language switch) plus a floating glass
- * bottom bar with the same five tabs as icons (each keeps its name for screen
+ * bottom bar with the same tabs plus My Clav, six as icons (each keeps its name for screen
  * readers).
  */
 interface Props {
@@ -40,7 +40,7 @@ const {
 const t = getTranslations(lang);
 const items = navItems(lang);
 // On desktop, My Clav is the button on the right ("Sign in" until signed in),
-// so the header menu leaves it out; the phone bottom bar keeps all five.
+// so the header menu leaves it out; the phone bottom bar keeps all six.
 const headerItems = items.filter((item) => item.section !== 'my');
 const current = activeSection(Astro.url.pathname);
 const ariaCurrent = (section: string) => (section === current ? 'page' : undefined);
@@ -395,7 +395,7 @@ const phoneLinks = [
     outline: none;
   }
 
-  /* Phone bottom bar: a floating glass capsule of five icon tabs. Its height plus
+  /* Phone bottom bar: a floating glass capsule of six icon tabs. Its height plus
      the gap under it is --bottom-bar-height, which the page keeps clear of. */
   .bottom-bar {
     position: fixed;
@@ -417,7 +417,7 @@ const phoneLinks = [
     max-width: 30rem;
     list-style: none;
   }
-  /* Five equal tabs, the same on every phone. */
+  /* Six equal tabs, the same on every phone (at 320 px each is about 46 px). */
   .bottom-bar li {
     flex: 1 1 0;
     min-width: 0;

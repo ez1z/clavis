@@ -13,6 +13,8 @@
   "nav.tab.universities": "Вузы",
   "nav.tab.scholarships": "Гранты",
   "nav.tab.discussions": "Вопросы",
+  "nav.check": "Проверка вуза",
+  "nav.tab.check": "Проверка",
   "auth.signIn": "Войти",
   "signIn.metaTitle": "Вход · Clavis",
   "signIn.title": "Вход в Clavis",
