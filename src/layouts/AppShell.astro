@@ -283,9 +283,8 @@ const legalLinks = [
     padding: var(--space-5) var(--space-4);
     border: 1px solid var(--border);
     border-radius: var(--radius-card-large);
+    /* No backdrop blur: on long pages it slowed the first paint on phones. */
     background: var(--surface-raised);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
     box-shadow: var(--glass-edge);
     overflow: hidden;
   }
