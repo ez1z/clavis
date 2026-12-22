@@ -26,6 +26,17 @@ body {
   overflow-wrap: break-word;
 }
 
+/* The soft colour light behind every page (tokens: --aurora). A fixed layer, so
+   it stays put while the page scrolls and costs no repaint per frame. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--aurora);
+  pointer-events: none;
+}
+
 h1,
 h2,
 h3,
@@ -174,9 +185,10 @@ a {
   padding: var(--space-2) var(--space-5);
   border: 0;
   border-radius: var(--radius-button);
-  background: var(--brand);
+  background: var(--brand-fill);
   color: var(--on-brand);
-  font-weight: var(--weight-semibold);
+  box-shadow: var(--glow);
+  font-weight: var(--weight-bold);
   text-align: center;
   text-decoration: none;
   cursor: pointer;
@@ -184,10 +196,11 @@ a {
 .button-secondary {
   background: var(--surface-raised);
   color: var(--brand);
-  box-shadow: inset 0 0 0 2px var(--brand);
+  box-shadow: inset 0 0 0 1.5px var(--brand);
 }
 .button-quiet {
   background: transparent;
+  box-shadow: none;
   color: var(--brand);
   padding-inline: var(--space-3);
 }
@@ -202,7 +215,7 @@ a {
   border-radius: var(--radius-chip);
   background: var(--surface-raised);
   color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink-muted);
+  box-shadow: inset 0 0 0 1px var(--border);
   font-weight: var(--weight-medium);
   text-decoration: none;
 }
@@ -226,8 +239,8 @@ a {
   font-weight: var(--weight-semibold);
 }
 .badge-plain {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--ink-muted);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 .card {
@@ -238,6 +251,7 @@ a {
   border-radius: var(--radius-card);
   background: var(--surface-raised);
   border: 1px solid var(--border);
+  box-shadow: var(--glass-edge);
 }
 .card-title {
   font-size: var(--text-title);
@@ -298,6 +312,16 @@ a {
   text-wrap: balance;
 }
 
+/* Glass headings: the big page titles carry the light gradient (--ink-gradient).
+   In forced-colours mode the browser paints them in the system text colour. */
+.page-title,
+.gradient-text {
+  background: var(--ink-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 .muted-note {
   color: var(--ink-muted);
   font-size: var(--text-small);
@@ -332,7 +356,7 @@ fieldset.field {
   width: 100%;
   min-height: var(--touch-target);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--ink-muted);
+  border: 1px solid var(--border);
   border-radius: var(--radius-input);
   background-color: var(--surface-raised);
   color: var(--ink);
@@ -416,7 +440,7 @@ input[type='checkbox']:checked::before {
 input[type='radio']:checked {
   border-color: var(--brand);
   background-color: var(--brand);
-  box-shadow: inset 0 0 0 var(--space-1) var(--surface-raised);
+  box-shadow: inset 0 0 0 var(--space-1) var(--surface-solid);
 }
 input[type='checkbox']:disabled,
 input[type='radio']:disabled {

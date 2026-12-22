@@ -203,7 +203,7 @@ test.describe('Profile', () => {
     await signInByEmail(page, uniqueEmail(info, 'theme'));
     await page.goto('/en/my/profile');
     await page.getByRole('radio', { name: 'Русский' }).check();
-    await page.getByRole('radio', { name: msg('en', 'profile.theme.dark') }).check();
+    await page.getByRole('radio', { name: msg('en', 'profile.theme.dark'), exact: true }).check();
     await page.getByRole('button', { name: msg('en', 'profile.save') }).click();
     await expect(page).toHaveURL(/\/ru\/my\/profile\?updated=1$/);
     await expect(page.getByRole('status')).toHaveText(msg('ru', 'profile.updated'));
