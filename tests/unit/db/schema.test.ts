@@ -76,10 +76,14 @@ describe('migrations', () => {
         'test_centres',
         'test_dates',
         'test_reminder_log',
+        // The Ministry's own list, for the Check a university page (migration 0018).
+        'ministry_lists',
+        'ministry_list_entries',
         // FTS5 search indexes (migrations 0002, 0006); their shadow tables are filtered out above.
         'program_search',
         'university_search',
         'thread_search',
+        'ministry_search',
       ].sort(),
     );
   });

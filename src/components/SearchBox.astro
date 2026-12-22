@@ -3,7 +3,8 @@ import { getTranslations, type Lang } from '../i18n';
 
 /**
  * The main search field: 64 px tall, 2 px brand border, search icon, and the
- * button flush to the right edge at full height. A plain GET form to /search.
+ * button flush to the right edge at full height. A plain GET form to /search,
+ * or to another page's own search (`action`, with its own label and hint).
  */
 interface Props {
   lang: Lang;
@@ -11,14 +12,29 @@ interface Props {
   /** Keeps the Universities tab when searching from it. */
   tab?: 'programs' | 'universities';
   id?: string;
+  /** Another page that searches with ?q= (default: /[lang]/search). */
+  action?: string;
+  label?: string;
+  placeholder?: string;
+  /** Other fields the search keeps, e.g. the country being browsed. */
+  hidden?: Record<string, string>;
 }
-const { lang, value, tab = 'programs', id = 'search-q' } = Astro.props;
+const {
+  lang,
+  value,
+  tab = 'programs',
+  id = 'search-q',
+  action,
+  label,
+  placeholder,
+  hidden = {},
+} = Astro.props;
 const t = getTranslations(lang);
 ---
 
-<form class="search-box" role="search" action={`/${lang}/search`} method="get">
+<form class="search-box" role="search" action={action ?? `/${lang}/search`} method="get">
   <label class="visually-hidden" for={id}>
-    {t('searchBox.label')}
+    {label ?? t('searchBox.label')}
   </label>
   <svg
     class="icon"
@@ -40,12 +56,15 @@ const t = getTranslations(lang);
     name="q"
     type="search"
     value={value ?? ''}
-    placeholder={t('searchBox.placeholder')}
+    placeholder={placeholder ?? t('searchBox.placeholder')}
     enterkeyhint="search"
     autocomplete="off"
     maxlength="100"
   />
   {tab === 'universities' && <input type="hidden" name="tab" value="universities" />}
+  {Object.entries(hidden).map(([name, v]) => (
+    <input type="hidden" name={name} value={v} />
+  ))}
   <button type="submit">
     <svg
       class="button-icon"
