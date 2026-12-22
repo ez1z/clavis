@@ -120,6 +120,13 @@
       "when": 1797526440249,
       "tag": "0016_test_centres",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797903782934,
+      "tag": "0018_ministry_list",
+      "breakpoints": true
     }
   ]
 }
