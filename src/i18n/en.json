@@ -147,6 +147,8 @@
   "deadline.closed": "Closed",
   "deadline.rolling": "Rolling: apply any time",
   "deadline.notConfirmed": "Deadline not confirmed",
+  "deadline.checked": "Official date, checked {date}",
+  "deadline.checkedOnly": "Checked {date}",
   "deadline.on": "Deadline {date}",
   "level.bachelor": "Bachelor's",
   "level.foundation": "Foundation year",

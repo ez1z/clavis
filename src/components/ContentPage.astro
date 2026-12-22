@@ -157,7 +157,7 @@ const promises = [
     gap: var(--space-4);
   }
   /* Sections use the full width; long text keeps a comfortable line length. */
-  .content :global(:is(p, li)) {
+  .content :global(:is(p, li):not([class])) {
     max-width: var(--reading-max);
   }
   .section {

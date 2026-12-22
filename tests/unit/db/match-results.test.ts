@@ -66,12 +66,16 @@ describe('match results', () => {
     expect(last.hasMore).toBe(false);
   });
 
-  test('universities list counts matches', async () => {
+  test('universities list counts matches, best fit first', async () => {
     const r = await find({ countries: ['TR'] }, { pageSize: 100 });
     const counted = r.universities.reduce((sum, u) => sum + u.count, 0);
     expect(counted).toBe(r.total);
-    const counts = r.universities.map((u) => u.count);
-    expect(counts).toEqual([...counts].sort((a, b) => b - a));
+    // In the order of each university's best program in the ranking.
+    const firstSeen = [...new Set(r.programs.map((s) => s.candidate.program.provider.id))].slice(
+      0,
+      r.universities.length,
+    );
+    expect(r.universities.map((u) => u.provider.id)).toEqual(firstSeen);
     expect(r.universities.find((u) => u.provider.id === 1)?.count).toBe(
       r.programs.filter((s) => s.candidate.program.provider.id === 1).length,
     );

@@ -147,6 +147,8 @@
   "deadline.closed": "Закрыто",
   "deadline.rolling": "Без срока: подавайте в любое время",
   "deadline.notConfirmed": "Срок не подтверждён",
+  "deadline.checked": "Официальная дата, проверено {date}",
+  "deadline.checkedOnly": "Проверено {date}",
   "deadline.on": "Срок {date}",
   "level.bachelor": "Бакалавриат",
   "level.foundation": "Подготовительный год",

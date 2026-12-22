@@ -147,6 +147,8 @@
   "deadline.closed": "Ýapyk",
   "deadline.rolling": "Möhletsiz: islän wagtyňyz ýüz tutup bilersiňiz",
   "deadline.notConfirmed": "Möhleti tassyklanmadyk",
+  "deadline.checked": "Resmi sene, {date} barlandy",
+  "deadline.checkedOnly": "{date} barlandy",
   "deadline.on": "Möhleti {date}",
   "level.bachelor": "Bakalawr",
   "level.foundation": "Taýýarlyk ýyly",

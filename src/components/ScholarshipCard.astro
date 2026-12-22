@@ -37,6 +37,14 @@ if (s.rolling) {
     soon = s.daysLeft <= 30;
   }
 }
+// How sure the date is: a fixed date is the official one, as of the day it was
+// checked; with no date, when it was last looked for. Never a guess.
+const checked = formatDate(lang, s.lastChecked);
+const sureness = s.rolling
+  ? null
+  : s.deadline === null
+    ? t('deadline.checkedOnly', { date: checked })
+    : t('deadline.checked', { date: checked });
 ---
 
 <article class:list={['card', 'result-card', 'scholarship-card', { closed: !s.open }]}>
@@ -63,6 +71,7 @@ if (s.rolling) {
       <dd>
         {deadline}
         {deadlineNote && <span class:list={['note', { soon }]}>{deadlineNote}</span>}
+        {sureness && <span class="note">{sureness}</span>}
       </dd>
     </div>
     <div>

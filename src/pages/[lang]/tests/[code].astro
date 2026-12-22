@@ -132,7 +132,7 @@ const results = (r: { min: number | null; max: number }) =>
     gap: var(--space-5);
     padding-block: var(--space-5);
   }
-  .page :global(p) {
+  .page :global(p:not([class])) {
     max-width: var(--reading-max);
   }
   .head,
