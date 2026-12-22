@@ -113,8 +113,8 @@ test('ready, expand, back button and Telegram’s colours', async ({ page }, inf
   await fromTelegram(page, 'theme_changed', { theme_params: THEMES.light });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
-  // Telegram's back button goes back to the previous page (phones have no footer, so
-  // go through the main navigation).
+  // Telegram's back button goes back to the previous page (go through the main
+  // navigation).
   await mainNavLink(page, info.project.name, 'en', 'discussions').click();
   await expect(page).toHaveURL(/\/en\/discussions$/);
   await fromTelegram(page, 'back_button_pressed');
