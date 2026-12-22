@@ -34,7 +34,7 @@
   /* Glass: the main button fill, the blur behind floating bars, and the thin light
      edge along a panel's top. --on-brand on either gradient end is above 7:1. */
   --brand-fill: linear-gradient(135deg, #7c9bff, #3fe0c5);
-  --glass-blur: blur(18px) saturate(140%);
+  --glass-blur: blur(16px);
   --glass-edge: inset 0 1px 0 rgb(255 255 255 / 0.14);
   --glow: 0 0 24px rgb(124 155 255 / 0.35);
   /* Big headings: light that shifts from white to blue to mint (every stop is
@@ -45,12 +45,8 @@
     radial-gradient(70% 50% at 0 0, rgb(74 91 255 / 0.4), transparent 70%),
     radial-gradient(70% 50% at 100% 100%, rgb(17 201 168 / 0.28), transparent 70%);
 
-  /* Footer band: a deeper glass strip. --footer-ink on --footer-bg is 16:1,
-     --footer-muted 11:1. */
+  /* Footer band (desktop): a deeper strip under the page, with the usual text colours. */
   --footer-bg: #070a18;
-  --footer-ink: #f4f7ff;
-  --footer-muted: #c6cee8;
-  --footer-line: rgb(255 255 255 / 0.14);
 
   /* Elevation: sheets, popovers and the compare bar (no text sits on these). */
   --scrim: rgb(2 4 12 / 0.6);
@@ -141,7 +137,7 @@
   --aurora:
     radial-gradient(70% 50% at 0 0, rgb(124 155 255 / 0.35), transparent 70%),
     radial-gradient(70% 50% at 100% 100%, rgb(63 224 197 / 0.3), transparent 70%);
-  --footer-bg: #0b1020;
+  --footer-bg: #ffffff;
   --scrim: rgb(11 16 32 / 0.45);
   --shadow-raised: 0 16px 40px rgb(11 16 32 / 0.18);
   --logo-ink: #1b2a6b;

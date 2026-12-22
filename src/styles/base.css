@@ -382,12 +382,6 @@ select {
   cursor: pointer;
 }
 
-/* The open list of a drop-down is drawn by the browser: give it a solid panel. */
-select option {
-  background-color: var(--surface-solid);
-  color: var(--ink);
-}
-
 textarea.input {
   resize: vertical;
 }

@@ -188,19 +188,7 @@ const phoneLinks = [
           <a href={item.href} aria-current={ariaCurrent(item.section)}>
             <span class="tab-icon">
               {/* From the cached /nav-icons.svg (see pages/nav-icons.svg.ts). */}
-              <svg
-                class="icon"
-                viewBox="0 0 24 24"
-                width="24"
-                height="24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-                focusable="false"
-              >
+              <svg class="icon" width="24" height="24" aria-hidden="true">
                 <use href={`/nav-icons.svg#${item.section}`}></use>
               </svg>
             </span>
@@ -242,8 +230,6 @@ const phoneLinks = [
   .site-header {
     background: var(--surface-raised);
     border-bottom: 1px solid var(--border);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
   }
   .header-inner {
     display: flex;
@@ -294,18 +280,14 @@ const phoneLinks = [
 
   /* Footer (desktop only): a deeper glass band under the page. */
   .site-footer {
-    --logo-ink: var(--footer-ink);
     display: none;
     background: var(--footer-bg);
-    border-top: 1px solid var(--footer-line);
-    color: var(--footer-ink);
+    border-top: 1px solid var(--border);
+    color: var(--ink);
     padding-block: var(--space-6) var(--space-5);
   }
   .site-footer a {
-    color: var(--footer-ink);
-  }
-  .site-footer :focus-visible {
-    outline-color: var(--footer-ink);
+    color: var(--ink);
   }
   .footer-grid {
     display: grid;
@@ -324,7 +306,7 @@ const phoneLinks = [
     display: inline-flex;
   }
   .tagline {
-    color: var(--footer-muted);
+    color: var(--ink-muted);
     font-weight: var(--weight-medium);
   }
   .tg-link {
@@ -334,17 +316,17 @@ const phoneLinks = [
     gap: var(--space-2);
     min-height: var(--touch-target);
     padding-inline: var(--space-4);
-    border: 2px solid var(--footer-line);
+    border: 2px solid var(--border);
     border-radius: var(--radius-button);
     font-weight: var(--weight-semibold);
     text-decoration: none;
   }
   .tg-link:hover {
-    border-color: var(--footer-ink);
+    border-color: var(--ink);
   }
   .footer-heading {
     margin-bottom: var(--space-2);
-    color: var(--footer-muted);
+    color: var(--ink-muted);
     font-size: var(--text-label);
     line-height: var(--leading-label);
     font-weight: var(--weight-semibold);
@@ -373,7 +355,7 @@ const phoneLinks = [
     flex-basis: 100%;
     height: 1px;
     margin-bottom: var(--space-2);
-    background: var(--footer-line);
+    background: var(--border);
   }
   .footer-bottom {
     display: flex;
@@ -381,7 +363,7 @@ const phoneLinks = [
     justify-content: space-between;
     gap: var(--space-2) var(--space-5);
     margin-top: var(--space-5);
-    color: var(--footer-muted);
+    color: var(--ink-muted);
     font-size: var(--text-small);
     line-height: var(--leading-small);
   }
@@ -455,9 +437,6 @@ const phoneLinks = [
     width: 3rem;
     height: 2.5rem;
     border-radius: var(--radius-badge);
-  }
-  .bottom-bar a:hover .tab-icon {
-    color: var(--ink);
   }
   .bottom-bar a[aria-current='page'] .tab-icon {
     background: var(--brand-soft);
