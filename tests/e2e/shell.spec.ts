@@ -1,14 +1,21 @@
 import { expect, test } from '@playwright/test';
 import { hasNoHorizontalOverflow, isPhone, LANGS, mainNav, msg } from './helpers';
 
-const SURFACE = { light: 'rgb(250, 243, 227)', dark: 'rgb(17, 27, 22)' } as const;
-const INK = { light: 'rgb(22, 38, 29)', dark: 'rgb(243, 236, 221)' } as const;
+// The glass look: dark for everyone, light only when chosen (the clavis_theme cookie).
+const SURFACE = { light: 'rgb(238, 241, 250)', dark: 'rgb(10, 14, 34)' } as const;
+const INK = { light: 'rgb(11, 16, 32)', dark: 'rgb(244, 247, 255)' } as const;
 
 test.describe('Home in every language and theme', () => {
   for (const lang of LANGS) {
     for (const theme of ['light', 'dark'] as const) {
       test(`${lang} ${theme}`, async ({ page }, testInfo) => {
-        await page.emulateMedia({ colorScheme: theme });
+        // A light phone still gets the dark glass look unless light is chosen.
+        await page.emulateMedia({ colorScheme: 'light' });
+        if (theme === 'light') {
+          await page
+            .context()
+            .addCookies([{ name: 'clavis_theme', value: 'light', url: 'http://localhost:4321' }]);
+        }
         const response = await page.goto(`/${lang}`);
         expect(response?.status()).toBe(200);
 
@@ -67,10 +74,12 @@ test.describe('App shell layout', () => {
       await expect(bottomBar).toBeVisible();
       await expect(headerNav).toBeHidden();
       await expect(signIn).toBeHidden();
-      // The bar stays pinned to the bottom of the screen.
+      // The bar floats just above the bottom edge of the screen.
       const box = await bottomBar.boundingBox();
       const viewport = page.viewportSize();
-      expect(box && viewport && Math.round(box.y + box.height)).toBe(viewport?.height);
+      const gap = box && viewport ? viewport.height - (box.y + box.height) : -1;
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThanOrEqual(16);
     } else {
       await expect(headerNav).toBeVisible();
       await expect(signIn).toBeVisible();
@@ -131,7 +140,7 @@ test.describe('App shell layout', () => {
     }
   });
 
-  test('bottom bar: five equal tabs, same text size, labels never touch', async ({
+  test('bottom bar: five equal icon tabs, each named for screen readers', async ({
     page,
   }, testInfo) => {
     test.skip(!isPhone(testInfo.project.name), 'The bottom bar is for phones only.');
@@ -140,32 +149,34 @@ test.describe('App shell layout', () => {
       await page.setViewportSize({ width, height: 800 });
       for (const lang of LANGS) {
         await page.goto(`/${lang}`);
-        await page.evaluate(() => document.fonts.ready);
         const result = await page.evaluate(() => {
           const bar = document.querySelector<HTMLElement>('.bottom-bar ul');
-          const labels = [...document.querySelectorAll<HTMLElement>('.bottom-bar .tab-label')];
-          const boxes = labels.map((el) => el.getBoundingClientRect());
-          const gaps = boxes
-            .slice(1)
-            .map((box, i) => Math.round(box.left - (boxes[i]?.right ?? 0)));
+          const links = [...document.querySelectorAll<HTMLElement>('.bottom-bar a')];
           const tabs = [...document.querySelectorAll<HTMLElement>('.bottom-bar li')].map(
             (li) => li.getBoundingClientRect().width,
           );
           return {
             scrolls: bar ? bar.scrollWidth > bar.clientWidth : true,
-            smallestGap: Math.min(...gaps),
             tabSpread: Math.max(...tabs) - Math.min(...tabs),
-            fontSizes: [...new Set(labels.map((el) => getComputedStyle(el).fontSize))],
+            smallest: Math.min(...links.map((a) => Math.min(a.offsetWidth, a.offsetHeight))),
+            // Only icons show: every label is visually hidden but still read out.
+            visibleLabels: links.filter((a) => {
+              const label = a.querySelector<HTMLElement>('.tab-label');
+              return !label || label.getBoundingClientRect().width > 1;
+            }).length,
+            names: links.map((a) => a.textContent?.trim() ?? ''),
           };
         });
         const where = `${lang} at ${width}px`;
         expect(result.scrolls, `${where}: bar scrolls`).toBe(false);
         // Every tab is the same width, in every language and on every phone.
         expect(result.tabSpread, `${where}: tabs differ in width`).toBeLessThan(1);
-        // At least 6 px of space between two labels, so they read as separate words.
-        expect(result.smallestGap, `${where}: labels touch`).toBeGreaterThanOrEqual(6);
-        // One text size everywhere: --text-label, 13 px.
-        expect(result.fontSizes, `${where}: label font`).toEqual(['13px']);
+        expect(result.smallest, `${where}: tab under 44 px`).toBeGreaterThanOrEqual(44);
+        expect(result.visibleLabels, `${where}: visible labels`).toBe(0);
+        expect(
+          result.names.every((name) => name.length > 0),
+          `${where}: names`,
+        ).toBe(true);
       }
     }
   });
@@ -264,6 +275,6 @@ test.describe('Keyboard', () => {
       const style = getComputedStyle(document.activeElement as Element);
       return { style: style.outlineStyle, width: style.outlineWidth, colour: style.outlineColor };
     });
-    expect(outline).toEqual({ style: 'solid', width: '3px', colour: 'rgb(35, 79, 59)' });
+    expect(outline).toEqual({ style: 'solid', width: '3px', colour: 'rgb(143, 216, 255)' });
   });
 });

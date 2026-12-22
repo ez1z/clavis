@@ -75,7 +75,7 @@
   "profile.nicknameHint": "Виден в ваших вопросах и ответах. Необязательно. Не указывайте настоящее имя.",
   "profile.language": "Язык",
   "profile.theme": "Тема",
-  "profile.theme.system": "Как на устройстве",
+  "profile.theme.system": "По умолчанию (тёмная)",
   "profile.theme.light": "Светлая",
   "profile.theme.dark": "Тёмная",
   "profile.reminders": "Напоминания о сроках",

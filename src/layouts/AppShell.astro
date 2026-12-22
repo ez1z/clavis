@@ -11,8 +11,9 @@ import BaseLayout from './BaseLayout.astro';
 
 /**
  * App shell: desktop header (logo, five tabs, language switch, Sign in) and,
- * below 1024 px, a slim header (logo, language switch) plus the bottom bar with
- * the same five tabs.
+ * below 1024 px, a slim header (logo, language switch) plus a floating glass
+ * bottom bar with the same five tabs as icons (each keeps its name for screen
+ * readers).
  */
 interface Props {
   lang: Lang;
@@ -186,9 +187,12 @@ const phoneLinks = [
         <li>
           <a href={item.href} aria-current={ariaCurrent(item.section)}>
             <span class="tab-icon">
-              <Icon name={item.section} />
+              {/* From the cached /nav-icons.svg (see pages/nav-icons.svg.ts). */}
+              <svg class="icon" width="24" height="24" aria-hidden="true">
+                <use href={`/nav-icons.svg#${item.section}`}></use>
+              </svg>
             </span>
-            <span class="tab-label">{t(item.tabKey)}</span>
+            <span class="tab-label visually-hidden">{t(item.tabKey)}</span>
           </a>
         </li>
       ))}
@@ -224,7 +228,7 @@ const phoneLinks = [
 
   /* Header */
   .site-header {
-    background: var(--surface);
+    background: var(--surface-raised);
     border-bottom: 1px solid var(--border);
   }
   .header-inner {
@@ -274,19 +278,16 @@ const phoneLinks = [
       calc(var(--bottom-bar-height) + env(safe-area-inset-bottom, 0px) + var(--space-6));
   }
 
-  /* Footer (desktop only): a deep-green band, cream text and logo, like the app icon. */
+  /* Footer (desktop only): a deeper glass band under the page. */
   .site-footer {
-    --logo-ink: var(--footer-ink);
     display: none;
     background: var(--footer-bg);
-    color: var(--footer-ink);
+    border-top: 1px solid var(--border);
+    color: var(--ink);
     padding-block: var(--space-6) var(--space-5);
   }
   .site-footer a {
-    color: var(--footer-ink);
-  }
-  .site-footer :focus-visible {
-    outline-color: var(--footer-ink);
+    color: var(--ink);
   }
   .footer-grid {
     display: grid;
@@ -305,7 +306,7 @@ const phoneLinks = [
     display: inline-flex;
   }
   .tagline {
-    color: var(--footer-muted);
+    color: var(--ink-muted);
     font-weight: var(--weight-medium);
   }
   .tg-link {
@@ -315,17 +316,17 @@ const phoneLinks = [
     gap: var(--space-2);
     min-height: var(--touch-target);
     padding-inline: var(--space-4);
-    border: 2px solid var(--footer-line);
+    border: 2px solid var(--border);
     border-radius: var(--radius-button);
     font-weight: var(--weight-semibold);
     text-decoration: none;
   }
   .tg-link:hover {
-    border-color: var(--footer-ink);
+    border-color: var(--ink);
   }
   .footer-heading {
     margin-bottom: var(--space-2);
-    color: var(--footer-muted);
+    color: var(--ink-muted);
     font-size: var(--text-label);
     line-height: var(--leading-label);
     font-weight: var(--weight-semibold);
@@ -354,7 +355,7 @@ const phoneLinks = [
     flex-basis: 100%;
     height: 1px;
     margin-bottom: var(--space-2);
-    background: var(--footer-line);
+    background: var(--border);
   }
   .footer-bottom {
     display: flex;
@@ -362,7 +363,7 @@ const phoneLinks = [
     justify-content: space-between;
     gap: var(--space-2) var(--space-5);
     margin-top: var(--space-5);
-    color: var(--footer-muted);
+    color: var(--ink-muted);
     font-size: var(--text-small);
     line-height: var(--leading-small);
   }
@@ -391,50 +392,42 @@ const phoneLinks = [
     outline: none;
   }
 
-  /* Phone bottom bar */
+  /* Phone bottom bar: a floating glass capsule of five icon tabs. Its height plus
+     the gap under it is --bottom-bar-height, which the page keeps clear of. */
   .bottom-bar {
     position: fixed;
-    inset-inline: 0;
-    bottom: 0;
+    inset-inline: var(--space-3);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-2));
     z-index: 50;
-    background: var(--surface-raised);
-    border-top: 1px solid var(--border);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-badge);
+    background: var(--surface-float);
+    box-shadow: var(--glass-edge), var(--shadow-raised);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
   }
   .bottom-bar ul {
     display: flex;
     gap: 0;
     margin: 0 auto;
-    padding: 0 var(--space-1);
-    max-width: 40rem;
+    padding: 0 var(--space-2);
+    max-width: 30rem;
     list-style: none;
-    /* Only with very large system text (or a window under 320 px): scroll the bar,
-       never widen the page, and don't show a scrollbar track under the tabs. */
-    overflow-x: auto;
-    scrollbar-width: none;
   }
-  /* Five equal tabs, the same on every phone. The short tab labels (nav.tab.*)
-     keep every word under ~54 px at 13 px, so they fit a 320 px screen; two-word
-     and hyphenated labels wrap ("Baş / sahypa", "Sorag- / Jogap"). The default
-     min-width (the longest word) only matters with very large system text. */
+  /* Five equal tabs, the same on every phone. */
   .bottom-bar li {
     flex: 1 1 0;
+    min-width: 0;
   }
   .bottom-bar a {
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--space-1);
-    min-height: var(--bottom-bar-height);
+    min-height: calc(var(--bottom-bar-height) - var(--space-2));
     min-width: var(--touch-target);
-    padding-block: var(--space-2);
-    /* Room on both sides, so two neighbouring labels never run together. */
-    padding-inline: calc(var(--space-1) / 2);
-    border-radius: var(--radius-chip);
+    border-radius: var(--radius-badge);
     color: var(--ink-muted);
     text-decoration: none;
-    text-align: center;
   }
   .tab-icon {
     display: inline-flex;
@@ -442,23 +435,15 @@ const phoneLinks = [
     align-items: center;
     justify-content: center;
     width: 3rem;
-    height: 2rem;
+    height: 2.5rem;
     border-radius: var(--radius-badge);
-  }
-  .tab-label {
-    max-width: 100%;
-    font-size: var(--text-label);
-    line-height: var(--leading-label);
-    font-weight: var(--weight-semibold);
-    /* Wrap only between words or after a hyphen. */
-    overflow-wrap: normal;
-  }
-  .bottom-bar a[aria-current='page'] {
-    color: var(--ink);
   }
   .bottom-bar a[aria-current='page'] .tab-icon {
     background: var(--brand-soft);
     color: var(--brand);
+    box-shadow:
+      inset 0 0 0 1px var(--brand-soft),
+      var(--glow);
   }
 
   /* Desktop */
@@ -505,9 +490,10 @@ const phoneLinks = [
       min-height: var(--touch-target);
       padding-inline: var(--space-5);
       border-radius: var(--radius-button);
-      background: var(--brand);
+      background: var(--brand-fill);
       color: var(--on-brand);
-      font-weight: var(--weight-semibold);
+      box-shadow: var(--glow);
+      font-weight: var(--weight-bold);
       text-decoration: none;
       white-space: nowrap;
     }

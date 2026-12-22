@@ -3,11 +3,26 @@ import { describe, expect, it } from 'vitest';
 
 const css = readFileSync(new URL('../../src/styles/tokens.css', import.meta.url), 'utf8');
 
-/** Collects `--name: #hex` declarations from one CSS block. */
-function colours(block: string): Record<string, string> {
-  const found: Record<string, string> = {};
-  for (const match of block.matchAll(/(--[a-z-]+):\s*(#[0-9a-f]{6})\s*;/gi)) {
-    found[match[1] as string] = (match[2] as string).toLowerCase();
+type Rgba = [r: number, g: number, b: number, a: number];
+
+/** Reads `#rrggbb` or `rgb(r g b / a)`. */
+function parse(value: string): Rgba | undefined {
+  const hex = /^#([0-9a-f]{6})$/i.exec(value);
+  if (hex) {
+    const n = parseInt(hex[1] as string, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1];
+  }
+  const rgb = /^rgb\(\s*(\d+)\s+(\d+)\s+(\d+)\s*(?:\/\s*([\d.]+))?\s*\)$/i.exec(value);
+  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), Number(rgb[4] ?? 1)];
+  return undefined;
+}
+
+/** Collects single-colour `--name: value` declarations from one CSS block. */
+function colours(block: string): Record<string, Rgba> {
+  const found: Record<string, Rgba> = {};
+  for (const match of block.matchAll(/(--[a-z-]+):\s*(#[0-9a-f]{6}|rgb\([^)]*\))\s*;/gi)) {
+    const value = parse(match[2] as string);
+    if (value) found[match[1] as string] = value;
   }
   return found;
 }
@@ -20,84 +35,108 @@ function block(selector: string): string {
   return css.slice(open + 1, close);
 }
 
-const light = colours(block(':root {'));
-const darkByAttribute = { ...light, ...colours(block(":root[data-theme='dark']")) };
-const darkBySystem = { ...light, ...colours(block(":root:not([data-theme='light'])")) };
+const dark = colours(block(':root {'));
+const light = { ...dark, ...colours(block(":root[data-theme='light']")) };
 
-// Values from SPEC.md, "UI: tokens, components and layouts".
-const SPEC = {
-  '--surface': ['#faf3e3', '#111b16'],
-  '--surface-raised': ['#ffffff', '#1a2721'],
-  '--ink': ['#16261d', '#f3ecdd'],
-  '--ink-muted': ['#4a5a50', '#b4bfb7'],
-  '--brand': ['#234f3b', '#7fbf98'],
-  '--on-brand': ['#faf3e3', '#0f1a14'],
-  '--brand-soft': ['#e3eddd', '#20382b'],
-  '--accent': ['#e4775a', '#f0906f'],
-  '--on-accent': ['#16261d', '#16261d'],
-  '--border': ['#dcd4c2', '#2e3d35'],
-  '--danger': ['#b3261e', '#f2b8b5'],
-} as const;
-
-function luminance(hex: string): number {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+/** Paints `top` over an opaque `bottom`. */
+function over(top: Rgba, bottom: Rgba): Rgba {
+  const a = top[3];
+  return [
+    top[0] * a + bottom[0] * (1 - a),
+    top[1] * a + bottom[1] * (1 - a),
+    top[2] * a + bottom[2] * (1 - a),
+    1,
+  ];
 }
 
-function contrast(a: string, b: string): number {
+function luminance([r, g, b]: Rgba): number {
+  const [lr, lg, lb] = [r, g, b].map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+}
+
+function contrast(a: Rgba, b: Rgba): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
   return (hi + 0.05) / (lo + 0.05);
 }
 
-// Text colour / background pairs the UI uses.
-const TEXT_PAIRS: [text: string, background: string][] = [
-  ['--ink', '--surface'],
-  ['--ink', '--surface-raised'],
-  ['--ink', '--brand-soft'],
-  ['--ink-muted', '--surface'],
-  ['--ink-muted', '--surface-raised'],
-  ['--ink-muted', '--brand-soft'],
-  ['--brand', '--surface'],
-  ['--brand', '--surface-raised'],
-  ['--brand', '--brand-soft'],
+/**
+ * Where text really sits: see-through glass is painted over the page (and a
+ * glass panel can sit inside another), so each background is the stack of
+ * layers down to the opaque page.
+ */
+const BACKGROUNDS: Record<string, string[]> = {
+  page: ['--surface'],
+  glass: ['--surface-raised', '--surface'],
+  'glass in glass': ['--surface-raised', '--surface-raised', '--surface'],
+  solid: ['--surface-solid'],
+  float: ['--surface-float', '--surface'],
+  'brand-soft on glass': ['--brand-soft', '--surface-raised', '--surface'],
+};
+
+function paint(theme: Record<string, Rgba>, layers: string[]): Rgba {
+  const stack = layers.map((name) => {
+    const value = theme[name];
+    if (!value) throw new Error(`Missing ${name}`);
+    return value;
+  });
+  let result = stack[stack.length - 1] as Rgba;
+  for (let i = stack.length - 2; i >= 0; i -= 1) result = over(stack[i] as Rgba, result);
+  return result;
+}
+
+const TEXTS = ['--ink', '--ink-muted', '--brand', '--danger'] as const;
+
+// Text on fills.
+const FILL_PAIRS: [text: string, background: string][] = [
   ['--on-brand', '--brand'],
   ['--on-accent', '--accent'],
-  ['--danger', '--surface'],
-  ['--danger', '--surface-raised'],
   // The "Delete my account" button.
   ['--on-brand', '--danger'],
 ];
 
-describe('design tokens', () => {
-  it('match the spec in light and dark', () => {
-    for (const [token, [lightValue, darkValue]] of Object.entries(SPEC)) {
-      expect(light[token], `${token} light`).toBe(lightValue);
-      expect(darkByAttribute[token], `${token} dark`).toBe(darkValue);
-    }
-  });
+/** The two ends of --brand-fill, the main button gradient. */
+function gradientStops(selector: string): Rgba[] {
+  const match = /--brand-fill:\s*linear-gradient\(([^;]*)\);/.exec(block(selector));
+  if (!match) throw new Error(`Missing --brand-fill in ${selector}`);
+  return [...(match[1] as string).matchAll(/#[0-9a-f]{6}/gi)].map((m) => parse(m[0]) as Rgba);
+}
 
-  it('give the same dark theme for the system setting and the data-theme switch', () => {
-    expect(darkBySystem).toEqual(darkByAttribute);
+describe('design tokens (Aýna glass look)', () => {
+  it('make dark the default and light an explicit choice', () => {
+    expect(block(':root {')).toContain('color-scheme: dark');
+    expect(block(":root[data-theme='light']")).toContain('color-scheme: light');
+    expect(css).not.toContain('prefers-color-scheme');
   });
 
   it('keep the logo flag coral and the pages leaf green in both themes', () => {
-    expect(light['--logo-flag']).toBe('#e4775a');
-    expect(darkByAttribute['--logo-flag']).toBe('#e4775a');
-    expect(darkByAttribute['--logo-leaf']).toBe(light['--logo-leaf']);
-    expect(light['--logo-ink']).toBe('#234f3b');
-    expect(darkByAttribute['--logo-ink']).toBe('#faf3e3');
+    expect(dark['--logo-flag']).toEqual(parse('#e4775a'));
+    expect(light['--logo-flag']).toEqual(parse('#e4775a'));
+    expect(light['--logo-leaf']).toEqual(dark['--logo-leaf']);
   });
 
-  for (const [name, theme] of [
-    ['light', light],
-    ['dark', darkByAttribute],
+  for (const [name, theme, selector] of [
+    ['dark', dark, ':root {'],
+    ['light', light, ":root[data-theme='light']"],
   ] as const) {
-    it.each(TEXT_PAIRS)(`${name}: %s on %s reaches 4.5:1`, (text, background) => {
-      const ratio = contrast(theme[text] as string, theme[background] as string);
-      expect(ratio).toBeGreaterThanOrEqual(4.5);
+    for (const [where, layers] of Object.entries(BACKGROUNDS)) {
+      it.each(TEXTS)(`${name}: %s on ${where} reaches 4.5:1`, (text) => {
+        const background = paint(theme, layers);
+        const ratio = contrast(theme[text] as Rgba, background);
+        expect(ratio).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+    it.each(FILL_PAIRS)(`${name}: %s on %s reaches 4.5:1`, (text, background) => {
+      expect(contrast(theme[text] as Rgba, theme[background] as Rgba)).toBeGreaterThanOrEqual(4.5);
+    });
+    it(`${name}: --on-brand reaches 4.5:1 on both ends of the button gradient`, () => {
+      const stops = gradientStops(selector);
+      expect(stops).toHaveLength(2);
+      for (const stop of stops) {
+        expect(contrast(theme['--on-brand'] as Rgba, stop)).toBeGreaterThanOrEqual(4.5);
+      }
     });
   }
 });

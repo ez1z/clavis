@@ -9,7 +9,7 @@ Clavis is a new website and Telegram Mini App that helps students from Turkmenis
 **Decisions already made (do not reopen)**
 
 - Name: **Clavis** (Latin for "key"). Signed-in area: **My Clav**.
-- Brand: pointed iwan-arch doorway mark with a coral doorway, deep green + cream, font **Onest** everywhere, light and dark themes. All values are in "UI: tokens, components and layouts" below.
+- Brand: pointed iwan-arch doorway mark with a coral doorway, font **Onest** everywhere. Look (since 2026-12): "Aýna" glass, dark by default with a light theme on request. All values are in "UI: tokens, components and layouts" below.
 - Languages: Turkmen (default), Russian, English, as full versions.
 - Platforms: website first, plus a Telegram Mini App that is the same site.
 - Stack: Astro + React islands on Cloudflare Workers, D1 (database), R2 (files), Better Auth (Telegram, email code, Google).
@@ -136,25 +136,30 @@ Every public route lives under a language prefix (`/tk`, `/ru`, `/en`). `/` redi
 
 ## UI: tokens, components and layouts
 
-Use only these tokens in CSS (`src/styles/tokens.css`), never raw hex in components. Light is the default; dark applies via `[data-theme="dark"]` and `prefers-color-scheme`, with a toggle in the profile.
+Use only these tokens in CSS (`src/styles/tokens.css`), never raw hex in components. The look is "Aýna" (glass, picked 2026-12-22): see-through panels over a soft colour light drawn with CSS gradients (no images). Dark is the default for everyone; light applies via `[data-theme="light"]` (Profile › Theme, or a light Telegram theme).
 
-| Token | Light | Dark | Use |
+| Token | Dark (default) | Light | Use |
 | --- | --- | --- | --- |
-| `--surface` | #FAF3E3 | #111B16 | Page background |
-| `--surface-raised` | #FFFFFF | #1A2721 | Cards, sheets, inputs |
-| `--ink` | #16261D | #F3ECDD | Main text |
-| `--ink-muted` | #4A5A50 | #B4BFB7 | Secondary text |
-| `--brand` | #234F3B | #7FBF98 | Primary buttons, links, focus, selected |
-| `--on-brand` | #FAF3E3 | #0F1A14 | Text on brand fills |
-| `--brand-soft` | #E3EDDD | #20382B | Badges like Ministry-approved, selected rows |
-| `--accent` | #E4775A | #F0906F | Coral: the logo doorway, one highlight per screen; never text on light surfaces |
-| `--on-accent` | #16261D | #16261D | Text on accent fills |
-| `--border` | #DCD4C2 | #2E3D35 | Decorative dividers only |
-| `--danger` | #B3261E | #F2B8B5 | Errors |
+| `--surface` | #0A0E22 | #EEF1FA | Page background |
+| `--surface-raised` | white 7% | white 66% | Glass: cards, inputs, header |
+| `--surface-solid` | #161C3A | #FFFFFF | Sheets, popovers, sticky bars (nothing shows through) |
+| `--surface-float` | #161C3A 78% | white 82% | The floating phone bottom bar |
+| `--ink` | #F4F7FF | #0B1020 | Main text |
+| `--ink-muted` | #C6CEE8 | #424B63 | Secondary text |
+| `--brand` | #8FD8FF | #2343D9 | Links, focus, selected |
+| `--on-brand` | #061021 | #FFFFFF | Text on brand fills and on `--brand-fill` |
+| `--brand-fill` | #7C9BFF → #3FE0C5 | #3049D6 → #0B7D6A | Main buttons (gradient) |
+| `--brand-soft` | brand 14% | brand 10% | Badges like Ministry-approved, selected rows |
+| `--accent` | #FF9B7A | #C2410C | Coral highlight, one per screen |
+| `--on-accent` | #1A0A05 | #FFFFFF | Text on accent fills |
+| `--border` | white 16% | ink 14% | Panel edges, dividers |
+| `--danger` | #FFB4AB | #B3261E | Errors |
+
+Text contrast is checked on the colour the reader really sees (glass painted over the page), at least 4.5:1 (`tests/unit/tokens.test.ts`).
 
 **Type:** Onest from Google Fonts (weights 400, 500, 600, 700; covers Latin Turkmen and Cyrillic). Styles: display 48/52 600, heading-1 32/38 600, heading-2 24/30 600, title 18/24 600, body 16/24 400, small 14/20 400, label 13/16 600. Body never below 16 px.
 
-**Space and shape:** 4 px base (4, 8, 12, 16, 24, 32). Radius: 8 inputs and chips, 14 buttons and cards, 20 large cards and sheets, 999 badges. Touch targets at least 44 px.
+**Space and shape:** 4 px base (4, 8, 12, 16, 24, 32). Radius: 14 inputs, 20 cards, 28 large cards and sheets, pills (999) for buttons, chips and badges. Touch targets at least 44 px.
 
 **Logo (put in `public/`):** pointed iwan arch with a coral doorway on a threshold line. Wordmark: lowercase "clavis" in Onest 600, letter-spacing -0.02em.
 
@@ -168,7 +173,7 @@ On dark or green backgrounds, swap `#234F3B` for `#FAF3E3`. App icon: the cream 
 
 | Component | Notes |
 | --- | --- |
-| `AppShell` | Desktop header (logo, Home, Universities, Scholarships, Discussions, My Clav, language switch, Sign in); phone bottom bar with the same 5 tabs, icon + label |
+| `AppShell` | Desktop header (logo, Home, Universities, Scholarships, Discussions, My Clav, language switch, Sign in); phone bottom bar: a floating glass capsule with the same 5 tabs as icons only (Lucide), each named for screen readers |
 | `SearchBox` | 64 px tall, 2 px brand border, search icon, button flush to the right edge filling its full height |
 | `FilterPanel` (island) | Left column on desktop, bottom sheet on phone; removable chips; live result count |
 | `SegmentedTabs` | Programs / Universities switch on search |
