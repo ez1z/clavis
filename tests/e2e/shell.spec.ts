@@ -145,6 +145,36 @@ test.describe('App shell layout', () => {
     }
   });
 
+  test('desktop menu stays on one line, with room for a window scrollbar', async ({
+    page,
+  }, testInfo) => {
+    test.skip(isPhone(testInfo.project.name), 'The header menu is for desktops only.');
+    // Test browsers hide the scrollbar; on Windows it takes about 17px of the
+    // window, so the menu needs that much room to spare at the narrowest width.
+    for (const width of [1024, 1199, 1200, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const lang of LANGS) {
+        await page.goto(`/${lang}`);
+        await page.evaluate(() => document.fonts.ready);
+        const result = await page.evaluate(() => {
+          const links = [...document.querySelectorAll<HTMLElement>('.header-nav a')];
+          const actions = document.querySelector<HTMLElement>('.header-actions');
+          const rows = new Set(links.map((a) => Math.round(a.getBoundingClientRect().top)));
+          const menuEnd = Math.max(...links.map((a) => a.getBoundingClientRect().right));
+          return {
+            rows: rows.size,
+            spare: (actions?.getBoundingClientRect().left ?? 0) - menuEnd,
+          };
+        });
+        const where = `${lang} at ${width}px`;
+        expect(result.rows, `${where}: menu rows`).toBe(1);
+        expect(result.spare, `${where}: room before the language switch`).toBeGreaterThanOrEqual(
+          24,
+        );
+      }
+    }
+  });
+
   test('bottom bar: six equal icon tabs, each named for screen readers', async ({
     page,
   }, testInfo) => {
