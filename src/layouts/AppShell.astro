@@ -528,19 +528,20 @@ const legalLinks = [
     }
   }
   /* Small desktops: Turkmen and English menu labels are long, so tighten the
-     spacing to keep the menu on one line next to the language switch. */
+     spacing to keep the menu on one line next to the language switch, with
+     room left for a window scrollbar (about 17px on Windows). */
   @media (min-width: 1024px) and (max-width: 1199px) {
     .header-inner {
-      gap: var(--space-4);
+      gap: var(--space-3);
     }
     .header-nav ul {
       gap: 0;
     }
     .header-nav a {
-      padding-inline: var(--space-2);
+      padding-inline: calc(var(--space-1) * 1.5);
     }
     .header-actions {
-      gap: var(--space-2);
+      gap: var(--space-1);
     }
     .sign-in {
       padding-inline: var(--space-4);
