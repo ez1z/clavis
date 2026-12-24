@@ -233,7 +233,7 @@ export const CACHE_STATUS_HEADER = 'X-Clavis-Cache';
 /** A cached page: its body and the facts that say whether it is still fresh. */
 export interface StoredPage {
   body: string;
-  /** Content-Type and Content-Language only; the rest is added per response. */
+  /** The response's own headers (Content-Type, Astro's CSP and so on), less per-response ones. */
   headers: [string, string][];
   version: number;
   build: string;
@@ -294,23 +294,24 @@ export function memoryStore(maxEntries = 300, maxBytes = 16 * 1024 * 1024): Page
   };
 }
 
+/** Metadata is capped at 1 KB, and Astro's CSP header alone can pass that, so headers go in the value. */
 interface KvPageMeta {
-  h: [string, string][];
   v: number;
   b: string;
   d: string;
   t: number;
 }
 
-/** Pages in KV: the body as the value, the rest in its metadata (under 1 KB). */
+/** Pages in KV: headers and body as the JSON value; freshness facts in its metadata. */
 export function kvStore(kv: KVNamespace): PageStore {
   return {
     async get(key) {
       const { value, metadata } = await kv.getWithMetadata<KvPageMeta>(key, 'text');
       if (value === null || !metadata) return null;
+      const { h, b } = JSON.parse(value) as { h: [string, string][]; b: string };
       return {
-        body: value,
-        headers: metadata.h,
+        body: b,
+        headers: h,
         version: metadata.v,
         build: metadata.b,
         day: metadata.d,
@@ -320,13 +321,13 @@ export function kvStore(kv: KVNamespace): PageStore {
     async put(key, page, { memoryOnly }) {
       if (memoryOnly) return;
       const metadata: KvPageMeta = {
-        h: page.headers,
         v: page.version,
         b: page.build,
         d: page.day,
         t: page.storedAt,
       };
-      await kv.put(key, page.body, { metadata, expirationTtl: STALE_KEEP_SECONDS });
+      const value = JSON.stringify({ h: page.headers, b: page.body });
+      await kv.put(key, value, { metadata, expirationTtl: STALE_KEEP_SECONDS });
     },
   };
 }
@@ -437,13 +438,17 @@ export async function withPageCache(
   return forBrowser(new Response(body, response), 'miss');
 }
 
-const KEPT_HEADERS = ['content-type', 'content-language'];
+/** Set again for each response, so never stored with a copy. */
+const PER_RESPONSE_HEADERS = new Set([
+  'cache-control',
+  'content-length',
+  'date',
+  'set-cookie',
+  CACHE_STATUS_HEADER.toLowerCase(),
+]);
 
 function keptHeaders(headers: Headers): [string, string][] {
-  return KEPT_HEADERS.flatMap((name) => {
-    const value = headers.get(name);
-    return value === null ? [] : [[name, value] as [string, string]];
-  });
+  return [...headers].filter(([name]) => !PER_RESPONSE_HEADERS.has(name.toLowerCase()));
 }
 
 function fromStore(page: StoredPage, status: 'hit' | 'stale'): Response {

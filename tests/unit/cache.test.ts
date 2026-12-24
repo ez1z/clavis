@@ -18,6 +18,7 @@ import {
 } from '../../src/lib/cache.ts';
 
 const ORIGIN = 'https://clavis.example';
+const CSP = `script-src 'self' 'sha256-${'a'.repeat(1200)}'`;
 const policy = (path: string) => cachePolicy(new URL(path, ORIGIN));
 
 describe('cachePolicy', () => {
@@ -276,7 +277,16 @@ describe('withPageCache', () => {
     const { ctx, settle, advance, otherIsolate, kv } = fakeContext();
     let renders = 0;
     const render = () =>
-      Promise.resolve(html(`home ${++renders}`, { headers: { 'Content-Language': 'tk' } }));
+      Promise.resolve(
+        html(`home ${++renders}`, {
+          headers: {
+            'Content-Language': 'tk',
+            // Astro's CSP can be longer than KV's 1 KB metadata.
+            'Content-Security-Policy': CSP,
+            'Cache-Control': 'private',
+          },
+        }),
+      );
     await withPageCache(new Request(`${ORIGIN}/tk`), render, ctx);
     await settle();
     expect(kv.get('page:/tk')?.ttl).toBe(STALE_KEEP_SECONDS);
@@ -284,6 +294,8 @@ describe('withPageCache', () => {
     const elsewhere = await withPageCache(new Request(`${ORIGIN}/tk`), render, otherIsolate());
     expect(elsewhere.headers.get(CACHE_STATUS_HEADER)).toBe('hit');
     expect(elsewhere.headers.get('Content-Language')).toBe('tk');
+    expect(elsewhere.headers.get('Content-Security-Policy')).toBe(CSP);
+    expect(elsewhere.headers.get('Cache-Control')).toBe(BROWSER_CACHE_CONTROL);
     expect(elsewhere.headers.get('Content-Type')).toContain('text/html');
     expect(await elsewhere.text()).toBe('home 1');
 
