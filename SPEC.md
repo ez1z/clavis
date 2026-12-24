@@ -275,9 +275,10 @@ Admins edit everything in `/admin`, and changes show on the site within seconds,
 
 **Caching**
 
-- Public server pages are cached in the Workers Cache API with a key that includes route, language, query string and a `data_version` number kept in KV.
-- Every admin save increments `data_version`, so all cached pages refresh on their next view. No manual purging.
-- Search result lists also cache for 60 seconds per query. Account pages, share pages and admin are never cached.
+- Public server pages are cached in the isolate's memory and in KV (the Workers Cache API does nothing on a workers.dev address) with a key that includes route, language and query string; each copy keeps the `data_version` number from KV, the build and the day it was made.
+- Every admin save increments `data_version`, so all cached pages refresh on their next view. No manual purging. A new day refreshes them too.
+- Copies last 30 minutes (Home, search, scholarships), an hour (detail pages) or a minute (discussions, memory only, signed-out visitors only), which keeps KV writes under the free plan's daily limit. Account pages, share pages and admin are never cached.
+- When a page fails to render (for example, D1 is out of reads), the last good copy from the same build is served instead.
 - Keep D1 use well under the free plan's daily limits: indexed queries only, cached pages, and no per-request counting queries on public pages.
 
 **Exchange rates:** a daily cron (09:30 Asia/Ashgabat) reads the Central Bank of Turkmenistan's rate table and updates `usd_tmt_rate` and the `currency_rates` already in use. A rate is kept as set in admin when the bank doesn't list the currency, the table is older, or the rate moved more than 20%. Admin settings can run it at once.

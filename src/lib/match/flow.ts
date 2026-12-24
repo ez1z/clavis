@@ -5,7 +5,7 @@
 import type { Lang } from '../../i18n/config.ts';
 import { ensureProfile, ownerTag } from '../account.ts';
 import { getSignedIn } from '../auth/server.ts';
-import { BUILD_ID, getDataVersion, hasSessionCookie } from '../cache.ts';
+import { BUILD_ID, getDataVersion, hasSessionCookie, isolateResponseCache } from '../cache.ts';
 import type { Db } from '../db/client.ts';
 import { readStored, type Draft, type StepSlug } from './answers.ts';
 import { draftFor, matchCookieHeader, readMatchCookie } from './cookie.ts';
@@ -45,16 +45,15 @@ export async function savedAnswers(
 }
 
 /**
- * Where candidates are cached (Workers Cache API), keyed by build and data
+ * Where candidates are cached (this isolate's memory), keyed by build and data
  * version so an admin edit shows at once. Off in `astro dev`, like the page cache.
  */
 export async function candidateCache(url: URL): Promise<{ cache?: Cache; cacheKeyBase?: string }> {
-  if (import.meta.env.DEV || typeof caches === 'undefined') return {};
+  if (import.meta.env.DEV) return {};
   const { env } = await import('cloudflare:workers');
   const version = await getDataVersion(env.KV);
   return {
-    // The DOM lib's CacheStorage (for islands) hides the Workers-only `default` cache.
-    cache: (caches as unknown as { default: Cache }).default,
+    cache: isolateResponseCache(),
     cacheKeyBase: `${url.origin}/__cache/${BUILD_ID}/v${version}`,
   };
 }
