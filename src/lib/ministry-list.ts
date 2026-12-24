@@ -99,7 +99,9 @@ function rowsWhere(listId: number, query: CheckQuery): SQL | undefined {
   const fts = toFtsQuery(query.q);
   const e = ministryListEntries;
   return and(
-    eq(e.listId, listId),
+    // With search words, the few matching ids drive the query (`+` keeps SQLite
+    // off the list_id index, which would read every row of the list).
+    fts ? sql`+${e.listId} = ${listId}` : eq(e.listId, listId),
     query.country ? eq(e.countryCode, query.country) : undefined,
     fts ? textMatch(fts) : undefined,
   );

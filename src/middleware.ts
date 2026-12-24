@@ -1,5 +1,5 @@
 import { defineMiddleware } from 'astro:middleware';
-import { cachePolicy, withPageCache, type CacheContext } from './lib/cache';
+import { cachePolicy, isolateStore, withPageCache, type CacheContext } from './lib/cache';
 import { applySecurityHeaders } from './lib/security';
 import { hintCookie } from './lib/signed-in-hint';
 
@@ -19,13 +19,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (policy) context.locals.canonicalQuery = policy.query;
 
   let cacheContext: CacheContext | null = null;
-  if (!import.meta.env.DEV && policy && typeof caches !== 'undefined') {
+  if (!import.meta.env.DEV && policy) {
     // Imported here, not at the top: prerendering runs this module outside workerd.
     const { env } = await import('cloudflare:workers');
     const cf = context.locals.cfContext;
     cacheContext = {
-      // The DOM lib's CacheStorage (for islands) hides the Workers-only `default` cache.
-      cache: (caches as unknown as { default: Cache }).default,
+      store: isolateStore(env.KV),
       kv: env.KV,
       waitUntil: (promise) => cf.waitUntil(promise),
     };

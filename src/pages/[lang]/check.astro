@@ -21,7 +21,7 @@ import {
   searchMinistryList,
   serializeCheckQuery,
 } from '../../lib/ministry-list';
-import { getDb } from '../../lib/server';
+import { getDb, shared } from '../../lib/server';
 
 export const prerender = false;
 
@@ -34,7 +34,7 @@ const list = await getMinistryList(db, lang);
 
 const [countries, results, inClavis] = list
   ? await Promise.all([
-      ministryCountries(db, lang, list.id),
+      shared(`ministryCountries:${list.id}:${lang}`, () => ministryCountries(db, lang, list.id)),
       searchMinistryList(db, lang, list.id, query),
       clavisMatches(db, query.q),
     ])

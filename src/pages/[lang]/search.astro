@@ -26,7 +26,7 @@ import {
   parseUniversityFilters,
   PROGRAM_SORTS,
 } from '../../lib/search/filters';
-import { getDb, today } from '../../lib/server';
+import { getDb, shared, today } from '../../lib/server';
 
 export const prerender = false;
 
@@ -43,7 +43,7 @@ const path = `/${lang}/search`;
 
 const [allCountries, withPrograms, rate] = await Promise.all([
   getCountries(db, lang),
-  getCountriesWithPrograms(db),
+  shared('countriesWithPrograms', () => getCountriesWithPrograms(db)),
   getUsdTmtRate(db),
 ]);
 // Offer only countries you can find programs in, as on Home; a country already
@@ -62,7 +62,7 @@ if (tab === 'programs') {
   const f = parseProgramFilters(params);
   const [results, languages] = await Promise.all([
     searchPrograms(db, f, { lang, today: now }),
-    getStudyLanguages(db),
+    shared('studyLanguages', () => getStudyLanguages(db)),
   ]);
   programResults = results;
   groups = programFilterGroups(t, lang, f, countries, languages);
