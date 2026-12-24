@@ -18,7 +18,7 @@ import { HOME_MATCHES } from '../../lib/match/tuning';
 import '../../styles/match-results.css';
 import '../../components/match/MatchCard.astro';
 import { getCountries, getCountriesWithPrograms, searchScholarships } from '../../lib/db/catalog';
-import { getDb, today } from '../../lib/server';
+import { getDb, shared, today } from '../../lib/server';
 import { parseScholarshipFilters } from '../../lib/search/filters';
 
 // Home reads the database, so it renders on the server (cached 5 minutes).
@@ -33,7 +33,7 @@ const db = getDb();
 
 const [countries, withPrograms, deadlines, threads] = await Promise.all([
   getCountries(db, lang),
-  getCountriesWithPrograms(db),
+  shared('countriesWithPrograms', () => getCountriesWithPrograms(db)),
   searchScholarships(db, parseScholarshipFilters(new URLSearchParams()), {
     lang,
     today: today(),
