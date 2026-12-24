@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { getTranslations, isLang } from '../../../i18n';
 import { countKind } from '../../../lib/cache';
 import { searchScholarships } from '../../../lib/db/catalog';
-import { searchPrograms, searchUniversities } from '../../../lib/db/queries';
+import { countPrograms, searchUniversities } from '../../../lib/db/queries';
 import {
   parseProgramFilters,
   parseScholarshipFilters,
@@ -26,12 +26,14 @@ export const GET: APIRoute = async ({ url }) => {
   }
   const db = getDb();
   const options = { lang, today: today(), pageSize: 1 };
-  const page =
+  const total =
     kind === 'programs'
-      ? await searchPrograms(db, { ...parseProgramFilters(params), page: 1 }, options)
+      ? await countPrograms(db, { ...parseProgramFilters(params), page: 1 }, options.today)
       : kind === 'universities'
-        ? await searchUniversities(db, { ...parseUniversityFilters(params), page: 1 }, options)
-        : await searchScholarships(db, { ...parseScholarshipFilters(params), page: 1 }, options);
+        ? (await searchUniversities(db, { ...parseUniversityFilters(params), page: 1 }, options))
+            .total
+        : (await searchScholarships(db, { ...parseScholarshipFilters(params), page: 1 }, options))
+            .total;
   const t = getTranslations(lang);
-  return Response.json({ total: page.total, label: t('search.applyCount', { n: page.total }) });
+  return Response.json({ total, label: t('search.applyCount', { n: total }) });
 };

@@ -503,22 +503,27 @@ function approvedCondition(db: Db): SQL {
  * bachelor's) valid at its whole university.
  */
 function scholarshipCondition(db: Db, today: string): SQL {
+  // Each list is worked out once (not once per program), from the few open
+  // scholarships: an EXISTS per program made SQLite walk every scholarship
+  // for every program.
   return any(
-    exists(
+    inArray(
+      programs.id,
       db
-        .select({ one: sql`1` })
+        .select({ id: sp.programId })
         .from(sp)
         .innerJoin(sch, eq(sch.id, sp.scholarshipId))
-        .where(all(eq(sp.programId, programs.id), openScholarship(today))),
+        .where(openScholarship(today)),
     ),
     all(
       eq(programs.level, 'bachelor'),
-      exists(
+      inArray(
+        programs.universityId,
         db
-          .select({ one: sql`1` })
+          .select({ id: su.universityId })
           .from(su)
           .innerJoin(sch, eq(sch.id, su.scholarshipId))
-          .where(all(eq(su.universityId, programs.universityId), openScholarship(today))),
+          .where(openScholarship(today)),
       ),
     ),
   );
@@ -722,32 +727,11 @@ function textRank(table: 'program_search' | 'university_search', id: AnySQLiteCo
   return sql`(select rank from ${sql.identifier(table)} where ${sql.identifier(table)} match ${fts} and rowid = ${id})`;
 }
 
-/** The program search as a query builder (not yet run), so tests can read its plan. */
-export function programSearchQuery(
-  db: Db,
-  f: ProgramFilters,
-  today: string,
-  pageSize = PAGE_SIZE,
-  extra?: SQL,
-) {
+/** The program search's conditions, shared by the page query and the live count. */
+function programSearchWhere(db: Db, f: ProgramFilters, today: string, extra?: SQL): SQL {
   const fts = toFtsQuery(f.q);
   const country = sql`coalesce(${universities.countryCode}, ${pathwayColleges.countryCode})`;
-  const shortestPre = db
-    .select({ years: sql`min(${pre.durationYears})` })
-    .from(pw)
-    .innerJoin(pre, eq(pre.id, pw.fromProgramId))
-    .leftJoin(preU, eq(preU.id, pre.universityId))
-    .leftJoin(preC, eq(preC.id, pre.collegeId))
-    .where(all(eq(pw.toProgramId, programs.id), preVisible));
-  const shortestBachelor = db
-    .select({ years: sql`min(${bach.durationYears})` })
-    .from(pw)
-    .innerJoin(bach, eq(bach.id, pw.toProgramId))
-    .leftJoin(bachU, eq(bachU.id, bach.universityId))
-    .leftJoin(bachC, eq(bachC.id, bach.collegeId))
-    .where(all(eq(pw.fromProgramId, programs.id), bachVisible));
-
-  const where = all(
+  return all(
     eq(programs.published, true),
     fts ? textMatch('program_search', programs.id, fts) : undefined,
     f.levels.length > 0 ? inArray(programs.level, f.levels) : undefined,
@@ -763,6 +747,51 @@ export function programSearchQuery(
     f.hasScholarships ? scholarshipCondition(db, today) : undefined,
     extra,
   );
+}
+
+/**
+ * Just the number of matches, for the filter sheet's "Show N results": no
+ * ordering, no page, no path totals, so it reads far fewer rows than a search.
+ */
+export function programCountQuery(db: Db, f: ProgramFilters, today: string) {
+  return db
+    .select({ n: sql<number>`count(*)` })
+    .from(programs)
+    .leftJoin(universities, eq(universities.id, programs.universityId))
+    .leftJoin(pathwayColleges, eq(pathwayColleges.id, programs.collegeId))
+    .where(programSearchWhere(db, f, today));
+}
+
+export async function countPrograms(db: Db, f: ProgramFilters, today: string): Promise<number> {
+  const rows = await programCountQuery(db, f, today);
+  return rows[0]?.n ?? 0;
+}
+
+/** The program search as a query builder (not yet run), so tests can read its plan. */
+export function programSearchQuery(
+  db: Db,
+  f: ProgramFilters,
+  today: string,
+  pageSize = PAGE_SIZE,
+  extra?: SQL,
+) {
+  const fts = toFtsQuery(f.q);
+  const shortestPre = db
+    .select({ years: sql`min(${pre.durationYears})` })
+    .from(pw)
+    .innerJoin(pre, eq(pre.id, pw.fromProgramId))
+    .leftJoin(preU, eq(preU.id, pre.universityId))
+    .leftJoin(preC, eq(preC.id, pre.collegeId))
+    .where(all(eq(pw.toProgramId, programs.id), preVisible));
+  const shortestBachelor = db
+    .select({ years: sql`min(${bach.durationYears})` })
+    .from(pw)
+    .innerJoin(bach, eq(bach.id, pw.toProgramId))
+    .leftJoin(bachU, eq(bachU.id, bach.universityId))
+    .leftJoin(bachC, eq(bachC.id, bach.collegeId))
+    .where(all(eq(pw.fromProgramId, programs.id), bachVisible));
+
+  const where = programSearchWhere(db, f, today, extra);
 
   const ranking = rankingSql(universities);
   const deadline = programs.applicationDeadline;
@@ -825,59 +854,46 @@ export function universitySearchQuery(
   today: string,
   pageSize = PAGE_SIZE,
 ) {
+  // Each list below is worked out once for the whole search, not once per
+  // university (a correlated EXISTS made SQLite walk them for every row).
   // Its own foundation year, or one at a college that leads to one of its bachelor's programs.
   const hasFoundation = any(
-    exists(
+    inArray(
+      universities.id,
       db
-        .select({ one: sql`1` })
+        .select({ id: pre.universityId })
         .from(pre)
-        .where(
-          all(
-            eq(pre.level, 'foundation'),
-            eq(pre.universityId, universities.id),
-            eq(pre.published, true),
-          ),
-        ),
+        .where(all(eq(pre.level, 'foundation'), eq(pre.published, true))),
     ),
-    exists(
+    inArray(
+      universities.id,
       db
-        .select({ one: sql`1` })
-        .from(bach)
-        .innerJoin(pw, eq(pw.toProgramId, bach.id))
+        .select({ id: bach.universityId })
+        .from(pw)
+        .innerJoin(bach, eq(bach.id, pw.toProgramId))
         .innerJoin(pre, eq(pre.id, pw.fromProgramId))
         .leftJoin(preU, eq(preU.id, pre.universityId))
         .leftJoin(preC, eq(preC.id, pre.collegeId))
-        .where(
-          all(
-            eq(bach.universityId, universities.id),
-            eq(bach.published, true),
-            eq(pre.level, 'foundation'),
-            preVisible,
-          ),
-        ),
+        .where(all(eq(bach.published, true), eq(pre.level, 'foundation'), preVisible)),
     ),
   );
   const hasScholarship = any(
-    exists(
+    inArray(
+      universities.id,
       db
-        .select({ one: sql`1` })
+        .select({ id: su.universityId })
         .from(su)
         .innerJoin(sch, eq(sch.id, su.scholarshipId))
-        .where(all(eq(su.universityId, universities.id), openScholarship(today))),
+        .where(openScholarship(today)),
     ),
-    exists(
+    inArray(
+      universities.id,
       db
-        .select({ one: sql`1` })
-        .from(bach)
-        .innerJoin(sp, eq(sp.programId, bach.id))
+        .select({ id: bach.universityId })
+        .from(sp)
         .innerJoin(sch, eq(sch.id, sp.scholarshipId))
-        .where(
-          all(
-            eq(bach.universityId, universities.id),
-            eq(bach.published, true),
-            openScholarship(today),
-          ),
-        ),
+        .innerJoin(bach, eq(bach.id, sp.programId))
+        .where(all(eq(bach.published, true), openScholarship(today))),
     ),
   );
 
