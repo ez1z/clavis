@@ -5,6 +5,7 @@ import {
   answerKey,
   checkAndCount,
   cleanupAi,
+  essaySubject,
   getSaved,
   ipSubject,
   save,
@@ -180,5 +181,23 @@ describe('cleanupAi', () => {
       '2026-12-15',
       DAY,
     ]);
+  });
+});
+
+describe('essay caps', () => {
+  it('count essay reviews on their own cap, falling back to the user cap', async () => {
+    const subjects = ['global', userSubject('e1'), essaySubject('e1')];
+    const withEssay = { global: 10, user: 10, ip: 1, essay: 1 };
+    expect(await checkAndCount(t.db, subjects, withEssay, DAY)).toEqual({ ok: true });
+    expect(await checkAndCount(t.db, subjects, withEssay, DAY)).toEqual({
+      ok: false,
+      hit: 'essay',
+    });
+    // Without an essay cap the user cap applies.
+    const subjects2 = [essaySubject('e2')];
+    const noEssay = { global: 10, user: 2, ip: 1 };
+    expect(await checkAndCount(t.db, subjects2, noEssay, DAY)).toEqual({ ok: true });
+    expect(await checkAndCount(t.db, subjects2, noEssay, DAY)).toEqual({ ok: true });
+    expect(await checkAndCount(t.db, subjects2, noEssay, DAY)).toEqual({ ok: false, hit: 'essay' });
   });
 });

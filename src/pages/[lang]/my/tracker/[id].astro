@@ -19,6 +19,8 @@ import { myPath, signInPath } from '../../../../lib/auth/urls';
 import { TRACKER_STAGES } from '../../../../lib/db/values';
 import { formatDate } from '../../../../lib/format';
 import { getDb, today } from '../../../../lib/server';
+import { essaysPath, listItemEssays } from '../../../../lib/essays';
+import { wordsText } from '../../../../lib/essays-view';
 import { getTrackerItem, MAX_NOTES, MAX_TASK_TITLE, taskLabel } from '../../../../lib/tracker';
 import { itemDeadlineText, progressText, stageLabel } from '../../../../lib/tracker-view';
 import { levelLabel } from '../../../../lib/view';
@@ -45,6 +47,7 @@ const here = Astro.url.pathname;
 const error = Astro.url.searchParams.get('error');
 const item = found?.item;
 const tasks = found?.tasks ?? [];
+const itemEssays = item ? await listItemEssays(db, signedIn.user.id, item.id) : [];
 const typeLabel = item
   ? item.type === 'scholarship'
     ? t('tracker.type.scholarship')
@@ -269,6 +272,33 @@ const typeLabel = item
         </form>
       </section>
 
+      <section id="essays" class="card block" aria-labelledby="essays-title">
+        <h3 id="essays-title" class="section-title">
+          {t('tracker.essays.title')}
+        </h3>
+        {itemEssays.length === 0 ? (
+          <p class="text-muted">{t('tracker.essays.none')}</p>
+        ) : (
+          <ul class="item-essays">
+            {itemEssays.map((essay) => (
+              <li>
+                <a href={essaysPath(lang, essay.id)}>{essay.title}</a>
+                <span class="text-small text-muted">
+                  {' · '}
+                  {wordsText(t, essay.words, essay.wordLimit)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <a
+          class="button button-secondary item-essays-add"
+          href={`${essaysPath(lang)}?item=${item.id}#new`}
+        >
+          {t('tracker.essays.add')}
+        </a>
+      </section>
+
       <section id="notes" class="card block" aria-labelledby="notes-title">
         <h3 id="notes-title" class="section-title">
           {t('tracker.notes')}
@@ -422,6 +452,22 @@ const typeLabel = item
   }
   .task-text {
     overflow-wrap: anywhere;
+  }
+  .item-essays {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-wrap: anywhere;
+  }
+  .item-essays a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+  }
+  .item-essays-add {
+    justify-self: start;
   }
   .gone {
     display: grid;

@@ -56,6 +56,8 @@ describe('migrations', () => {
         'saved_items',
         'tracker_items',
         'tracker_tasks',
+        // A student's own application essays (migration 0019).
+        'essays',
         'share_links',
         'reminder_log',
         'topics',
