@@ -1,0 +1,157 @@
+/* My Clav › Essays: the list, the forms, the word count and the AI feedback's
+   grammar fixes. Loaded by the essay pages only. */
+
+.essays-intro {
+  max-width: 60ch;
+}
+.essays-empty,
+.essays-new,
+.essay-block {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+.essays-empty {
+  justify-items: start;
+}
+
+.essay-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.essay-row {
+  padding: 0;
+}
+.essay-row__link {
+  display: grid;
+  gap: var(--space-1);
+  min-height: var(--touch-target);
+  padding: var(--space-4) var(--space-5);
+  border-radius: inherit;
+  color: var(--ink);
+  text-decoration: none;
+}
+.essay-row__link:hover .essay-row__title {
+  text-decoration: underline;
+}
+.essay-row__link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--brand);
+  outline-offset: 2px;
+}
+.essay-row__title {
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.essay {
+  display: grid;
+  gap: var(--space-4);
+}
+.essay-form {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: stretch;
+}
+.essay-form > button,
+.essay-form > .choice {
+  justify-self: start;
+}
+.essay-form textarea {
+  resize: vertical;
+}
+.essay-form__meta {
+  display: grid;
+  gap: var(--space-4);
+}
+@media (min-width: 48rem) {
+  .essay-form__meta {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.essay-form__limit {
+  max-width: 14rem;
+}
+.essay-body {
+  min-height: 24rem;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.essay-count {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.essay-count__words {
+  color: var(--ink-muted);
+}
+.essay-count__words--over {
+  color: var(--danger);
+  font-weight: var(--weight-semibold);
+}
+.essay-count__unsaved {
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.essay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.essay-actions .button {
+  flex-shrink: 0;
+}
+.essay-ai-notes {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* The grammar fixes in the AI feedback. */
+.essay-fixes {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.essay-fix {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-chip);
+  background: var(--surface);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  overflow-wrap: anywhere;
+}
+.essay-fix__line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.essay-fix__label {
+  min-width: 6rem;
+  color: var(--ink-muted);
+  font-weight: var(--weight-semibold);
+}
+.essay-fix__original {
+  color: var(--ink);
+}
+.essay-fix__suggestion {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+.essay-fix__why {
+  color: var(--ink-muted);
+}
+
+.essay section[id],
+.essay-feedback {
+  scroll-margin-top: var(--space-6);
+}

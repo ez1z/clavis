@@ -10,7 +10,7 @@
  * me" becomes "Does this fit me?" once complete answers are found.
  */
 import '../styles/ai.css';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { draftFromDevice, firstMissingStep, type Draft } from '../lib/match/draft';
 import type { Answer, Mode, ResultState, ResultStrings } from './AiResult';
 import type { Lang } from '../i18n/config';
@@ -26,6 +26,8 @@ export interface AiStrings {
   button?: string;
   title?: string;
   hint?: string;
+  /** Shown under the button to visitors who aren't signed in: AI needs an account. */
+  signIn: string;
 }
 
 export interface AiReviewProps {
@@ -41,6 +43,10 @@ type State = ResultState;
 type ResultView = typeof import('./AiResult').default;
 
 const HINT_COOKIE = /(?:^|;\s*)clavis_in=1(?:;|$)/;
+
+const noChange = () => () => undefined;
+const isGuest = () => !HINT_COOKIE.test(document.cookie);
+const notGuestOnServer = () => false;
 
 const complete = (draft: Draft | null): draft is Draft =>
   draft !== null && firstMissingStep(draft) === null;
@@ -83,6 +89,8 @@ export default function AiReview({ lang, variant, target, back, strings: s }: Ai
   const formRef = useRef<HTMLFormElement>(null);
   const [pending, setPending] = useState(false);
   const [words, setWords] = useState<ResultStrings | null>(null);
+  // Only in the browser: the page may be cached, so the server can't know who is reading.
+  const guest = useSyncExternalStore(noChange, isGuest, notGuestOnServer);
 
   useEffect(() => {
     if (kind !== 'record') return;
@@ -124,14 +132,19 @@ export default function AiReview({ lang, variant, target, back, strings: s }: Ai
           ...(found?.device ? { answers: found.device } : {}),
         }),
       });
-      const data = (await response.json()) as { answer?: Answer; mode?: Mode; error?: string };
-      // Signed out meanwhile (tracker): sign in and come back, like the page without JavaScript.
+      const data = (await response.json()) as {
+        answer?: Answer;
+        mode?: Mode;
+        left?: number;
+        error?: string;
+      };
+      // Not signed in (AI is for accounts only): sign in and come back, like the page without JavaScript.
       if (data.error === 'auth') {
         window.location.assign(signInPath(lang as Lang, { next: back }));
         return;
       }
       if (response.ok && data.answer && data.mode) {
-        setState({ kind: 'answer', answer: data.answer, mode: data.mode });
+        setState({ kind: 'answer', answer: data.answer, mode: data.mode, left: data.left });
       } else {
         setState({ kind: 'error', error: data.error ?? 'failed' });
       }
@@ -182,6 +195,7 @@ export default function AiReview({ lang, variant, target, back, strings: s }: Ai
         {label}
         {variant === 'record' && <span class="ai-tag">{s.tag}</span>}
       </button>
+      {guest && <p class="ai-sign-in">{s.signIn}</p>}
     </form>
   );
 

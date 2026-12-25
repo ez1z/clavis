@@ -1,0 +1,82 @@
+---
+/**
+ * The AI feedback on an essay, as a card. Plain text only (never set:html):
+ * the words are Gemini's, after the number and quote guards (lib/ai/essay.ts).
+ * `current` is false once the essay was changed after the feedback.
+ */
+import '../styles/ai.css';
+import '../styles/ai-answer.css';
+import { getTranslations, type Lang } from '../i18n';
+import type { EssayReview } from '../lib/ai/essay';
+import { formatDate } from '../lib/format';
+
+interface Props {
+  lang: Lang;
+  review: EssayReview;
+  reviewedAt: Date | null;
+  current: boolean;
+}
+const { lang, review, reviewedAt, current } = Astro.props;
+const t = getTranslations(lang);
+---
+
+<section id="review" class="ai-card essay-feedback" aria-labelledby="review-title">
+  <div class="ai-card__head">
+    <h2 id="review-title" class="ai-card__title">
+      {t('essays.review.title')}
+    </h2>
+    <span class="ai-tag">{t('ai.tag')}</span>
+  </div>
+  {reviewedAt && (
+    <p class="text-small text-muted">
+      {t('essays.review.date', { date: formatDate(lang, reviewedAt.toISOString().slice(0, 10)) })}
+    </p>
+  )}
+  {!current && (
+    <p class="notice" role="status">
+      {t('essays.review.stale')}
+    </p>
+  )}
+  <p class="ai-card__summary">{review.summary}</p>
+  {review.strengths.length > 0 && (
+    <>
+      <h3 class="ai-card__label">{t('essays.review.strengths')}</h3>
+      <ul class="ai-card__list ai-card__list--points">
+        {review.strengths.map((line) => (
+          <li>{line}</li>
+        ))}
+      </ul>
+    </>
+  )}
+  {review.improve.length > 0 && (
+    <>
+      <h3 class="ai-card__label">{t('essays.review.improve')}</h3>
+      <ol class="ai-card__list ai-card__list--steps">
+        {review.improve.map((line) => (
+          <li>{line}</li>
+        ))}
+      </ol>
+    </>
+  )}
+  <h3 class="ai-card__label">{t('essays.review.grammar')}</h3>
+  {review.grammar.length === 0 ? (
+    <p class="text-small">{t('essays.review.noGrammar')}</p>
+  ) : (
+    <ul class="essay-fixes">
+      {review.grammar.map((fix) => (
+        <li class="essay-fix">
+          <p class="essay-fix__line">
+            <span class="essay-fix__label">{t('essays.review.original')}</span>
+            <del class="essay-fix__original">{fix.original}</del>
+          </p>
+          <p class="essay-fix__line">
+            <span class="essay-fix__label">{t('essays.review.suggestion')}</span>
+            <ins class="essay-fix__suggestion">{fix.suggestion}</ins>
+          </p>
+          {fix.why && <p class="essay-fix__why">{fix.why}</p>}
+        </li>
+      ))}
+    </ul>
+  )}
+  <p class="ai-card__foot">{t('essays.review.footer')}</p>
+</section>

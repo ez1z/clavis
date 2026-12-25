@@ -1,0 +1,242 @@
+---
+/**
+ * One essay: the editor (name, application, question, word limit, text), its
+ * AI feedback, and Delete. One form saves everything; its second button saves
+ * and asks for AI feedback on what was just saved, which is kept on the essay
+ * and shown here. Plain forms posting to /api/essays, so all of it works
+ * without JavaScript; the EssayEditor island adds a live word count.
+ */
+import { env } from 'cloudflare:workers';
+import '../../../../styles/essays.css';
+import Breadcrumb from '../../../../components/Breadcrumb.astro';
+import EssayFeedback from '../../../../components/EssayFeedback.astro';
+import { getTranslations, isLang } from '../../../../i18n';
+import EssayEditor from '../../../../islands/EssayEditor';
+import MyLayout from '../../../../layouts/MyLayout.astro';
+import { ensureProfile } from '../../../../lib/account';
+import { aiEnabled } from '../../../../lib/ai/gemini';
+import { capsOf, type ReviewEnv } from '../../../../lib/ai/review';
+import { getSignedIn } from '../../../../lib/auth/server';
+import { myPath, signInPath } from '../../../../lib/auth/urls';
+import {
+  essayReviewsLeft,
+  essaysPath,
+  getEssay,
+  MAX_ESSAY_BODY,
+  MAX_ESSAY_PROMPT,
+  MAX_ESSAY_TITLE,
+  MAX_WORD_LIMIT,
+  MIN_REVIEW_WORDS,
+  reviewIsCurrent,
+} from '../../../../lib/essays';
+import { getDb, today } from '../../../../lib/server';
+import { listTracker } from '../../../../lib/tracker';
+
+export const prerender = false;
+
+const { lang, id } = Astro.params;
+if (!isLang(lang)) return new Response(null, { status: 404 });
+const t = getTranslations(lang);
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const signedIn = await getSignedIn(Astro.request.headers, Astro.response.headers);
+if (!signedIn) return Astro.redirect(signInPath(lang, { next: Astro.url.pathname }), 303);
+const db = getDb();
+await ensureProfile(db, signedIn.user.id, lang);
+
+const essayId = Number(id);
+const essay =
+  Number.isInteger(essayId) && essayId > 0 ? await getEssay(db, signedIn.user.id, essayId) : null;
+if (!essay) Astro.response.status = 404;
+const tracked = essay ? await listTracker(db, signedIn.user.id, lang) : [];
+const aiEnv = env as unknown as ReviewEnv;
+const ai = aiEnabled(aiEnv);
+const current = essay ? await reviewIsCurrent(aiEnv, essay) : false;
+const left = essay && ai ? await essayReviewsLeft(aiEnv, db, signedIn.user.id, today()) : null;
+const essayCap = capsOf(aiEnv).essay ?? 0;
+const page = essay ? essaysPath(lang, essay.id) : essaysPath(lang);
+const error = Astro.url.searchParams.get('error');
+const saved = Astro.url.searchParams.get('saved') === '1' && !error;
+const errorText =
+  error === 'rate'
+    ? t('tracker.error.rate')
+    : error === 'limit'
+      ? t('essays.error.aiLimit')
+      : error === 'short'
+        ? t('essays.error.short', { n: MIN_REVIEW_WORDS })
+        : error === 'off'
+          ? t('ai.off.text')
+          : error === 'failed'
+            ? t('ai.error.text')
+            : error
+              ? t('tracker.error.generic')
+              : null;
+---
+
+<MyLayout
+  lang={lang}
+  tab=""
+  title={essay ? `${essay.title} · ${t('my.title')}` : `${t('essays.title')} · ${t('my.title')}`}
+>
+  <Breadcrumb
+    lang={lang}
+    items={[
+      { href: myPath(lang), label: t('my.tab.tracker') },
+      { href: essaysPath(lang), label: t('essays.title') },
+    ]}
+    current={essay?.title ?? t('essays.notFound')}
+  />
+  {!essay ? (
+    <div class="card essays-empty">
+      <h2 class="section-title">{t('essays.notFound')}</h2>
+      <a class="button" href={essaysPath(lang)}>
+        {t('essays.back')}
+      </a>
+    </div>
+  ) : (
+    <article class="essay">
+      {errorText && (
+        <p class="notice" role="alert">
+          {errorText}
+        </p>
+      )}
+      {saved && (
+        <p class="notice" role="status">
+          {t('essays.saved')}
+        </p>
+      )}
+
+      <section id="editor" class="card essay-block" aria-labelledby="editor-title">
+        <h2 id="editor-title" class="section-title">
+          {essay.title}
+        </h2>
+        <form method="post" action="/api/essays" class="essay-form">
+          <input type="hidden" name="action" value="save" />
+          <input type="hidden" name="id" value={String(essay.id)} />
+          <input type="hidden" name="lang" value={lang} />
+          <input type="hidden" name="back" value={`${page}#editor`} />
+          <div class="essay-form__meta">
+            <div class="field">
+              <label for="essay-title">{t('essays.field.title')}</label>
+              <input
+                id="essay-title"
+                class="input"
+                name="title"
+                required
+                maxlength={MAX_ESSAY_TITLE}
+                value={essay.title}
+              />
+            </div>
+            <div class="field">
+              <label for="essay-item">{t('essays.field.item')}</label>
+              <select id="essay-item" class="input" name="trackerItemId">
+                <option value="">{t('essays.field.itemNone')}</option>
+                {tracked.map((item) => (
+                  <option value={String(item.id)} selected={item.id === essay.trackerItemId}>
+                    {item.name.text}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="essay-prompt">{t('essays.field.prompt')}</label>
+            <textarea
+              id="essay-prompt"
+              class="input"
+              name="prompt"
+              rows="3"
+              maxlength={MAX_ESSAY_PROMPT}
+            >{essay.prompt ?? ''}</textarea>
+          </div>
+          <div class="field essay-form__limit">
+            <label for="essay-limit">{t('essays.field.wordLimit')}</label>
+            <input
+              id="essay-limit"
+              class="input"
+              name="wordLimit"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              max={MAX_WORD_LIMIT}
+              value={essay.wordLimit === null ? '' : String(essay.wordLimit)}
+            />
+          </div>
+          <div class="field">
+            <label for="essay-body">{t('essays.field.body')}</label>
+            <textarea
+              id="essay-body"
+              class="input essay-body"
+              name="body"
+              rows="18"
+              maxlength={MAX_ESSAY_BODY}
+              spellcheck="true"
+            >{essay.body}</textarea>
+            {/* client:load, not :visible: it listens to the box above, which the
+                student types in before scrolling down to the count. */}
+            <EssayEditor
+              client:load
+              lang={lang}
+              target="essay-body"
+              words={essay.words}
+              limit={essay.wordLimit}
+              strings={{
+                count: t('essays.count'),
+                countOfLimit: t('essays.countOfLimit'),
+                over: t('essays.countOver'),
+                unsaved: t('essays.unsaved'),
+              }}
+            />
+          </div>
+          <div class="essay-actions">
+            <button type="submit" class="button">
+              {t('essays.save')}
+            </button>
+            {ai && (
+              <button type="submit" class="button button-secondary" name="then" value="review">
+                {essay.review ? t('essays.review.again') : t('essays.review.button')}
+              </button>
+            )}
+          </div>
+          {ai && (
+            <div class="essay-ai-notes">
+              {left !== null && (
+                <p class="text-small">{t('essays.review.left', { n: left, max: essayCap })}</p>
+              )}
+              <p class="muted-note">{t('essays.review.hint')}</p>
+              <p class="muted-note">{t('essays.review.privacy')}</p>
+            </div>
+          )}
+        </form>
+      </section>
+
+      {essay.review && (
+        <EssayFeedback
+          lang={lang}
+          review={essay.review}
+          reviewedAt={essay.reviewedAt}
+          current={current}
+        />
+      )}
+
+      <section class="card essay-block" aria-labelledby="delete-title">
+        <h2 id="delete-title" class="section-title">
+          {t('essays.delete.title')}
+        </h2>
+        <form method="post" action="/api/essays" class="essay-form">
+          <input type="hidden" name="action" value="delete" />
+          <input type="hidden" name="id" value={String(essay.id)} />
+          <input type="hidden" name="lang" value={lang} />
+          <input type="hidden" name="back" value={page} />
+          <label class="choice">
+            <input type="checkbox" name="confirm" value="1" required />
+            {t('essays.delete.confirm')}
+          </label>
+          <button type="submit" class="button button-secondary">
+            {t('essays.delete.button')}
+          </button>
+        </form>
+      </section>
+      <p class="muted-note">{t('essays.private')}</p>
+    </article>
+  )}
+</MyLayout>

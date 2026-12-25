@@ -22,6 +22,7 @@ import {
   parseUniversityFilters,
 } from '../../../src/lib/search/filters.ts';
 import { savedCheckQuery, savedListQuery } from '../../../src/lib/account.ts';
+import { essayListQuery, itemEssaysQuery } from '../../../src/lib/essays.ts';
 import {
   availableFieldsQuery,
   candidateDetailQueries,
@@ -246,5 +247,10 @@ describe('query plans use indexes', () => {
     expect(await fullScans(testCentresQuery(t.db, 'sat'))).toEqual([]);
     expect(await fullScans(testDatesQuery(t.db, [1, 2], TODAY))).toEqual([]);
     expect(await fullScans(testPlacesQuery(t.db, ['ielts', 'sat']))).toEqual([]);
+  });
+
+  test("a student's essays, and the essays of one tracked application", async () => {
+    expect(await fullScans(essayListQuery(t.db, 'user-1'))).toEqual([]);
+    expect(await fullScans(itemEssaysQuery(t.db, 'user-1', 1))).toEqual([]);
   });
 });

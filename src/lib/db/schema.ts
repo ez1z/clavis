@@ -792,6 +792,43 @@ export const trackerTasks = sqliteTable(
   (t) => [index('tracker_tasks_item_idx').on(t.itemId, t.sort)],
 );
 
+/**
+ * A student's own application essay, private to them (never on a share page).
+ * It can belong to one tracked application; stopping tracking keeps the essay.
+ * The last AI review is kept on the row with the key of what was reviewed, so
+ * asking again about the same text costs no Gemini quota.
+ */
+export const essays = sqliteTable(
+  'essays',
+  {
+    id: integer('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    trackerItemId: integer('tracker_item_id').references(() => trackerItems.id, {
+      onDelete: 'set null',
+    }),
+    title: text('title').notNull(),
+    /** The question or topic the university set, in the student's words. */
+    prompt: text('prompt'),
+    body: text('body').notNull().default(''),
+    wordLimit: integer('word_limit'),
+    /** The last AI review (JSON, `EssayReview`), its language and the key of the text it reviewed. */
+    review: text('review'),
+    reviewLang: text('review_lang', { enum: ['tk', 'ru', 'en'] }),
+    reviewKey: text('review_key'),
+    reviewedAt: integer('reviewed_at', { mode: 'timestamp_ms' }),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [
+    index('essays_user_idx').on(t.userId, t.updatedAt),
+    index('essays_item_idx').on(t.trackerItemId),
+  ],
+);
+
 /** Read-only parent view. Revoking deletes the row. */
 export const shareLinks = sqliteTable(
   'share_links',

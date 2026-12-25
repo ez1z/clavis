@@ -4,6 +4,7 @@
  * board (columns on desktop, grouped list on phone) and Share with parents.
  */
 import EmptyState from '../../../components/EmptyState.astro';
+import { essaysPath } from '../../../lib/essays';
 import { getTranslations, isLang } from '../../../i18n';
 import TrackerBoard from '../../../islands/TrackerBoard';
 import MyLayout from '../../../layouts/MyLayout.astro';
@@ -131,6 +132,10 @@ const countOf = (key: string) => all.filter((i) => columnOf(i.stage) === key).le
       />
     </>
   )}
+  <a class="card essays-link" href={essaysPath(lang)}>
+    <span class="essays-link__title">{t('essays.link')}</span>
+    <span class="text-small text-muted">{t('essays.linkBody')}</span>
+  </a>
 </MyLayout>
 
 <style>
@@ -154,6 +159,24 @@ const countOf = (key: string) => all.filter((i) => columnOf(i.stage) === key).le
     font-weight: var(--weight-semibold);
     color: var(--brand);
     text-decoration: underline;
+  }
+  .essays-link {
+    display: grid;
+    gap: var(--space-1);
+    max-width: 32rem;
+    min-height: var(--touch-target);
+    padding: var(--space-4) var(--space-5);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .essays-link__title {
+    font-weight: var(--weight-semibold);
+    color: var(--brand);
+    text-decoration: underline;
+  }
+  .essays-link:focus-visible {
+    outline: var(--focus-ring-width) solid var(--brand);
+    outline-offset: 2px;
   }
   .chips {
     display: flex;

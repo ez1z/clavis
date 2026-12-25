@@ -107,16 +107,15 @@ describe('writeReview', () => {
 
 describe('capsOf', () => {
   it('reads the vars and falls back on anything that is not a number', () => {
-    expect(capsOf({})).toEqual({ global: 100, user: 15, ip: 5 });
-    expect(capsOf({ AI_DAILY_CAP: '200', AI_USER_DAILY: '3', AI_IP_DAILY: '0' })).toEqual({
-      global: 200,
-      user: 3,
-      ip: 0,
-    });
+    expect(capsOf({})).toEqual({ global: 100, user: 15, ip: 5, essay: 3 });
+    expect(
+      capsOf({ AI_DAILY_CAP: '200', AI_USER_DAILY: '3', AI_IP_DAILY: '0', AI_ESSAY_DAILY: '2' }),
+    ).toEqual({ global: 200, user: 3, ip: 0, essay: 2 });
     expect(capsOf({ AI_DAILY_CAP: 'lots', AI_USER_DAILY: '-1', AI_IP_DAILY: '' })).toEqual({
       global: 100,
       user: 15,
       ip: 5,
+      essay: 3,
     });
   });
 });

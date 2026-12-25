@@ -72,7 +72,8 @@ const context = (o: Partial<AiContext> = {}): AiContext => ({
   today: TODAY,
   dataVersion: 7,
   ip: '203.0.113.9',
-  userId: null,
+  // AI is for signed-in students only; tests about visitors pass userId: null.
+  userId: 'ai-student',
   serverAnswers: async () => null,
   ...o,
 });
@@ -203,7 +204,10 @@ describe('tracker item', () => {
     const tracked = await trackTarget(t.db, mine, { type: 'program', id: 101 });
     if (!tracked.ok) throw new Error('track failed');
 
-    expect(await runAiRequest(context(), next(tracked.id))).toEqual({ ok: false, error: 'auth' });
+    expect(await runAiRequest(context({ userId: null }), next(tracked.id))).toEqual({
+      ok: false,
+      error: 'auth',
+    });
     expect(await runAiRequest(context({ userId: other }), next(tracked.id))).toEqual({
       ok: false,
       error: 'notFound',
@@ -237,14 +241,31 @@ describe('tracker item', () => {
   });
 });
 
-describe('who is counted', () => {
-  it('a signed-out visitor is counted by a keyed hash of the IP, never the IP itself', async () => {
-    await runAiRequest(context(), record(program()));
-    const subjects = (await t.db.select().from(aiUsage)).map((r) => r.subject);
-    expect(subjects).toContain('global');
-    const ip = subjects.find((s) => s.startsWith('ip:'))!;
-    expect(ip).toMatch(/^ip:[0-9a-f]{64}$/);
-    expect(JSON.stringify(subjects)).not.toContain('203.0.113.9');
+describe('who may ask, and who is counted', () => {
+  it('a signed-out visitor gets no AI at all, and nothing is counted', async () => {
+    for (const input of [
+      record(program()),
+      record(program(), { answers: complete }),
+      { kind: 'match_review', lang: 'en', answers: complete },
+    ]) {
+      expect(await runAiRequest(context({ userId: null }), input)).toEqual({
+        ok: false,
+        error: 'auth',
+      });
+    }
+    expect(lastFakeRequest()).toBeNull();
+    expect(await t.db.select().from(aiUsage)).toEqual([]);
+  });
+
+  it('counts the student and the site, and says how many reviews are left today', async () => {
+    const out = await runAiRequest(context(), record(program()));
+    // Default caps: 15 per student, 100 for the site; one used.
+    expect(out).toMatchObject({ ok: true, left: 14 });
+    const subjects = (await t.db.select().from(aiUsage)).map((r) => r.subject).sort();
+    expect(subjects).toEqual(['global', 'user:ai-student']);
+    // The site's cap counts too, when it is the tighter one.
+    const site = context({ env: { ...env, AI_DAILY_CAP: '3' } });
+    expect(await runAiRequest(site, record(program(slug203)))).toMatchObject({ ok: true, left: 1 });
   });
 
   it('is off without a key, and the daily limit shows as limit', async () => {
@@ -254,18 +275,20 @@ describe('who is counted', () => {
         record(program()),
       ),
     ).toEqual({ ok: false, error: 'off' });
-    const tight = context({ env: { ...env, AI_IP_DAILY: '1' } });
-    expect(await runAiRequest(tight, record(program()))).toMatchObject({ ok: true });
-    // A different question (not saved yet) from the same IP is over the cap.
+    const tight = context({ env: { ...env, AI_USER_DAILY: '1' } });
+    expect(await runAiRequest(tight, record(program()))).toMatchObject({ ok: true, left: 0 });
+    // A different question (not saved yet) from the same student is over the cap.
     expect(await runAiRequest(tight, record(program(slug203)))).toEqual({
       ok: false,
       error: 'limit',
     });
+    // A saved answer still comes back: it costs nothing.
+    expect(await runAiRequest(tight, record(program()))).toMatchObject({ ok: true, left: 0 });
   });
 
   it('saved answers are served to the next reader without counting again', async () => {
     await runAiRequest(context(), record(program()));
-    await runAiRequest(context({ ip: '198.51.100.4' }), record(program()));
+    await runAiRequest(context({ userId: 'ai-student-2' }), record(program()));
     const global = (await t.db.select().from(aiUsage)).find((r) => r.subject === 'global');
     expect(global!.count).toBe(1);
   });
