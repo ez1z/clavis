@@ -23,6 +23,10 @@ export interface GenerateRequest {
   /** The facts, as the JSON text that is sent (and hashed for the saved answer). */
   facts: string;
   schema?: unknown;
+  /** The local fake's reply for this kind of request (default: the facts review). */
+  fake?: (facts: string) => unknown;
+  /** Longer texts (an essay) take longer to answer. */
+  timeoutMs?: number;
 }
 
 export type GenerateResult =
@@ -73,12 +77,12 @@ export async function generate(
   const body = requestBody(request);
   if (fakeMode(env)) {
     lastFake = body;
-    return { ok: true, text: JSON.stringify(fakeAnswer(request.facts)) };
+    return { ok: true, text: JSON.stringify((request.fake ?? fakeAnswer)(request.facts)) };
   }
   if (!env.GEMINI_API_KEY) return { ok: false, error: 'http' };
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), request.timeoutMs ?? TIMEOUT_MS);
   try {
     const response = await (deps.fetch ?? fetch)(`${ENDPOINT}/${modelOf(env)}:generateContent`, {
       method: 'POST',

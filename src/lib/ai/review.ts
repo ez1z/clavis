@@ -15,6 +15,7 @@ export interface ReviewEnv extends AiEnv {
   AI_DAILY_CAP?: string;
   AI_USER_DAILY?: string;
   AI_IP_DAILY?: string;
+  AI_ESSAY_DAILY?: string;
 }
 
 export type ReviewResult =
@@ -33,6 +34,8 @@ export interface ReviewRequest {
 
 export const DEFAULT_USER_DAILY = 15;
 export const DEFAULT_IP_DAILY = 5;
+/** Essay reviews per account per day: each one sends a whole essay. */
+export const DEFAULT_ESSAY_DAILY = 5;
 /** Below any free daily limit, so a missing var never opens the tap. */
 export const DEFAULT_DAILY_CAP = 100;
 
@@ -45,6 +48,7 @@ export function capsOf(env: ReviewEnv): Caps {
     global: cap(env.AI_DAILY_CAP, DEFAULT_DAILY_CAP),
     user: cap(env.AI_USER_DAILY, DEFAULT_USER_DAILY),
     ip: cap(env.AI_IP_DAILY, DEFAULT_IP_DAILY),
+    essay: cap(env.AI_ESSAY_DAILY, DEFAULT_ESSAY_DAILY),
   };
 }
 

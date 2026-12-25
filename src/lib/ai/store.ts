@@ -59,6 +59,8 @@ export async function save(
 
 export const GLOBAL_SUBJECT = 'global';
 export const userSubject = (userId: string) => `user:${userId}`;
+/** Essay reviews send a whole essay, so they have a smaller daily cap of their own. */
+export const essaySubject = (userId: string) => `essay:${userId}`;
 /**
  * Keyed with a server secret that never reaches D1: a plain hash of an IPv4
  * address and the day could be reversed by trying all 2^32 addresses.
@@ -79,12 +81,25 @@ export interface Caps {
   global: number;
   user: number;
   ip: number;
+  /** Essay reviews per account (`essay:<id>`); without it the user cap applies. */
+  essay?: number;
 }
 
-export type CapHit = 'global' | 'user' | 'ip';
+export type CapHit = 'global' | 'user' | 'ip' | 'essay';
 
 const capKind = (subject: string): CapHit =>
-  subject === GLOBAL_SUBJECT ? 'global' : subject.startsWith('user:') ? 'user' : 'ip';
+  subject === GLOBAL_SUBJECT
+    ? 'global'
+    : subject.startsWith('user:')
+      ? 'user'
+      : subject.startsWith('essay:')
+        ? 'essay'
+        : 'ip';
+
+const capFor = (caps: Caps, subject: string): number => {
+  const kind = capKind(subject);
+  return kind === 'essay' ? (caps.essay ?? caps.user) : caps[kind];
+};
 
 /**
  * Counts one real Gemini call against every subject, unless one is at its
@@ -105,7 +120,7 @@ export async function checkAndCount(
     .where(and(eq(aiUsage.day, day), inArray(aiUsage.subject, subjects)));
   const used = new Map(rows.map((r) => [r.subject, r.count]));
   for (const subject of subjects) {
-    if ((used.get(subject) ?? 0) >= caps[capKind(subject)]) {
+    if ((used.get(subject) ?? 0) >= capFor(caps, subject)) {
       return { ok: false, hit: capKind(subject) };
     }
   }
@@ -114,7 +129,7 @@ export async function checkAndCount(
   );
   const done: string[] = [];
   for (const subject of ordered) {
-    const cap = caps[capKind(subject)];
+    const cap = capFor(caps, subject);
     const counted = await db
       .insert(aiUsage)
       .values({ day, subject, count: 1 })
