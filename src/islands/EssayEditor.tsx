@@ -32,11 +32,14 @@ export default function EssayEditor(props: EssayEditorProps) {
   useEffect(() => {
     const box = document.getElementById(target);
     if (!(box instanceof HTMLTextAreaElement)) return undefined;
-    const start = box.value;
+    // The text as saved (what the server put in the box), not what may have been
+    // typed before this island woke up.
+    const start = box.defaultValue;
     const onInput = () => {
       setWords(countWords(box.value));
       setDirty(box.value !== start);
     };
+    onInput();
     // Any of the form's own buttons saves the text, so leaving through them is fine.
     let submitting = false;
     const onSubmit = () => {

@@ -168,8 +168,10 @@ const errorText =
               maxlength={MAX_ESSAY_BODY}
               spellcheck="true"
             >{essay.body}</textarea>
+            {/* client:load, not :visible: it listens to the box above, which the
+                student types in before scrolling down to the count. */}
             <EssayEditor
-              client:visible
+              client:load
               lang={lang}
               target="essay-body"
               words={essay.words}
