@@ -83,7 +83,11 @@ export const POST: APIRoute = async ({ request }) => {
       day: today(),
     });
     return outcome.ok
-      ? reply(back, { ok: true, body: { review: outcome.review }, to: `${page}#review` })
+      ? reply(back, {
+          ok: true,
+          body: { review: outcome.review, left: outcome.left },
+          to: `${page}#review`,
+        })
       : reply(back, {
           ok: false,
           error: outcome.error,

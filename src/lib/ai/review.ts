@@ -34,8 +34,8 @@ export interface ReviewRequest {
 
 export const DEFAULT_USER_DAILY = 15;
 export const DEFAULT_IP_DAILY = 5;
-/** Essay reviews per account per day: each one sends a whole essay. */
-export const DEFAULT_ESSAY_DAILY = 5;
+/** Essay reviews per account per day: each one sends a whole essay (Eziz, 2026-12-25: 3). */
+export const DEFAULT_ESSAY_DAILY = 3;
 /** Below any free daily limit, so a missing var never opens the tap. */
 export const DEFAULT_DAILY_CAP = 100;
 

@@ -38,8 +38,8 @@ import {
   type Facts,
 } from './facts.ts';
 import { PERSONAL_KINDS, type AiKind } from './prompts.ts';
-import { writeReview, type ReviewEnv } from './review.ts';
-import { ipSubject, userSubject } from './store.ts';
+import { capsOf, writeReview, type ReviewEnv } from './review.ts';
+import { GLOBAL_SUBJECT, remaining, userSubject } from './store.ts';
 
 export const REQUEST_KINDS = ['match_review', 'record', 'tracker_next'] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
@@ -65,7 +65,15 @@ export type AiRequest = z.infer<typeof aiRequestSchema>;
 
 export type AiError =
   'off' | 'limit' | 'rate' | 'failed' | 'invalid' | 'auth' | 'notFound' | 'answers';
-export type AiOutcome = { ok: true; answer: Answer; mode: AiKind } | { ok: false; error: AiError };
+export type AiOutcome =
+  | {
+      ok: true;
+      answer: Answer;
+      mode: AiKind;
+      /** New AI reviews the student can still ask for today (saved ones cost none). */
+      left: number;
+    }
+  | { ok: false; error: AiError };
 
 /** HTTP status for each error, shared by the endpoint and the page. */
 export const ERROR_STATUS: Record<AiError, number> = {
@@ -110,13 +118,6 @@ export async function usableAnswers(
   if (fromThisDevice) return fromThisDevice;
   const held = await ctx.serverAnswers();
   return held && isComplete(held) ? held : null;
-}
-
-/** Who is counted: the account, else a keyed hash of the IP and the day. */
-export async function subjectsFor(ctx: AiContext): Promise<string[] | null> {
-  if (ctx.userId) return [userSubject(ctx.userId)];
-  const secret = ctx.env.BETTER_AUTH_SECRET;
-  return secret ? [await ipSubject(ctx.ip, ctx.today, secret)] : null;
 }
 
 async function cityOf(
@@ -238,11 +239,31 @@ async function trackerNext(ctx: AiContext, req: AiRequest): Promise<Built> {
   };
 }
 
-/** Builds the facts for a request and writes the review. Rate limits are the caller's job. */
+/**
+ * How many new AI reviews this student can still ask for today: the room
+ * under their own cap and under the whole site's cap, whichever is smaller.
+ */
+export function reviewsLeft(
+  env: ReviewEnv,
+  db: Db,
+  userId: string,
+  today: string,
+  extra: string[] = [],
+): Promise<number> {
+  return remaining(db, [GLOBAL_SUBJECT, userSubject(userId), ...extra], capsOf(env), today);
+}
+
+/**
+ * Builds the facts for a request and writes the review. AI is for signed-in
+ * students only (Eziz, 2026-12-25): a visitor gets `auth` before any work, and
+ * the button sends them to sign in. Rate limits are the caller's job.
+ */
 export async function runAiRequest(ctx: AiContext, input: unknown): Promise<AiOutcome> {
   const parsed = aiRequestSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const req = parsed.data;
+  const userId = ctx.userId;
+  if (!userId) return { ok: false, error: 'auth' };
 
   const built =
     req.kind === 'match_review'
@@ -252,8 +273,7 @@ export async function runAiRequest(ctx: AiContext, input: unknown): Promise<AiOu
         : await trackerNext(ctx, req);
   if ('error' in built) return { ok: false, error: built.error };
 
-  const subjects = await subjectsFor(ctx);
-  if (!subjects) return { ok: false, error: 'failed' };
+  const subjects = [userSubject(userId)];
   const mode = built.facts.kind;
   const result = await writeReview(
     ctx.env,
@@ -267,9 +287,9 @@ export async function runAiRequest(ctx: AiContext, input: unknown): Promise<AiOu
     },
     { ...ctx.deps, day: ctx.today },
   );
-  return 'error' in result
-    ? { ok: false, error: result.error }
-    : { ok: true, answer: result.answer, mode };
+  if ('error' in result) return { ok: false, error: result.error };
+  const left = await reviewsLeft(ctx.env, ctx.db, userId, ctx.today);
+  return { ok: true, answer: result.answer, mode, left };
 }
 
 // ---------------------------------------------------------------------------

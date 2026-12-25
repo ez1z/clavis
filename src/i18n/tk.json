@@ -1406,5 +1406,10 @@
   "essays.countOfLimit": "Söz sany: {n} / {limit}",
   "essays.countOver": "Çäkden artyk",
   "essays.link": "Esseleriňiz",
-  "essays.linkBody": "Arza esseleriňizi şu ýerde ýazyň we grammatika hem mazmun boýunça AI synyny alyň."
+  "essays.linkBody": "Arza esseleriňizi şu ýerde ýazyň we grammatika hem mazmun boýunça AI synyny alyň.",
+  "ai.left": "Şu gün galan AI synlaryňyz: {n}",
+  "ai.signIn": "AI synlaryny ulanmak üçin hasabyňyza giriň.",
+  "essays.review.left": "Şu gün galan esse synlaryňyz: {n} / {max}",
+  "profile.ai.title": "Şu günki AI synlary",
+  "profile.ai.reset": "Sanaw her gün Aşgabat wagty bilen ýarygijede täzeden başlaýar. Şol bir sahypa ýa-da şol bir esse teksti barada gaýtadan soramak mugt."
 }

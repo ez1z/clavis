@@ -20,7 +20,9 @@ import {
   type EssayReview,
 } from './ai/essay.ts';
 import { aiEnabled } from './ai/gemini.ts';
-import type { ReviewEnv } from './ai/review.ts';
+import { capsOf, type ReviewEnv } from './ai/review.ts';
+import { essaySubject, GLOBAL_SUBJECT, remaining, userSubject } from './ai/store.ts';
+import { todayIn } from './dates.ts';
 
 export { countWords };
 
@@ -287,7 +289,26 @@ export async function reviewIsCurrent(env: ReviewEnv, essay: EssayView): Promise
 
 export type EssayReviewError = 'off' | 'limit' | 'failed' | 'notFound' | 'short';
 export type EssayReviewOutcome =
-  { ok: true; review: EssayReview; saved: boolean } | { ok: false; error: EssayReviewError };
+  | { ok: true; review: EssayReview; saved: boolean; left: number }
+  | { ok: false; error: EssayReviewError };
+
+/**
+ * How many new essay reviews the student can still ask for today: under the
+ * essay cap, their own AI cap and the whole site's cap, whichever is smallest.
+ */
+export function essayReviewsLeft(
+  env: ReviewEnv,
+  db: Db,
+  userId: string,
+  day: string,
+): Promise<number> {
+  return remaining(
+    db,
+    [GLOBAL_SUBJECT, userSubject(userId), essaySubject(userId)],
+    capsOf(env),
+    day,
+  );
+}
 
 export const ESSAY_REVIEW_STATUS: Record<EssayReviewError, number> = {
   off: 503,
@@ -329,5 +350,6 @@ export async function reviewEssay(
   if (!result.saved) {
     await setEssayReview(db, userId, id, { body: result.review, lang, key: result.key });
   }
-  return { ok: true, review: result.review, saved: result.saved };
+  const left = await essayReviewsLeft(env, db, userId, deps.day ?? todayIn());
+  return { ok: true, review: result.review, saved: result.saved, left };
 }

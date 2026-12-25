@@ -1406,5 +1406,10 @@
   "essays.countOfLimit": "Words: {n} of {limit}",
   "essays.countOver": "Over the limit",
   "essays.link": "Your essays",
-  "essays.linkBody": "Write your application essays here and get AI feedback on grammar and content."
+  "essays.linkBody": "Write your application essays here and get AI feedback on grammar and content.",
+  "ai.left": "AI reviews left for you today: {n}",
+  "ai.signIn": "Sign in to use AI reviews.",
+  "essays.review.left": "Essay feedback left for you today: {n} of {max}",
+  "profile.ai.title": "AI reviews today",
+  "profile.ai.reset": "The counts start again every day at midnight, Ashgabat time. Asking again about the same page or the same essay text is free."
 }

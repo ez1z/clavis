@@ -271,6 +271,8 @@ describe('AI review', () => {
     expect(result).toEqual({
       ok: true,
       saved: false,
+      // Default essay cap 3 a day; one used.
+      left: 2,
       review: {
         summary: 'Clear and personal.',
         strengths: ['A warm opening.'],

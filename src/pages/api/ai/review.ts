@@ -14,7 +14,7 @@ const MAX_BODY = 20_000;
 
 /**
  * `POST /api/ai/review` with `{ kind, lang, target?, answers? }` from the
- * AiReview island → `{ answer, mode }` or `{ error }` (`off`, `limit`, `rate`,
+ * AiReview island → `{ answer, mode, left }` or `{ error }` (`off`, `limit`, `rate`,
  * `failed`, `invalid`, `auth`, `notFound`, `answers`). JSON only: a cross-site
  * page cannot send it without a CORS preflight, which this endpoint never
  * allows. Never cached. The form version is the page `/[lang]/ai`.
@@ -37,7 +37,7 @@ export const POST: APIRoute = async ({ request }) => {
   const cookies = new Headers();
   const outcome = await handleAi(request, lang, body, cookies);
   const response = outcome.ok
-    ? json({ answer: outcome.answer, mode: outcome.mode })
+    ? json({ answer: outcome.answer, mode: outcome.mode, left: outcome.left })
     : json({ error: outcome.error }, ERROR_STATUS[outcome.error]);
   for (const cookie of cookies.getSetCookie()) response.headers.append('Set-Cookie', cookie);
   return response;

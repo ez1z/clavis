@@ -2,9 +2,8 @@
 /**
  * AI review without JavaScript: the form on a university, program, results or
  * tracker page posts here, and the answer is shown on its own page with a Back
- * link. The same server function as /api/ai/review. Signed-out students get
- * the plain summary of a record (their answers are only on the device); the
- * results review uses the flow's cookie answers. Never cached.
+ * link. The same server function as /api/ai/review. AI is for signed-in
+ * students only: a visitor is sent to sign in and back. Never cached.
  */
 import '../../styles/ai.css';
 import '../../styles/ai-answer.css';
@@ -45,7 +44,7 @@ const outcome = input
   ? await handleAi(Astro.request, lang, input, Astro.response.headers)
   : ({ ok: false, error: 'invalid' } as const);
 
-// The tracker needs an account: sign in, then come back to the item.
+// AI needs an account: sign in, then come back to the page.
 if (!outcome.ok && outcome.error === 'auth') {
   return Astro.redirect(signInPath(lang, { next: back }), 303);
 }
@@ -56,7 +55,9 @@ const notice = outcome.ok ? null : noticeFor(outcome.error);
 <AppShell lang={lang} title={t('ai.page.title')} noindex signedIn={hasSessionCookie(Astro.request)}>
   <div class="ai-page">
     <h1 class="page-title">{t('ai.page.title')}</h1>
-    {outcome.ok && <AiAnswer lang={lang} answer={outcome.answer} mode={outcome.mode} />}
+    {outcome.ok && (
+      <AiAnswer lang={lang} answer={outcome.answer} mode={outcome.mode} left={outcome.left} />
+    )}
     {notice === 'limit' && (
       <div class="ai-notice ai-notice--limit" role="status">
         <p class="ai-notice__title">{t('ai.limit.title')}</p>

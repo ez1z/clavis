@@ -14,8 +14,10 @@ interface Props {
   lang: Lang;
   answer: Answer;
   mode: AiKind;
+  /** New AI reviews the student can still ask for today. */
+  left?: number | undefined;
 }
-const { lang, answer, mode } = Astro.props;
+const { lang, answer, mode, left } = Astro.props;
 const t = getTranslations(lang);
 ---
 
@@ -56,4 +58,5 @@ const t = getTranslations(lang);
     </>
   )}
   <p class="ai-card__foot">{t('ai.footer')}</p>
+  {left !== undefined && <p class="ai-card__left">{t('ai.left', { n: left })}</p>}
 </section>

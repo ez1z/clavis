@@ -23,12 +23,25 @@ const enabled = aiEnabled(env as unknown as Parameters<typeof aiEnabled>[0]);
 // Only the strings the button needs: the props are serialized into the page. The
 // answer's words come on the first tap (/api/ai/strings).
 const tag = t('ai.tag');
+const signIn = t('ai.signIn');
 const strings: AiReviewProps['strings'] =
   variant === 'review'
-    ? { tag, button: t('ai.review.button'), title: t('ai.review.title'), hint: t('ai.review.hint') }
+    ? {
+        tag,
+        signIn,
+        button: t('ai.review.button'),
+        title: t('ai.review.title'),
+        hint: t('ai.review.hint'),
+      }
     : variant === 'next'
-      ? { tag, button: t('ai.next.button'), title: t('ai.next.title'), hint: t('ai.next.hint') }
-      : { tag, fitButton: t('ai.fit.button'), summaryButton: t('ai.summary.button') };
+      ? {
+          tag,
+          signIn,
+          button: t('ai.next.button'),
+          title: t('ai.next.title'),
+          hint: t('ai.next.hint'),
+        }
+      : { tag, signIn, fitButton: t('ai.fit.button'), summaryButton: t('ai.summary.button') };
 ---
 
 {enabled && (

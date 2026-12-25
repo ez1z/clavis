@@ -153,6 +153,29 @@ export async function checkAndCount(
   return { ok: true };
 }
 
+/**
+ * How many more real Gemini calls the subjects may make today: the smallest
+ * room left under any of their caps (the global cap included when it is in
+ * the list). Saved answers cost nothing, so this is what a student can still
+ * ask that is new. One read of the (day, subject) primary key.
+ */
+export async function remaining(
+  db: Db,
+  subjects: string[],
+  caps: Caps,
+  day: string,
+): Promise<number> {
+  const rows = await db
+    .select({ subject: aiUsage.subject, count: aiUsage.count })
+    .from(aiUsage)
+    .where(and(eq(aiUsage.day, day), inArray(aiUsage.subject, subjects)));
+  const used = new Map(rows.map((r) => [r.subject, r.count]));
+  return Math.max(
+    0,
+    Math.min(...subjects.map((subject) => capFor(caps, subject) - (used.get(subject) ?? 0))),
+  );
+}
+
 /** The daily cron: personal answers go after a week, the rest after a month, counts after two days. */
 export async function cleanupAi(db: Db, today: string) {
   const [personal, shared, usage] = await Promise.all([

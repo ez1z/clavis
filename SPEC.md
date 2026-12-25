@@ -224,11 +224,13 @@ Browsing never needs an account. Sign-in appears only when a student saves, trac
 
 **AI reviews**
 
-- One tap, no chat, no free text to the AI. Gemini API with a free key (`GEMINI_API_KEY`, Wrangler secret), called only from the server. Without a key the buttons don't show; `GEMINI_FAKE=1` gives canned answers on localhost for dev and tests.
+- One tap, no chat, no free text to the AI (the one exception is a student's own essay, below). Gemini API with a free key (`GEMINI_API_KEY`, Wrangler secret), called only from the server. Without a key the buttons don't show; `GEMINI_FAKE=1` gives canned answers on localhost for dev and tests.
+- Signed-in students only (2026-12): visitors see the buttons with a "Sign in to use AI reviews" note, and a tap sends them to sign in and back. Each answer shows how many new reviews are left today; My Clav › Profile shows the day's counts.
 - Three places: match results ("Write my review"); university and program pages ("Does this fit me?" with complete Find my match answers, otherwise "Summarize for me"); tracker item ("What should I do next?").
 - Facts only from our data, built in `src/lib/ai/facts.ts`; unknown stays "not confirmed". A number guard drops any line with a number that isn't in the facts. Never advice on reporting study years, no admission promises, no agents or outside services. Nothing personal (name, email, Telegram id) is sent.
 - The reply is JSON (summary, points, warnings, next), rendered as plain text, never HTML, and labelled "Written by AI from Clavis data".
-- Answers are saved in D1 by input hash (personal 7 days, summaries 30; no user id). Daily caps in D1 (`ai_usage`): global (`AI_DAILY_CAP`, below the model's free daily limit), per user (`AI_USER_DAILY`), per IP /64 (`AI_IP_DAILY`), plus the `AI_LIMITER` per-IP rate limit. Saved answers cost no quota.
+- Answers are saved in D1 by input hash (personal 7 days, summaries 30; no user id). Daily caps in D1 (`ai_usage`): global (`AI_DAILY_CAP`, below the model's free daily limit, shared by every AI feature), per user (`AI_USER_DAILY`), essay reviews per user (`AI_ESSAY_DAILY`, 3), plus the `AI_LIMITER` per-IP rate limit. Saved answers cost no quota.
+- Essays (My Clav › Essays, 2026-12): a student writes and saves application essays, optionally linked to a tracked item (`essays` table). "Save and get AI feedback" sends that essay's name, question, word limit, word count and text (nothing about the account) and returns a summary, what works, what to improve and grammar fixes; it never writes the essay. Fixes are kept only when their quoted words are in the essay; the number guard applies. The feedback is kept on the essay row and reused while the text is unchanged. Peer review with credits is an idea for later (issue #78).
 - Works with JavaScript off: the button is a form that posts to `/[lang]/ai`, which shows the card and a Back link.
 
 **Tracker**

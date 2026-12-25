@@ -15,10 +15,11 @@ import EssayEditor from '../../../../islands/EssayEditor';
 import MyLayout from '../../../../layouts/MyLayout.astro';
 import { ensureProfile } from '../../../../lib/account';
 import { aiEnabled } from '../../../../lib/ai/gemini';
-import type { ReviewEnv } from '../../../../lib/ai/review';
+import { capsOf, type ReviewEnv } from '../../../../lib/ai/review';
 import { getSignedIn } from '../../../../lib/auth/server';
 import { myPath, signInPath } from '../../../../lib/auth/urls';
 import {
+  essayReviewsLeft,
   essaysPath,
   getEssay,
   MAX_ESSAY_BODY,
@@ -28,7 +29,7 @@ import {
   MIN_REVIEW_WORDS,
   reviewIsCurrent,
 } from '../../../../lib/essays';
-import { getDb } from '../../../../lib/server';
+import { getDb, today } from '../../../../lib/server';
 import { listTracker } from '../../../../lib/tracker';
 
 export const prerender = false;
@@ -50,6 +51,8 @@ const tracked = essay ? await listTracker(db, signedIn.user.id, lang) : [];
 const aiEnv = env as unknown as ReviewEnv;
 const ai = aiEnabled(aiEnv);
 const current = essay ? await reviewIsCurrent(aiEnv, essay) : false;
+const left = essay && ai ? await essayReviewsLeft(aiEnv, db, signedIn.user.id, today()) : null;
+const essayCap = capsOf(aiEnv).essay ?? 0;
 const page = essay ? essaysPath(lang, essay.id) : essaysPath(lang);
 const error = Astro.url.searchParams.get('error');
 const saved = Astro.url.searchParams.get('saved') === '1' && !error;
@@ -196,6 +199,9 @@ const errorText =
           </div>
           {ai && (
             <div class="essay-ai-notes">
+              {left !== null && (
+                <p class="text-small">{t('essays.review.left', { n: left, max: essayCap })}</p>
+              )}
               <p class="muted-note">{t('essays.review.hint')}</p>
               <p class="muted-note">{t('essays.review.privacy')}</p>
             </div>
