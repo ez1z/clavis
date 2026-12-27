@@ -4,6 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import {
+  programCountQuery,
   programSearchQuery,
   translationsQuery,
   universitySearchQuery,
@@ -95,6 +96,47 @@ describe('query plans use indexes', () => {
       expect(await fullScans(universitySearchQuery(t.db, filters, TODAY))).toEqual([]);
     },
   );
+
+  /** Plan lines inside correlated subqueries: work SQLite repeats for every row. */
+  async function perRowWork(query: { toSQL(): { sql: string; params: unknown[] } }) {
+    const { sql, params } = query.toSQL();
+    const plan = await t.d1
+      .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+      .bind(...params)
+      .all<{ id: number; parent: number; detail: string }>();
+    const inside = new Set<number>();
+    for (const row of plan.results) {
+      if (row.detail.startsWith('CORRELATED') || inside.has(row.parent)) inside.add(row.id);
+    }
+    return plan.results.filter((row) => inside.has(row.id)).map((row) => row.detail);
+  }
+
+  test('the scholarship and foundation filters are worked out once, not per row', async () => {
+    const programs = await perRowWork(
+      programSearchQuery(t.db, parseProgramFilters(new URLSearchParams('scholarships=1')), TODAY),
+    );
+    expect(programs.filter((d) => /\bsch\b|\bsp\b|\bsu\b/.test(d))).toEqual([]);
+    for (const query of ['scholarships=1', 'foundation=1']) {
+      const unis = await perRowWork(
+        universitySearchQuery(t.db, parseUniversityFilters(new URLSearchParams(query)), TODAY),
+      );
+      expect(
+        unis.filter((d) => /\b(sch|sp|su|pre|bach|pw)\b/.test(d)),
+        query,
+      ).toEqual([]);
+    }
+  });
+
+  test('the live count has no ordering or path totals', async () => {
+    const query = programCountQuery(
+      t.db,
+      parseProgramFilters(new URLSearchParams('level=bachelor')),
+      TODAY,
+    );
+    expect(await fullScans(query)).toEqual([]);
+    expect(query.toSQL().sql).not.toContain('order by');
+    expect(await perRowWork(query)).toEqual([]);
+  });
 
   test.each(['q=economics', 'q=medicine&level=bachelor&sort=tuition', 'q=türk dili'])(
     'program text search ?%s uses the FTS index',

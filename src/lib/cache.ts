@@ -1,12 +1,19 @@
 /**
- * Page cache (SPEC.md "Caching"). Public server pages are kept in the Workers
- * Cache API under a key made of route, language, canonical query string and the
- * `data_version` number in KV. Every admin save bumps `data_version` (M7), so
- * all cached pages refresh on their next view with no purging. Account, share,
- * admin, Compare and form pages are never cached.
+ * Page cache (SPEC.md "Caching"). Public server pages are kept in a page store
+ * under a key made of route, language and canonical query string; each copy
+ * remembers the `data_version` number in KV, the build and the day it was made.
+ * Every admin save bumps `data_version` (M7), so all cached pages refresh on
+ * their next view with no purging. Account, share, admin, Compare and form pages
+ * are never cached.
+ *
+ * The store is this isolate's memory first, then KV. (The Workers Cache API does
+ * nothing on a workers.dev address, where the live site runs, so it is not used.)
+ * When a page fails to render (a 5xx, for example when D1 has no reads left), the
+ * last good copy is served instead, marked `stale`.
  */
 import { isLang, splitLangPath } from '../i18n/config.ts';
 import { parseCheckQuery, serializeCheckQuery } from './check-query.ts';
+import { todayIn } from './dates.ts';
 import {
   parseProgramFilters,
   parseScholarshipFilters,
@@ -18,11 +25,16 @@ import {
 
 export const DATA_VERSION_KEY = 'data_version';
 
-/** How long a cached copy may be served, in seconds, per page kind. */
+/**
+ * How long a cached copy may be served, in seconds, per page kind. Admin saves
+ * refresh every page at once (data_version) and a new day refreshes them too, so
+ * these only bound how late a change made outside the admin (the data job) shows.
+ * They are long enough to keep KV writes (1,000 a day on the free plan) low.
+ */
 export const TTL = {
-  home: 300,
-  search: 60,
-  detail: 600,
+  home: 1800,
+  search: 1800,
+  detail: 3600,
   discussions: 60,
 } as const;
 
@@ -30,6 +42,8 @@ export interface CachePolicy {
   ttl: number;
   /** The query string the page actually reads, in a fixed order; part of the key. */
   query: string;
+  /** Kept in this isolate's memory only, never written to KV (cheap pages that change often). */
+  memoryOnly?: boolean;
   /**
    * Shared only between signed-out visitors. A signed-in request is rendered
    * fresh and kept private: a thread shows that viewer's own buttons (Helped me
@@ -81,6 +95,9 @@ const TEST_PAGE = /^\/tests(?:\/[a-z]+)?$/;
 const BOARD = new RegExp(`^/discussions/(${SLUG})$`);
 const THREAD = new RegExp(`^/discussions/${SLUG}/[1-9][0-9]{0,9}$`);
 
+/** Boards and threads: a minute, signed-out visitors only, memory only. */
+const DISCUSSION = { ttl: TTL.discussions, anonymousOnly: true, memoryOnly: true } as const;
+
 /** `?page=N` of a list, kept only when it is a real page number above 1. */
 function pageQuery(params: URLSearchParams): string {
   const page = params.get('page') ?? '';
@@ -107,11 +124,11 @@ export function cachePolicy(url: URL): CachePolicy | null {
     };
   }
   // Discussions: a student who just posted sees it at once; visitors share a copy.
-  if (rest === '/discussions') return { ttl: TTL.discussions, query: '', anonymousOnly: true };
-  if (THREAD.test(rest)) return { ttl: TTL.discussions, query: '', anonymousOnly: true };
+  if (rest === '/discussions') return { ...DISCUSSION, query: '' };
+  if (THREAD.test(rest)) return { ...DISCUSSION, query: '' };
   const board = BOARD.exec(rest);
   if (board && board[1] !== 'ask') {
-    return { ttl: TTL.discussions, query: pageQuery(params), anonymousOnly: true };
+    return { ...DISCUSSION, query: pageQuery(params) };
   }
   // Check a university: the Ministry list changes only when a new copy is loaded.
   if (rest === '/check') {
@@ -123,7 +140,7 @@ export function cachePolicy(url: URL): CachePolicy | null {
   if (detail) {
     const tab = detail[1] === 'universities' ? universityTab(params) : 'programs';
     if (tab === 'discussion') {
-      return { ttl: TTL.discussions, query: 'tab=discussion', anonymousOnly: true };
+      return { ...DISCUSSION, query: 'tab=discussion' };
     }
     return { ttl: TTL.detail, query: tab === 'programs' ? '' : `tab=${tab}` };
   }
@@ -158,22 +175,22 @@ function countPolicy(params: URLSearchParams): CachePolicy | null {
   return { ttl: TTL.search, query: query.toString() };
 }
 
-/** The Cache API key: the site's own origin, so it stays inside this zone. */
 /** This build's id (astro.config.mjs); 'dev' outside a build. */
 export const BUILD_ID: string = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'dev';
 
+/** KV keys are at most 512 bytes; longer page keys are hashed. */
+const MAX_KEY_LENGTH = 400;
+
 /**
- * Cache key: the data version (bumped on publish) and the build (changes on deploy),
- * then the path and canonical query.
+ * Store key: the path and canonical query. The data version, build and day are
+ * kept with the copy instead, so an older copy can still stand in when a page fails.
  */
-export function cacheKey(
-  url: URL,
-  policy: CachePolicy,
-  dataVersion: number,
-  build: string = BUILD_ID,
-): string {
-  const query = policy.query ? `?${policy.query}` : '';
-  return `${url.origin}/__cache/${build}/v${dataVersion}${url.pathname}${query}`;
+export async function cacheKey(url: URL, policy: CachePolicy): Promise<string> {
+  const key = `page:${url.pathname}${policy.query ? `?${policy.query}` : ''}`;
+  if (key.length <= MAX_KEY_LENGTH) return key;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `page:#${hex}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -213,15 +230,156 @@ export function resetDataVersionMemo(): void {
 export const BROWSER_CACHE_CONTROL = 'no-cache';
 export const CACHE_STATUS_HEADER = 'X-Clavis-Cache';
 
+/** A cached page: its body and the facts that say whether it is still fresh. */
+export interface StoredPage {
+  body: string;
+  /** The response's own headers (Content-Type, Astro's CSP and so on), less per-response ones. */
+  headers: [string, string][];
+  version: number;
+  build: string;
+  /** The day (Asia/Ashgabat) it was rendered: "days left" and open deadlines change daily. */
+  day: string;
+  /** Epoch ms. */
+  storedAt: number;
+}
+
+/** Where pages are kept. Both methods may fail; callers treat a failure as a miss. */
+export interface PageStore {
+  get(key: string): Promise<StoredPage | null>;
+  put(key: string, page: StoredPage, options: { memoryOnly: boolean }): Promise<void>;
+}
+
 export interface CacheContext {
-  cache: Cache;
+  store: PageStore;
   kv: KVNamespace;
   waitUntil: (promise: Promise<unknown>) => void;
+  /** For tests. */
+  now?: () => number;
+  today?: () => string;
+}
+
+/** Old copies stay in KV this long, to stand in when a page fails to render. */
+export const STALE_KEEP_SECONDS = 3 * 24 * 3600;
+
+/** A small least-recently-used page store in this isolate's memory. */
+export function memoryStore(maxEntries = 300, maxBytes = 16 * 1024 * 1024): PageStore {
+  const pages = new Map<string, StoredPage>();
+  let bytes = 0;
+  const drop = (key: string) => {
+    const page = pages.get(key);
+    if (!page) return;
+    pages.delete(key);
+    bytes -= page.body.length;
+  };
+  return {
+    get(key) {
+      const page = pages.get(key);
+      if (!page) return Promise.resolve(null);
+      // Most recently used last.
+      pages.delete(key);
+      pages.set(key, page);
+      return Promise.resolve(page);
+    },
+    put(key, page) {
+      drop(key);
+      if (page.body.length > maxBytes / 4) return Promise.resolve();
+      pages.set(key, page);
+      bytes += page.body.length;
+      for (const oldest of pages.keys()) {
+        if (pages.size <= maxEntries && bytes <= maxBytes) break;
+        drop(oldest);
+      }
+      return Promise.resolve();
+    },
+  };
+}
+
+/** Metadata is capped at 1 KB, and Astro's CSP header alone can pass that, so headers go in the value. */
+interface KvPageMeta {
+  v: number;
+  b: string;
+  d: string;
+  t: number;
+}
+
+/** Pages in KV: headers and body as the JSON value; freshness facts in its metadata. */
+export function kvStore(kv: KVNamespace): PageStore {
+  return {
+    async get(key) {
+      const { value, metadata } = await kv.getWithMetadata<KvPageMeta>(key, 'text');
+      if (value === null || !metadata) return null;
+      const { h, b } = JSON.parse(value) as { h: [string, string][]; b: string };
+      return {
+        body: b,
+        headers: h,
+        version: metadata.v,
+        build: metadata.b,
+        day: metadata.d,
+        storedAt: metadata.t,
+      };
+    },
+    async put(key, page, { memoryOnly }) {
+      if (memoryOnly) return;
+      const metadata: KvPageMeta = {
+        v: page.version,
+        b: page.build,
+        d: page.day,
+        t: page.storedAt,
+      };
+      const value = JSON.stringify({ h: page.headers, b: page.body });
+      await kv.put(key, value, { metadata, expirationTtl: STALE_KEEP_SECONDS });
+    },
+  };
+}
+
+/** Memory first, then the next store; a hit further down is kept in memory too. */
+export function layeredStore(memory: PageStore, next: PageStore): PageStore {
+  return {
+    async get(key) {
+      const local = await memory.get(key);
+      if (local) return local;
+      const page = await next.get(key);
+      if (page) await memory.put(key, page, { memoryOnly: true });
+      return page;
+    },
+    async put(key, page, options) {
+      await memory.put(key, page, options);
+      await next.put(key, page, options);
+    },
+  };
+}
+
+/** One memory store per isolate, shared by every request it serves. */
+let isolateMemory: PageStore | null = null;
+export function isolateStore(kv: KVNamespace): PageStore {
+  isolateMemory ??= memoryStore();
+  return layeredStore(isolateMemory, kvStore(kv));
+}
+
+function isFresh(page: StoredPage, policy: CachePolicy, now: number, version: number, day: string) {
+  return (
+    page.version === version &&
+    page.build === BUILD_ID &&
+    page.day === day &&
+    now - page.storedAt >= 0 &&
+    now - page.storedAt < policy.ttl * 1000
+  );
+}
+
+async function safely<T>(work: () => Promise<T>, fallback: T, what: string): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    console.warn(`page cache: ${what} failed`, error);
+    return fallback;
+  }
 }
 
 /**
  * Serves `request` from the cache when it can, else renders it and stores a
- * copy. Only plain 200 HTML responses without cookies are stored.
+ * copy. Only plain 200 HTML, JSON and XML responses without cookies are stored.
+ * When the render fails (it throws or answers 5xx), a stored copy of any age is
+ * served instead, so the site stays readable while D1 is out of reads.
  */
 export async function withPageCache(
   request: Request,
@@ -239,18 +397,62 @@ export async function withPageCache(
     return policy ? markBypass(response) : response;
   }
 
-  const key = cacheKey(url, policy, await getDataVersion(ctx.kv));
-  const hit = await ctx.cache.match(key);
-  if (hit) return forBrowser(hit, 'hit');
+  const now = (ctx.now ?? Date.now)();
+  const day = (ctx.today ?? todayIn)();
+  const key = await cacheKey(url, policy);
+  const version = await safely(() => getDataVersion(ctx.kv), -1, 'reading data_version');
+  const stored = await safely(() => ctx.store.get(key), null, 'reading a page');
+  if (stored && isFresh(stored, policy, now, version, day)) return fromStore(stored, 'hit');
 
-  const response = await render();
-  if (!isStorable(response)) return markBypass(response);
+  let response: Response;
+  try {
+    response = await render();
+  } catch (error) {
+    if (!stored || stored.build !== BUILD_ID) throw error;
+    console.error('page render failed; serving the last good copy', url.pathname, error);
+    return fromStore(stored, 'stale');
+  }
+  // Only a copy from this build: an older one may point at script and style files that are gone.
+  if (response.status >= 500 && stored?.build === BUILD_ID) {
+    console.error('page answered', response.status, '; serving the last good copy', url.pathname);
+    return fromStore(stored, 'stale');
+  }
+  if (!isStorable(response) || version < 0) return markBypass(response);
 
-  const stored = new Response(response.clone().body, response);
-  stored.headers.set('Cache-Control', `public, max-age=${policy.ttl}`);
-  stored.headers.delete(CACHE_STATUS_HEADER);
-  ctx.waitUntil(ctx.cache.put(key, stored));
-  return forBrowser(response, 'miss');
+  const body = await response.text();
+  const page: StoredPage = {
+    body,
+    headers: keptHeaders(response.headers),
+    version,
+    build: BUILD_ID,
+    day,
+    storedAt: now,
+  };
+  ctx.waitUntil(
+    safely(
+      () => ctx.store.put(key, page, { memoryOnly: policy.memoryOnly === true }),
+      undefined,
+      'storing a page',
+    ),
+  );
+  return forBrowser(new Response(body, response), 'miss');
+}
+
+/** Set again for each response, so never stored with a copy. */
+const PER_RESPONSE_HEADERS = new Set([
+  'cache-control',
+  'content-length',
+  'date',
+  'set-cookie',
+  CACHE_STATUS_HEADER.toLowerCase(),
+]);
+
+function keptHeaders(headers: Headers): [string, string][] {
+  return [...headers].filter(([name]) => !PER_RESPONSE_HEADERS.has(name.toLowerCase()));
+}
+
+function fromStore(page: StoredPage, status: 'hit' | 'stale'): Response {
+  return forBrowser(new Response(page.body, { status: 200, headers: page.headers }), status);
 }
 
 function isStorable(response: Response): boolean {
@@ -264,7 +466,7 @@ function isStorable(response: Response): boolean {
   );
 }
 
-function forBrowser(response: Response, status: 'hit' | 'miss'): Response {
+function forBrowser(response: Response, status: 'hit' | 'miss' | 'stale'): Response {
   const out = new Response(response.body, response);
   out.headers.set('Cache-Control', BROWSER_CACHE_CONTROL);
   out.headers.set(CACHE_STATUS_HEADER, status);
@@ -288,4 +490,60 @@ function markBypass(response: Response): Response {
   out.headers.set(CACHE_STATUS_HEADER, 'bypass');
   if (!out.headers.has('Cache-Control')) out.headers.set('Cache-Control', BROWSER_CACHE_CONTROL);
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// A Cache API stand-in for data (match candidates)
+// ---------------------------------------------------------------------------
+
+interface MemoryEntry {
+  body: string;
+  headers: [string, string][];
+  expires: number;
+}
+
+/**
+ * Just `match` and `put` of the Workers Cache API, kept in this isolate's memory
+ * (the real Cache API does nothing on a workers.dev address). A copy is kept for
+ * its `Cache-Control: max-age`, at most `maxEntries` copies, oldest dropped first.
+ */
+export function memoryResponseCache(maxEntries = 100, now: () => number = Date.now): Cache {
+  const entries = new Map<string, MemoryEntry>();
+  const keyOf = (request: RequestInfo | URL) =>
+    typeof request === 'string' ? request : request instanceof URL ? request.href : request.url;
+  const cache = {
+    match(request: RequestInfo | URL) {
+      const key = keyOf(request);
+      const entry = entries.get(key);
+      if (!entry) return Promise.resolve(undefined);
+      if (entry.expires <= now()) {
+        entries.delete(key);
+        return Promise.resolve(undefined);
+      }
+      return Promise.resolve(new Response(entry.body, { headers: entry.headers }));
+    },
+    async put(request: RequestInfo | URL, response: Response) {
+      const maxAge = /max-age=(\d+)/.exec(response.headers.get('Cache-Control') ?? '');
+      if (!maxAge) return;
+      const key = keyOf(request);
+      entries.delete(key);
+      entries.set(key, {
+        body: await response.text(),
+        headers: [...response.headers],
+        expires: now() + Number(maxAge[1]) * 1000,
+      });
+      for (const oldest of entries.keys()) {
+        if (entries.size <= maxEntries) break;
+        entries.delete(oldest);
+      }
+    },
+  };
+  return cache as unknown as Cache;
+}
+
+let isolateResponses: Cache | null = null;
+/** One memory cache per isolate for data the pages share. */
+export function isolateResponseCache(): Cache {
+  isolateResponses ??= memoryResponseCache();
+  return isolateResponses;
 }

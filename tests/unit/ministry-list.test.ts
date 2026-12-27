@@ -121,4 +121,25 @@ describe('ministry list', () => {
       expect(scans, sql).toEqual([]);
     }
   });
+
+  test('a text search starts from the matching ids, not the whole list', async () => {
+    const { sql, params } = ministryRowsQuery(t.db, 'en', 1, {
+      q: 'demo',
+      country: null,
+      page: 1,
+    }).toSQL();
+    const plan = await t.d1
+      .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+      .bind(...params)
+      .all<{ detail: string }>();
+    const details = plan.results.map((r) => r.detail);
+    expect(
+      details.some((d) => /SEARCH \S*ministry_list_entries\S* USING INTEGER PRIMARY KEY/.test(d)),
+      details.join('\n'),
+    ).toBe(true);
+    expect(
+      details.some((d) => d.includes('(list_id=?)')),
+      details.join('\n'),
+    ).toBe(false);
+  });
 });
