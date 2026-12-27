@@ -107,6 +107,14 @@
             "user_id"
           ],
           "isUnique": false
+        },
+        "account_provider_account_idx": {
+          "name": "account_provider_account_idx",
+          "columns": [
+            "provider_id",
+            "account_id"
+          ],
+          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -1320,6 +1328,22 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'none'"
+        },
+        "notify_replies": {
+          "name": "notify_replies",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "notify_changes": {
+          "name": "notify_changes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {},
@@ -1690,6 +1714,52 @@
           "value": "\"reminder_log\".\"days_before\" in (30, 7, 1)"
         }
       }
+    },
+    "reminder_snoozes": {
+      "name": "reminder_snoozes",
+      "columns": {
+        "tracker_item_id": {
+          "name": "tracker_item_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "remind_on": {
+          "name": "remind_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "reminder_snoozes_remind_on_idx": {
+          "name": "reminder_snoozes_remind_on_idx",
+          "columns": [
+            "remind_on"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "reminder_snoozes_tracker_item_id_tracker_items_id_fk": {
+          "name": "reminder_snoozes_tracker_item_id_tracker_items_id_fk",
+          "tableFrom": "reminder_snoozes",
+          "tableTo": "tracker_items",
+          "columnsFrom": [
+            "tracker_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "replies": {
       "name": "replies",
