@@ -91,6 +91,8 @@ export function universityTab(params: URLSearchParams): UniversityTab {
 
 const SLUG = '[a-z0-9]+(?:-[a-z0-9]+)*';
 const DETAIL = new RegExp(`^/(universities|programs|colleges|scholarships)/${SLUG}$`);
+/** A record's Markdown view (lib/markdown.ts): every tab in one, so no query. */
+const MARKDOWN = new RegExp(`^/(universities|programs|scholarships)/${SLUG}\\.md$`);
 const TEST_PAGE = /^\/tests(?:\/[a-z]+)?$/;
 const BOARD = new RegExp(`^/discussions/(${SLUG})$`);
 const THREAD = new RegExp(`^/discussions/${SLUG}/[1-9][0-9]{0,9}$`);
@@ -110,7 +112,9 @@ function pageQuery(params: URLSearchParams): string {
  */
 export function cachePolicy(url: URL): CachePolicy | null {
   if (url.pathname === COUNT_PATH) return countPolicy(url.searchParams);
-  if (url.pathname === SITEMAP_PATH) return { ttl: TTL.detail, query: '' };
+  if (url.pathname === SITEMAP_PATH || url.pathname === LLMS_PATH) {
+    return { ttl: TTL.detail, query: '' };
+  }
   const { lang, rest } = splitLangPath(url.pathname);
   if (lang === null) return null;
   const params = url.searchParams;
@@ -136,6 +140,9 @@ export function cachePolicy(url: URL): CachePolicy | null {
   }
   // Where to take a test: sittings move with the date, so a detail page's time.
   if (TEST_PAGE.test(rest)) return { ttl: TTL.detail, query: '' };
+  // Read mostly by crawlers, often once each: memory only, so a crawl can't use up
+  // the day's KV writes (1,000 on the free plan) that the HTML pages need.
+  if (MARKDOWN.test(rest)) return { ttl: TTL.detail, query: '', memoryOnly: true };
   const detail = DETAIL.exec(rest);
   if (detail) {
     const tab = detail[1] === 'universities' ? universityTab(params) : 'programs';
@@ -149,6 +156,9 @@ export function cachePolicy(url: URL): CachePolicy | null {
 
 /** pages/sitemap.xml.ts: lists published records, so it follows data_version. */
 export const SITEMAP_PATH = '/sitemap.xml';
+
+/** pages/llms.txt.ts: the guide for AI assistants; lists published records too. */
+export const LLMS_PATH = '/llms.txt';
 
 /** Live result count for the filter sheet (pages/api/search/count.ts). */
 export const COUNT_PATH = '/api/search/count';
@@ -377,7 +387,7 @@ async function safely<T>(work: () => Promise<T>, fallback: T, what: string): Pro
 
 /**
  * Serves `request` from the cache when it can, else renders it and stores a
- * copy. Only plain 200 HTML, JSON and XML responses without cookies are stored.
+ * copy. Only plain 200 HTML, JSON, XML and Markdown responses without cookies are stored.
  * When the render fails (it throws or answers 5xx), a stored copy of any age is
  * served instead, so the site stays readable while D1 is out of reads.
  */
@@ -462,7 +472,8 @@ function isStorable(response: Response): boolean {
     !response.headers.has('Set-Cookie') &&
     (type.startsWith('text/html') ||
       type.startsWith('application/json') ||
-      type.startsWith('application/xml'))
+      type.startsWith('application/xml') ||
+      type.startsWith('text/markdown'))
   );
 }
 
