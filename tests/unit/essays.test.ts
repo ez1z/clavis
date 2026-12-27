@@ -1,14 +1,11 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion -- tests read rows they just wrote */
 /**
- * Essays and their AI review against a local D1 with the demo seed, with the
- * local Gemini fake (no key, no network) or a stubbed fetch.
+ * Essays against a local D1 with the demo seed.
  */
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getTranslations } from '../../src/i18n/index.ts';
 import { deleteAccount, ensureProfile } from '../../src/lib/account.ts';
-import { lastFakeRequest, resetFakeRequest } from '../../src/lib/ai/gemini.ts';
-import { aiUsage, essays, user } from '../../src/lib/db/schema.ts';
+import { essays, user } from '../../src/lib/db/schema.ts';
 import {
   countWords,
   createEssay,
@@ -18,10 +15,7 @@ import {
   listEssays,
   listItemEssays,
   MAX_ESSAYS,
-  MIN_REVIEW_WORDS,
   newEssaySchema,
-  reviewEssay,
-  reviewIsCurrent,
   saveEssay,
   type EssayFields,
 } from '../../src/lib/essays.ts';
@@ -31,17 +25,11 @@ import { createTestDb, type TestDb } from './db/test-db.ts';
 
 let t: TestDb;
 let n = 0;
-const DAY = '2026-12-25';
-const FAKE_ENV = { GEMINI_FAKE: '1', SITE_URL: 'http://localhost:4321' };
 
 beforeAll(async () => {
   t = await createTestDb();
 }, 60_000);
 afterAll(async () => t?.dispose());
-beforeEach(async () => {
-  await t.db.delete(aiUsage);
-  resetFakeRequest();
-});
 
 async function newUser(): Promise<string> {
   const id = `essay-user-${++n}`;
@@ -49,8 +37,6 @@ async function newUser(): Promise<string> {
   await ensureProfile(t.db, id, 'en');
   return id;
 }
-
-const words = (count: number, word = 'word') => Array.from({ length: count }, () => word).join(' ');
 
 function fields(over: Partial<EssayFields> = {}): EssayFields {
   return {
@@ -167,123 +153,5 @@ describe('essays', () => {
     const id = await newEssay(alice, { body: 'Mine.' });
     await deleteAccount(t.db, alice);
     expect(await t.db.select().from(essays).where(eq(essays.id, id))).toEqual([]);
-  });
-});
-
-describe('AI review', () => {
-  const body = `${words(MIN_REVIEW_WORDS)} and teh end.`;
-
-  it('needs AI on, the essay, and enough words', async () => {
-    const alice = await newUser();
-    const short = await newEssay(alice, { body: words(MIN_REVIEW_WORDS - 1) });
-    expect(await reviewEssay({}, t.db, alice, short, 'en', { day: DAY })).toEqual({
-      ok: false,
-      error: 'off',
-    });
-    expect(await reviewEssay(FAKE_ENV, t.db, alice, short, 'en', { day: DAY })).toEqual({
-      ok: false,
-      error: 'short',
-    });
-    const other = await newUser();
-    expect(await reviewEssay(FAKE_ENV, t.db, other, short, 'en', { day: DAY })).toEqual({
-      ok: false,
-      error: 'notFound',
-    });
-  });
-
-  it('keeps the review on the essay, and reuses it for the same text', async () => {
-    const alice = await newUser();
-    const id = await newEssay(alice, { body, wordLimit: 20, prompt: 'Why this field?' });
-
-    const first = await reviewEssay(FAKE_ENV, t.db, alice, id, 'en', { day: DAY });
-    expect(first).toMatchObject({ ok: true, saved: false });
-    if (!first.ok) throw new Error('review failed');
-    expect(first.review.grammar).toEqual([{ original: 'teh', suggestion: 'the', why: 'Spelling' }]);
-    // Clavis counts the words and the fake sees it is over the limit.
-    expect(first.review.improve[0]).toBe('You are over the word limit.');
-
-    // What Gemini was sent: the essay and its question, nothing about the account.
-    const sent = JSON.stringify(lastFakeRequest());
-    expect(sent).toContain('Why this field?');
-    expect(sent).toContain('teh end');
-    expect(sent).not.toContain(alice);
-    expect(sent).not.toContain('@mail.test');
-
-    const essay = (await getEssay(t.db, alice, id))!;
-    expect(essay.review).toEqual(first.review);
-    expect(essay.reviewLang).toBe('en');
-    expect(await reviewIsCurrent(FAKE_ENV, essay)).toBe(true);
-
-    resetFakeRequest();
-    const again = await reviewEssay(FAKE_ENV, t.db, alice, id, 'en', { day: DAY });
-    expect(again).toMatchObject({ ok: true, saved: true });
-    expect(lastFakeRequest()).toBeNull();
-
-    // Changing the text makes the saved review out of date; a new one is written.
-    await saveEssay(t.db, alice, id, fields({ body: `${body} More.`, wordLimit: 20 }));
-    expect(await reviewIsCurrent(FAKE_ENV, (await getEssay(t.db, alice, id))!)).toBe(false);
-    expect(await reviewEssay(FAKE_ENV, t.db, alice, id, 'ru', { day: DAY })).toMatchObject({
-      ok: true,
-      saved: false,
-      review: { summary: 'Это тестовый ответ.' },
-    });
-  });
-
-  it('counts each new review against the daily essay cap', async () => {
-    const alice = await newUser();
-    const id = await newEssay(alice, { body });
-    const env = { ...FAKE_ENV, AI_ESSAY_DAILY: '1' };
-    expect(await reviewEssay(env, t.db, alice, id, 'en', { day: DAY })).toMatchObject({ ok: true });
-    await saveEssay(t.db, alice, id, fields({ body: `${body} Changed.` }));
-    expect(await reviewEssay(env, t.db, alice, id, 'en', { day: DAY })).toEqual({
-      ok: false,
-      error: 'limit',
-    });
-    // The cap is per account and per day.
-    expect(await reviewEssay(env, t.db, alice, id, 'en', { day: '2026-12-26' })).toMatchObject({
-      ok: true,
-    });
-  });
-
-  it("drops Gemini's lines that don't hold up, and fails on a broken reply", async () => {
-    const alice = await newUser();
-    const id = await newEssay(alice, { body });
-    const reply = (text: unknown) =>
-      (async () =>
-        Response.json({
-          candidates: [{ content: { parts: [{ text: JSON.stringify(text) }] } }],
-        })) as unknown as typeof fetch;
-    const env = { GEMINI_API_KEY: 'test-key' };
-
-    const result = await reviewEssay(env, t.db, alice, id, 'en', {
-      day: DAY,
-      fetch: reply({
-        summary: 'Clear and personal.',
-        strengths: ['A warm opening.', 'You list 7 awards.'],
-        improve: ['Say more about your goals.', 'x'.repeat(1000)],
-        grammar: [
-          { original: 'teh', suggestion: 'the', why: 'Spelling.' },
-          { original: 'words that are not there', suggestion: 'x', why: 'Made up.' },
-          { original: 'word', suggestion: 'word', why: 'No change.' },
-        ],
-      }),
-    });
-    expect(result).toEqual({
-      ok: true,
-      saved: false,
-      // Default essay cap 3 a day; one used.
-      left: 2,
-      review: {
-        summary: 'Clear and personal.',
-        strengths: ['A warm opening.'],
-        improve: ['Say more about your goals.'],
-        grammar: [{ original: 'teh', suggestion: 'the', why: 'Spelling.' }],
-      },
-    });
-
-    await saveEssay(t.db, alice, id, fields({ body: `${body} Next.` }));
-    expect(
-      await reviewEssay(env, t.db, alice, id, 'en', { day: DAY, fetch: reply({ points: [] }) }),
-    ).toEqual({ ok: false, error: 'failed' });
   });
 });

@@ -11,6 +11,9 @@
  * 2. POST checks it on the server with the bot token (HMAC, under 24 hours
  *    old), signs in silently, and redirects into `/[lang]`.
  *
+ * A `startapp` deep link (`t.me/<bot>?startapp=u-12`) opens its page instead
+ * of Home (lib/bot/start-param.ts).
+ *
  * The language comes from Telegram the first time; after that the student's
  * Profile language is kept. Opened outside Telegram, the page says so and
  * links to the website. Never cached (middleware: private, no-store).
@@ -23,6 +26,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { ensureProfile, parsePendingAction } from '../lib/account';
 import { safeNextPath } from '../lib/auth/next';
 import { checkMiniApp, getAuth, redirectWithCookies, siteUrl } from '../lib/auth/server';
+import { decodeStartParam, startPath } from '../lib/bot/start-param';
 import { langFromTelegram } from '../lib/auth/telegram';
 import { INIT_DATA_MAX_LENGTH } from '../lib/auth/telegram-plugin';
 import { continuePath, signInPath } from '../lib/auth/urls';
@@ -82,7 +86,10 @@ if (Astro.request.method === 'POST') {
 
   const secure = siteUrl().startsWith('https://') ? '; Secure' : '';
   cookies.push(`${LANG_COOKIE}=${lang}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`);
-  const goTo = next || action ? continuePath(lang, { next, action }) : `/${lang}`;
+  // A `startapp` link (lib/bot/start-param.ts): signed by Telegram inside initData.
+  const target = decodeStartParam(new URLSearchParams(initData).get('start_param'));
+  const startPage = target ? await startPath(db, lang, target) : null;
+  const goTo = next || action ? continuePath(lang, { next, action }) : (startPage ?? `/${lang}`);
   return redirectWithCookies(goTo, cookies);
 }
 

@@ -224,13 +224,13 @@ Browsing never needs an account. Sign-in appears only when a student saves, trac
 
 **AI reviews**
 
-- One tap, no chat, no free text to the AI (the one exception is a student's own essay, below). Gemini API with a free key (`GEMINI_API_KEY`, Wrangler secret), called only from the server. Without a key the buttons don't show; `GEMINI_FAKE=1` gives canned answers on localhost for dev and tests.
+- One tap, no chat, no free text to the AI. Gemini API with a free key (`GEMINI_API_KEY`, Wrangler secret), called only from the server. Without a key the buttons don't show; `GEMINI_FAKE=1` gives canned answers on localhost for dev and tests.
 - Signed-in students only (2026-12): visitors see the buttons with a "Sign in to use AI reviews" note, and a tap sends them to sign in and back. Each answer shows how many new reviews are left today; My Clav › Profile shows the day's counts.
 - Three places: match results ("Write my review"); university and program pages ("Does this fit me?" with complete Find my match answers, otherwise "Summarize for me"); tracker item ("What should I do next?").
 - Facts only from our data, built in `src/lib/ai/facts.ts`; unknown stays "not confirmed". A number guard drops any line with a number that isn't in the facts. Never advice on reporting study years, no admission promises, no agents or outside services. Nothing personal (name, email, Telegram id) is sent.
 - The reply is JSON (summary, points, warnings, next), rendered as plain text, never HTML, and labelled "Written by AI from Clavis data".
-- Answers are saved in D1 by input hash (personal 7 days, summaries 30; no user id). Daily caps in D1 (`ai_usage`): global (`AI_DAILY_CAP`, below the model's free daily limit, shared by every AI feature), per user (`AI_USER_DAILY`), essay reviews per user (`AI_ESSAY_DAILY`, 3), plus the `AI_LIMITER` per-IP rate limit. Saved answers cost no quota.
-- Essays (My Clav › Essays, 2026-12): a student writes and saves application essays, optionally linked to a tracked item (`essays` table). "Save and get AI feedback" sends that essay's name, question, word limit, word count and text (nothing about the account) and returns a summary, what works, what to improve and grammar fixes; it never writes the essay. Fixes are kept only when their quoted words are in the essay; the number guard applies. The feedback is kept on the essay row and reused while the text is unchanged. Peer review with credits is an idea for later (issue #78).
+- Answers are saved in D1 by input hash (personal 7 days, summaries 30; no user id). Daily caps in D1 (`ai_usage`): global (`AI_DAILY_CAP`, below the model's free daily limit, shared by every AI feature), per user (`AI_USER_DAILY`), plus the `AI_LIMITER` per-IP rate limit. Saved answers cost no quota.
+- Essays (My Clav › Essays, 2026-12): a student writes and saves application essays, optionally linked to a tracked item (`essays` table). No essay text is sent to any AI (2026-12-28): the Gemini API terms bar personal information on the free tier and apps likely used by under-18s. AI feedback and peer review (issue #78) are ideas for later.
 - Works with JavaScript off: the button is a form that posts to `/[lang]/ai`, which shows the card and a Back link.
 
 **Tracker**
@@ -298,6 +298,13 @@ These rules apply to every milestone; a milestone isn't done if it breaks one.
 - Dates and numbers use `Intl` for the page language. Tuition shows the official currency when it isn't USD, then USD and TMT, using the rates and dates from `currency_rates` and `settings`. Tuition over $12,000 a year (the cap students from Turkmenistan face) carries a text flag; such programs are still listed.
 - Layouts must survive labels about 30% longer than English (Russian and Turkmen); no fixed-width buttons.
 - Each page sets `<html lang>` and `hreflang` alternates for the three languages.
+
+**Search engines and AI assistants** (since 2026-12)
+
+- Record pages carry a meta description built from their facts, Open Graph tags and schema.org JSON-LD at the end of the body (`CollegeOrUniversity`, `MonetaryGrant`, `BreadcrumbList`; Home has `Organization` and `WebSite`). Only confirmed facts go in; an unknown one is left out (`src/lib/seo.ts`). Program pages carry only `BreadcrumbList`: they are the heaviest page, and a program block took them past the first 14 KB round trip (Lighthouse first paint over 2 s); their facts are in the Markdown view.
+- University, program and scholarship pages also come as Markdown at the same address plus `.md`, with every tab in one view, the source, Last checked and a `Link: rel=canonical` header naming the HTML page (`src/lib/markdown.ts`).
+- `/llms.txt` explains how to read Clavis facts and links every published university and scholarship to its Markdown view (`src/lib/llms.ts`).
+- `robots.txt` names the main AI crawlers in the same group as `*`, and keeps filter-query URLs (`/search?`, `/scholarships?`, `/check?`) and forms out of crawls. The sitemap, `llms.txt` and Markdown views are cached like detail pages; Markdown views in memory only, so crawls don't use KV writes.
 
 **Accessibility**
 

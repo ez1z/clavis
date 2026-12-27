@@ -248,9 +248,8 @@ export function reviewsLeft(
   db: Db,
   userId: string,
   today: string,
-  extra: string[] = [],
 ): Promise<number> {
-  return remaining(db, [GLOBAL_SUBJECT, userSubject(userId), ...extra], capsOf(env), today);
+  return remaining(db, [GLOBAL_SUBJECT, userSubject(userId)], capsOf(env), today);
 }
 
 /**

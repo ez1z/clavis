@@ -455,7 +455,7 @@ describe('deadline reminders', () => {
     const id = await track(me, 'program', 101);
     await setDeadline(t.db, me, id, addDays(TODAY, 1));
 
-    const sent: { chatId: string; text: string }[] = [];
+    const sent: { chatId: string; text: string; urls: string[] }[] = [];
     let botDown = true;
     const runWithBot = (today: string) =>
       runReminders({
@@ -463,9 +463,12 @@ describe('deadline reminders', () => {
         mailer,
         siteUrl: 'https://clavis.test',
         today,
-        telegram: async (chatId, text) => {
+        telegram: async (chatId, text, options) => {
           if (botDown) throw new Error('Telegram sendMessage 502');
-          sent.push({ chatId, text });
+          const urls = (options?.buttons ?? [])
+            .flat()
+            .flatMap((b) => ('web_app' in b ? [b.web_app.url] : []));
+          sent.push({ chatId, text, urls });
         },
       });
 
@@ -476,7 +479,10 @@ describe('deadline reminders', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]?.chatId).toBe('4321');
     expect(sent[0]?.text).toContain('Остался 1 день');
-    expect(sent[0]?.text).toContain(`https://clavis.test/ru/my/tracker/${id}`);
+    // The page opens from a button, in the Mini App.
+    expect(sent[0]?.urls).toEqual([
+      `https://clavis.test/tg?next=${encodeURIComponent(`/ru/my/tracker/${id}`)}`,
+    ]);
     // Never by email: the address is a placeholder.
     expect(mails).toEqual([]);
   });

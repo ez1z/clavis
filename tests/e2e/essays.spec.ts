@@ -1,8 +1,7 @@
 /**
  * My Clav › Essays: start an essay for a tracked application, write and save
- * it, get AI feedback (the local Gemini fake), see it go out of date after an
- * edit, and delete the essay. Plain forms: the same steps work without
- * JavaScript, which the second test checks.
+ * it, and delete it. Nothing goes to an AI. Plain forms: saving also works
+ * without JavaScript, which the second test checks.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { ownIpPerTest, signInByEmail, uniqueEmail } from './account.ts';
@@ -25,7 +24,7 @@ async function startEssay(page: Page, title: string) {
 const body = (page: Page) =>
   page.getByRole('textbox', { name: msg('en', 'essays.field.body'), exact: true });
 
-test('write an essay for a tracked application and get AI feedback', async ({ page }, info) => {
+test('write an essay for a tracked application', async ({ page }, info) => {
   await signInByEmail(page, uniqueEmail(info, 'essays'));
   // My Clav links to the essays even before anything is tracked.
   await expect(
@@ -51,23 +50,11 @@ test('write an essay for a tracked application and get AI feedback', async ({ pa
   await expect(page.getByText(msg('en', 'essays.unsaved'))).toBeVisible();
   expect(await hasNoHorizontalOverflow(page)).toBe(true);
 
-  await page.getByRole('button', { name: msg('en', 'essays.review.button') }).click();
-  const feedback = page.locator('#review');
-  await expect(
-    feedback.getByRole('heading', { name: msg('en', 'essays.review.title') }),
-  ).toBeVisible();
-  await expect(feedback.getByText('This is a local test answer.')).toBeVisible();
-  await expect(feedback.getByText('You are over the word limit.')).toBeVisible();
-  await expect(feedback.locator('del', { hasText: 'teh' })).toBeVisible();
-  await expect(feedback.locator('ins', { hasText: 'the' })).toBeVisible();
-  await expect(feedback.getByText(msg('en', 'essays.review.stale'))).toHaveCount(0);
-  await expect(body(page)).toHaveValue(ESSAY);
-
-  // An edit after the feedback marks it out of date.
-  await body(page).fill(`${ESSAY} More words here.`);
   await page.getByRole('button', { name: msg('en', 'essays.save'), exact: true }).click();
   await expect(page.getByText(msg('en', 'essays.saved'))).toBeVisible();
-  await expect(page.getByText(msg('en', 'essays.review.stale'))).toBeVisible();
+  await expect(body(page)).toHaveValue(ESSAY);
+  // No AI feedback is offered on an essay.
+  await expect(page.getByRole('button', { name: /AI/ })).toHaveCount(0);
 
   // The tracked item lists the essay.
   await page.goto(itemUrl);
@@ -85,18 +72,14 @@ test('write an essay for a tracked application and get AI feedback', async ({ pa
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('save, ask for feedback on a short draft, then on a full one', async ({ page }, info) => {
+  test('start an essay and save it', async ({ page }, info) => {
     await signInByEmail(page, uniqueEmail(info, 'essays-nojs'));
     await startEssay(page, 'Short one');
     await body(page).fill('Too short.');
-    await page.getByRole('button', { name: msg('en', 'essays.review.button') }).click();
-    await expect(page.getByRole('alert')).toContainText('Write at least 25 words');
+    await page.getByRole('button', { name: msg('en', 'essays.save'), exact: true }).click();
+    await expect(page.getByText(msg('en', 'essays.saved'))).toBeVisible();
     await expect(body(page)).toHaveValue('Too short.');
     await expect(page.getByText('Words: 2')).toBeVisible();
-
-    await body(page).fill(ESSAY);
-    await page.getByRole('button', { name: msg('en', 'essays.review.button') }).click();
-    await expect(page.locator('#review').getByText('This is a local test answer.')).toBeVisible();
   });
 });
 

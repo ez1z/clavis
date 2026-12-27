@@ -4,7 +4,7 @@
  * audit log, the queues, and the upload checks.
  * Seed facts: university 1 and program 101 are published.
  */
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getTranslations } from '../../src/i18n/index.ts';
 import { ensureProfile } from '../../src/lib/account.ts';
@@ -13,14 +13,15 @@ import { isStale, lastCheckedOnSave, slugify, staleBefore } from '../../src/lib/
 import { isAdmin } from '../../src/lib/admin/roles.ts';
 import { checkImage, fitWithin, webpSize } from '../../src/lib/admin/images.ts';
 import {
-  closeMistake,
   decideBadge,
   decidePost,
+  decideRequest,
   grantTeamBadge,
-  openMistakes,
   pendingBadges,
   queueCounts,
   reportedPosts,
+  requestDecisionSchema,
+  requestQueue,
 } from '../../src/lib/admin/queues.ts';
 import { programsInCurrency, setRateStatements } from '../../src/lib/admin/currency-rates.ts';
 import { RECORD_TYPES } from '../../src/lib/admin/types/index.ts';
@@ -31,8 +32,9 @@ import {
 } from '../../src/lib/admin/competitiveness.ts';
 import { parseOtherTests } from '../../src/lib/admin/types/programs.ts';
 import {
-  mistakeReports,
+  auditLog,
   programs,
+  requests,
   threads,
   trackerItems,
   translations,
@@ -566,14 +568,53 @@ describe('match data in admin', () => {
 });
 
 describe('queues', () => {
-  it('resolves mistake reports', async () => {
-    await db.db
-      .insert(mistakeReports)
-      .values({ entityType: 'program', entityId: '101', message: 'Wrong fee' });
-    const open = await openMistakes(db.db, 'en');
-    expect(open[0]).toMatchObject({ message: 'Wrong fee', adminPath: '/admin/programs/101' });
-    expect(await closeMistake(db.db, ADMIN, open[0]?.id ?? 0, 'resolved')).toBe(true);
-    expect(await openMistakes(db.db, 'en')).toEqual([]);
+  it('lists open requests and records each decision in the audit log', async () => {
+    const sender = await newUser('requester');
+    const [row] = await db.db
+      .insert(requests)
+      .values({
+        userId: sender,
+        kind: 'data',
+        visibility: 'public',
+        entityType: 'program',
+        entityId: 101,
+        field: 'tuition',
+        title: 'Wrong fee',
+        proposedValue: '$4,200',
+        lang: 'en',
+      })
+      .returning({ id: requests.id });
+    const id = row?.id ?? 0;
+    const open = await requestQueue(db.db, t, 'en', { filter: 'open', kind: null });
+    expect(open.find((r) => r.id === id)).toMatchObject({
+      title: 'Wrong fee',
+      adminPath: '/admin/programs/101',
+      proposedValue: '$4,200',
+    });
+    const decision = requestDecisionSchema.parse({
+      id: String(id),
+      status: 'done',
+      hidden: '1',
+      adminNote: '  Fixed, thank you.  ',
+    });
+    expect(await decideRequest(db.db, ADMIN, decision)).toBe(true);
+    const [saved] = await db.db.select().from(requests).where(eq(requests.id, id));
+    expect(saved).toMatchObject({ status: 'done', hidden: true, adminNote: 'Fixed, thank you.' });
+    expect(
+      (await requestQueue(db.db, t, 'en', { filter: 'open', kind: null })).some((r) => r.id === id),
+    ).toBe(false);
+    expect(
+      (await requestQueue(db.db, t, 'en', { filter: 'done', kind: 'data' })).some(
+        (r) => r.id === id,
+      ),
+    ).toBe(true);
+    const audit = await db.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.entityType, 'request'), eq(auditLog.entityId, String(id))));
+    expect(audit).toHaveLength(1);
+    expect(audit[0]?.diff).toMatchObject({ status: ['new', 'done'] });
+    expect(await decideRequest(db.db, ADMIN, { ...decision, id: 999_999 })).toBe(false);
   });
 
   it('keeps a post an admin restored visible until three new reports', async () => {

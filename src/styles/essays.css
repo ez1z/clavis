@@ -1,5 +1,5 @@
-/* My Clav › Essays: the list, the forms, the word count and the AI feedback's
-   grammar fixes. Loaded by the essay pages only. */
+/* My Clav › Essays: the list, the forms and the word count.
+   Loaded by the essay pages only. */
 
 .essays-intro {
   max-width: 60ch;
@@ -106,52 +106,6 @@
 .essay-actions .button {
   flex-shrink: 0;
 }
-.essay-ai-notes {
-  display: grid;
-  gap: var(--space-1);
-}
-
-/* The grammar fixes in the AI feedback. */
-.essay-fixes {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.essay-fix {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  border-radius: var(--radius-chip);
-  background: var(--surface);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-  overflow-wrap: anywhere;
-}
-.essay-fix__line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.essay-fix__label {
-  min-width: 6rem;
-  color: var(--ink-muted);
-  font-weight: var(--weight-semibold);
-}
-.essay-fix__original {
-  color: var(--ink);
-}
-.essay-fix__suggestion {
-  color: var(--ink);
-  font-weight: var(--weight-semibold);
-  text-decoration: none;
-}
-.essay-fix__why {
-  color: var(--ink-muted);
-}
-
-.essay section[id],
-.essay-feedback {
+.essay section[id] {
   scroll-margin-top: var(--space-6);
 }

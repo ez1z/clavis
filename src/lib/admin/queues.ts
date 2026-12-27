@@ -1,45 +1,42 @@
 /**
- * The admin queues (SPEC): mistake reports, reported posts, and "Studies
+ * The admin queues (SPEC): requests (which replaced mistake reports), reported posts, and "Studies
  * here" badge requests. Every decision is written to the audit log in the
  * same batch.
  */
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import * as z from 'zod';
 import type { Lang, Translate } from '../../i18n/index.ts';
 import type { Db } from '../db/client.ts';
 import {
-  mistakeReports,
   pathwayColleges,
   profiles,
   programs,
   replies,
   reports,
+  requests,
   scholarships,
   threads,
   universities,
   user,
   userBadges,
 } from '../db/schema.ts';
-import type { EntityType } from '../db/values.ts';
-import { authorName } from '../discussions.ts';
+import {
+  REQUEST_STATUSES,
+  type EntityType,
+  type RequestField,
+  type RequestKind,
+  type RequestStatus,
+  type RequestVisibility,
+} from '../db/values.ts';
+import { authorName, cleanText } from '../discussions.ts';
+import { NOTE_MAX } from '../requests.ts';
 import { threadPath } from '../discussions-view.ts';
-import { auditInsert } from './audit.ts';
+import { auditInsert, diffOf } from './audit.ts';
 import { runBatch } from './record-type.ts';
 
 // ---------------------------------------------------------------------------
-// Mistake reports
+// Requests (they replaced the old mistake reports)
 // ---------------------------------------------------------------------------
-
-export interface MistakeView {
-  id: number;
-  entityType: EntityType;
-  entityId: string;
-  message: string;
-  createdAt: Date;
-  /** The record's English name, if it still exists. */
-  name: string | null;
-  adminPath: string | null;
-  publicPath: string | null;
-}
 
 const ADMIN_TYPE_OF: Partial<Record<EntityType, string>> = {
   university: 'universities',
@@ -76,32 +73,95 @@ const PUBLIC_PREFIX: Partial<Record<EntityType, string>> = {
   scholarship: 'scholarships',
 };
 
-export async function openMistakes(db: Db, lang: Lang): Promise<MistakeView[]> {
+export type RequestQueueFilter = 'open' | 'done' | 'declined' | 'all';
+
+export interface RequestQueueItem {
+  id: number;
+  kind: RequestKind;
+  visibility: RequestVisibility;
+  status: RequestStatus;
+  hidden: boolean;
+  title: string;
+  body: string;
+  field: RequestField | null;
+  proposedValue: string | null;
+  sourceUrl: string | null;
+  pagePath: string | null;
+  lang: Lang;
+  adminNote: string | null;
+  voteCount: number;
+  createdAt: Date;
+  /** "Nickname" or "Student 4821"; null for rows from the old mistake reports. */
+  author: string | null;
+  /** The record's English name, if it still exists. */
+  name: string | null;
+  adminPath: string | null;
+  publicPath: string | null;
+}
+
+const QUEUE_STATUSES: Record<RequestQueueFilter, RequestStatus[] | null> = {
+  open: ['new', 'in_progress'],
+  done: ['done'],
+  declined: ['declined'],
+  all: null,
+};
+
+/**
+ * Requests for the admin queue. Open ones oldest first (so nothing waits too
+ * long), closed ones newest first. Uses requests_status_idx.
+ */
+export async function requestQueue(
+  db: Db,
+  t: Translate,
+  lang: Lang,
+  options: { filter: RequestQueueFilter; kind: RequestKind | null },
+): Promise<RequestQueueItem[]> {
+  const statuses = QUEUE_STATUSES[options.filter];
+  const where = [
+    statuses ? inArray(requests.status, statuses) : undefined,
+    options.kind ? eq(requests.kind, options.kind) : undefined,
+  ].filter((c) => c !== undefined);
   const rows = await db
-    .select()
-    .from(mistakeReports)
-    .where(eq(mistakeReports.status, 'open'))
-    .orderBy(asc(mistakeReports.createdAt))
+    .select({
+      request: requests,
+      nickname: profiles.displayName,
+    })
+    .from(requests)
+    .leftJoin(profiles, eq(profiles.userId, requests.userId))
+    .where(where.length > 0 ? and(...where) : undefined)
+    .orderBy(options.filter === 'open' ? asc(requests.createdAt) : desc(requests.createdAt))
     .limit(200);
   const byType = new Map<EntityType, number[]>();
-  for (const r of rows) {
-    const n = Number(r.entityId);
-    if (Number.isInteger(n)) byType.set(r.entityType, [...(byType.get(r.entityType) ?? []), n]);
+  for (const { request: r } of rows) {
+    if (r.entityType && r.entityId !== null) {
+      byType.set(r.entityType, [...(byType.get(r.entityType) ?? []), r.entityId]);
+    }
   }
   const names = new Map<string, { name: string; slug: string; published: boolean }>();
   for (const [type, ids] of byType) {
     for (const [id, row] of await namesOf(db, type, ids)) names.set(`${type}:${id}`, row);
   }
-  return rows.map((r) => {
-    const found = names.get(`${r.entityType}:${r.entityId}`);
-    const adminType = ADMIN_TYPE_OF[r.entityType];
-    const prefix = PUBLIC_PREFIX[r.entityType];
+  return rows.map(({ request: r, nickname }) => {
+    const found = r.entityType ? names.get(`${r.entityType}:${r.entityId}`) : undefined;
+    const adminType = r.entityType ? ADMIN_TYPE_OF[r.entityType] : undefined;
+    const prefix = r.entityType ? PUBLIC_PREFIX[r.entityType] : undefined;
     return {
       id: r.id,
-      entityType: r.entityType,
-      entityId: r.entityId,
-      message: r.message,
+      kind: r.kind,
+      visibility: r.visibility,
+      status: r.status,
+      hidden: r.hidden,
+      title: r.title,
+      body: r.body,
+      field: r.field,
+      proposedValue: r.proposedValue,
+      sourceUrl: r.sourceUrl,
+      pagePath: r.pagePath,
+      lang: r.lang,
+      adminNote: r.adminNote,
+      voteCount: r.voteCount,
       createdAt: r.createdAt,
+      author: r.userId ? authorName(t, { id: r.userId, nickname: nickname ?? null }) : null,
       name: found?.name ?? null,
       adminPath: found && adminType ? `/admin/${adminType}/${r.entityId}` : null,
       publicPath: found?.published && prefix ? `/${lang}/${prefix}/${found.slug}` : null,
@@ -109,24 +169,57 @@ export async function openMistakes(db: Db, lang: Lang): Promise<MistakeView[]> {
   });
 }
 
-export async function closeMistake(
+export const requestDecisionSchema = z.object({
+  id: z.coerce.number().int().positive().max(2_147_483_647),
+  status: z.enum(REQUEST_STATUSES),
+  hidden: z
+    .union([z.literal('1'), z.literal('0'), z.boolean()])
+    .optional()
+    .transform((v) => v === true || v === '1'),
+  adminNote: z
+    .string()
+    .max(NOTE_MAX * 2)
+    .optional()
+    .transform((s) => cleanText(s ?? ''))
+    .pipe(z.string().max(NOTE_MAX))
+    .transform((s) => (s.length > 0 ? s : null)),
+});
+export type RequestDecision = z.output<typeof requestDecisionSchema>;
+
+/** Status, answer and board visibility of one request, with an audit row. */
+export async function decideRequest(
   db: Db,
   adminId: string,
-  id: number,
-  status: 'resolved' | 'dismissed',
+  decision: RequestDecision,
+  now: Date = new Date(),
 ): Promise<boolean> {
-  const [row] = await db
-    .select({ id: mistakeReports.id })
-    .from(mistakeReports)
-    .where(eq(mistakeReports.id, id));
-  if (!row) return false;
+  const [before] = await db
+    .select({
+      status: requests.status,
+      hidden: requests.hidden,
+      adminNote: requests.adminNote,
+    })
+    .from(requests)
+    .where(eq(requests.id, decision.id));
+  if (!before) return false;
+  const after = {
+    status: decision.status,
+    hidden: decision.hidden,
+    adminNote: decision.adminNote,
+  };
+  const diff = diffOf(before, after);
+  if (Object.keys(diff).length === 0) return true;
   await runBatch(db, [
-    db.update(mistakeReports).set({ status }).where(eq(mistakeReports.id, id)),
+    db
+      .update(requests)
+      .set({ ...after, updatedAt: now })
+      .where(eq(requests.id, decision.id)),
     auditInsert(db, {
       adminId,
-      action: status === 'resolved' ? 'resolve' : 'dismiss',
-      entityType: 'mistake_report',
-      entityId: id,
+      action: 'update',
+      entityType: 'request',
+      entityId: decision.id,
+      diff,
     }),
   ]);
   return true;
@@ -439,11 +532,11 @@ export async function grantTeamBadge(
 
 /** Counts for the overview page. */
 export async function queueCounts(db: Db) {
-  const [mistakes, posts, badges] = await Promise.all([
+  const [newRequests, posts, badges] = await Promise.all([
     db
       .select({ n: sql<number>`count(*)` })
-      .from(mistakeReports)
-      .where(eq(mistakeReports.status, 'open')),
+      .from(requests)
+      .where(eq(requests.status, 'new')),
     db
       .select({
         n: sql<number>`count(distinct ${reports.targetType} || ':' || ${reports.targetId})`,
@@ -456,7 +549,7 @@ export async function queueCounts(db: Db) {
       .where(isNull(userBadges.verifiedAt)),
   ]);
   return {
-    mistakes: Number(mistakes[0]?.n ?? 0),
+    requests: Number(newRequests[0]?.n ?? 0),
     posts: Number(posts[0]?.n ?? 0),
     badges: Number(badges[0]?.n ?? 0),
   };

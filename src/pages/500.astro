@@ -24,6 +24,10 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
     <EmptyState
       title={t('serverError.body')}
       action={{ href: `/${lang}`, label: t('serverError.home') }}
+      secondary={{
+        href: `/${lang}/request?${new URLSearchParams({ kind: 'broken', page: Astro.url.pathname })}`,
+        label: t('requests.cta.broken'),
+      }}
     />
   </div>
 </AppShell>

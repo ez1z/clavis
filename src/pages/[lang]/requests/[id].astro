@@ -1,0 +1,203 @@
+---
+/**
+ * One request: what was asked, about which record or page, the suggested value
+ * and source, the team's status and answer, and votes when public. Private
+ * requests are seen by their sender and admins only (others get a 404).
+ * Never cached; kept out of search engines.
+ */
+import '../../../styles/controls.css';
+import Breadcrumb from '../../../components/Breadcrumb.astro';
+import NotFound from '../../../components/NotFound.astro';
+import PostBody from '../../../components/PostBody.astro';
+import RequestVote from '../../../components/RequestVote.astro';
+import Text from '../../../components/Text.astro';
+import { getTranslations, isLang, type MessageKey } from '../../../i18n';
+import AppShell from '../../../layouts/AppShell.astro';
+import { isAdmin } from '../../../lib/admin/roles';
+import { getSignedIn } from '../../../lib/auth/server';
+import { authorName } from '../../../lib/discussions';
+import { postDate, postIsoDate } from '../../../lib/discussions-view';
+import { getRequest } from '../../../lib/requests';
+import { requestError, statusBadgeClass } from '../../../lib/requests-view';
+import { getDb } from '../../../lib/server';
+
+export const prerender = false;
+
+const { lang, id: idParam } = Astro.params;
+if (!isLang(lang)) return new Response(null, { status: 404 });
+const t = getTranslations(lang);
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const signedIn = await getSignedIn(Astro.request.headers, Astro.response.headers);
+const id = Number(idParam);
+const viewer = signedIn ? { id: signedIn.user.id, admin: isAdmin(signedIn) } : null;
+const request =
+  Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647
+    ? await getRequest(getDb(), lang, id, viewer)
+    : null;
+if (!request) Astro.response.status = 404;
+const params = Astro.url.searchParams;
+const sent = params.get('sent') === '1';
+const error = requestError(t, params.get('error'));
+const here = Astro.url.pathname;
+---
+
+{!request ? (
+  <NotFound lang={lang} />
+) : (
+  <AppShell lang={lang} title={`${request.title} – Clavis`} noindex signedIn={Boolean(signedIn)}>
+    <Breadcrumb
+      lang={lang}
+      items={[{ href: `/${lang}/requests`, label: t('requests.title') }]}
+      current={request.title}
+    />
+    <article class="card request">
+      {sent && (
+        <p class="notice notice-success" role="status">
+          {t(request.visibility === 'public' ? 'requests.sent.public' : 'requests.sent.private')}
+        </p>
+      )}
+      {error && (
+        <p class="notice" role="alert">
+          {error}
+        </p>
+      )}
+      <div class="tags">
+        <span class="badge badge-plain">{t(`requests.kind.${request.kind}` as MessageKey)}</span>
+        <span class={statusBadgeClass(request.status)}>
+          {t(`requests.status.${request.status}` as MessageKey)}
+        </span>
+        <span class="muted-note">
+          {t(`requests.visibility.${request.visibility}` as MessageKey)}
+          {request.hidden && ` · ${t('requests.hidden')}`}
+        </span>
+      </div>
+      <h1 class="page-title title">{request.title}</h1>
+      <p class="muted-note">
+        {request.author && !request.mine && <>{authorName(t, request.author)} · </>}
+        {request.mine && <>{t('requests.byYou')} · </>}
+        <time datetime={postIsoDate(request.createdAt)}>{postDate(lang, request.createdAt)}</time>
+      </p>
+
+      {(request.target ||
+        request.field ||
+        request.proposedValue ||
+        request.sourceUrl ||
+        request.pagePath) && (
+        <dl class="facts">
+          {request.target && (
+            <div>
+              <dt>{t('requests.about')}</dt>
+              <dd>
+                <a href={`/${lang}${request.target.path}`}>
+                  <Text value={request.target.name} lang={lang} />
+                </a>
+              </dd>
+            </div>
+          )}
+          {request.field && (
+            <div>
+              <dt>{t('requests.form.field')}</dt>
+              <dd>{t(`requests.field.${request.field}` as MessageKey)}</dd>
+            </div>
+          )}
+          {request.proposedValue && (
+            <div>
+              <dt>{t('requests.form.value')}</dt>
+              <dd lang={request.lang}>{request.proposedValue}</dd>
+            </div>
+          )}
+          {request.sourceUrl && (
+            <div>
+              <dt>{t('requests.form.source')}</dt>
+              <dd>
+                <a href={request.sourceUrl} rel="nofollow ugc noopener noreferrer" target="_blank">
+                  {request.sourceUrl}
+                </a>
+              </dd>
+            </div>
+          )}
+          {request.pagePath && (
+            <div>
+              <dt>{t('requests.form.page')}</dt>
+              <dd>
+                <a href={request.pagePath} rel="nofollow">
+                  {request.pagePath}
+                </a>
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
+
+      {request.body && <PostBody body={request.body} lang={request.lang} />}
+
+      {request.adminNote && (
+        <section class="answer" aria-labelledby="answer-title">
+          <h2 id="answer-title" class="text-title">
+            {t('requests.answer')}
+          </h2>
+          <PostBody body={request.adminNote} />
+        </section>
+      )}
+
+      {request.visibility === 'public' && !request.hidden && (
+        <RequestVote
+          lang={lang}
+          requestId={request.id}
+          count={request.voteCount}
+          voted={request.voted}
+          canVote={request.canVote}
+          back={here}
+          title={request.title}
+        />
+      )}
+    </article>
+  </AppShell>
+)}
+
+<style>
+  .request {
+    display: grid;
+    gap: var(--space-3);
+    max-width: 48rem;
+  }
+  .request > p {
+    margin: 0;
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .title {
+    overflow-wrap: anywhere;
+  }
+  .facts {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .facts div {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .facts dt {
+    font-weight: var(--weight-semibold);
+  }
+  .facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .answer {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-inline-start: 3px solid var(--brand);
+    border-radius: var(--radius-chip);
+    background: var(--brand-soft);
+  }
+  .answer h2 {
+    margin: 0;
+  }
+</style>

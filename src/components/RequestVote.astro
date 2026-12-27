@@ -1,0 +1,59 @@
+---
+/**
+ * "I want this too" on a public request, with its count. A plain form to
+ * /api/requests/vote (works without JavaScript); signed out it goes to sign-in
+ * first. The sender's own request shows the count only.
+ */
+import { getTranslations, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+  requestId: number;
+  count: number;
+  voted: boolean;
+  canVote: boolean;
+  /** Where the form comes back to. */
+  back: string;
+  title: string;
+}
+const { lang, requestId, count, voted, canVote, back, title } = Astro.props;
+const t = getTranslations(lang);
+const countText = t('requests.votes', { n: count });
+---
+
+{canVote ? (
+  <form method="post" action="/api/requests/vote" class="vote">
+    <input type="hidden" name="lang" value={lang} />
+    <input type="hidden" name="back" value={back} />
+    <input type="hidden" name="requestId" value={String(requestId)} />
+    <input type="hidden" name="on" value={voted ? '0' : '1'} />
+    <button
+      type="submit"
+      class:list={['button', voted ? 'button-secondary' : 'button-quiet', 'vote-button']}
+      aria-pressed={voted ? 'true' : 'false'}
+      aria-label={t(voted ? 'requests.unvoteLabel' : 'requests.voteLabel', { title })}
+    >
+      <span aria-hidden="true">▲</span>
+      <span>{voted ? t('requests.voted') : t('requests.vote')}</span>
+      <span class="count">{count}</span>
+    </button>
+  </form>
+) : (
+  <p class="muted-note vote-count">{countText}</p>
+)}
+
+<style>
+  .vote {
+    margin: 0;
+  }
+  .vote-button {
+    flex-shrink: 0;
+    gap: var(--space-2);
+  }
+  .count {
+    font-variant-numeric: tabular-nums;
+  }
+  .vote-count {
+    margin: 0;
+  }
+</style>

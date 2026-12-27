@@ -337,23 +337,19 @@ test.describe('With JavaScript off', () => {
     await expect(box.getByRole('link', { name: msg('en', 'common.source') })).toHaveCount(2);
   });
 
-  test('Report a mistake validates and thanks', async ({ page }) => {
+  test('Report a mistake opens a request about the record, after sign-in', async ({ page }) => {
     await page.goto('/en/programs/demo-u1-business-administration');
     await page.getByRole('link', { name: msg('en', 'common.reportMistake') }).click();
-    await expect(page).toHaveURL(/\/en\/report\?type=program&id=101/);
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
-
-    const field = page.getByLabel(msg('en', 'report.message'));
-    await field.fill('Too short');
-    await page.getByRole('button', { name: msg('en', 'report.submit') }).click();
-    await expect(page.getByRole('alert')).toHaveText(msg('en', 'report.error.short'));
-    await expect(field).toHaveValue('Too short');
-
-    await field.fill('The tuition on the official page is different from the one shown here.');
-    await page.getByRole('button', { name: msg('en', 'report.submit') }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      msg('en', 'report.thanks.title'),
+    // Requests need an account (2026-12-27): signed out, sign-in comes first.
+    await expect(page).toHaveURL(/\/en\/sign-in\?/);
+    expect(new URL(page.url()).searchParams.get('next')).toBe(
+      '/en/request?kind=data&type=program&id=101',
     );
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    // The old address still leads to the same form.
+    const old = await page.request.get('/en/report?type=program&id=101', { maxRedirects: 0 });
+    expect(old.status()).toBe(301);
+    expect(old.headers()['location']).toBe('/en/request?kind=data&type=program&id=101');
   });
 
   test('an unpublished or unknown record is a 404', async ({ page }) => {
@@ -364,14 +360,16 @@ test.describe('With JavaScript off', () => {
 });
 
 test.describe('Caching and budgets', () => {
-  test('data pages are cached by data version; compare and report are not', async ({ request }) => {
+  test('data pages are cached by data version; compare and requests are not', async ({
+    request,
+  }) => {
     const first = await request.get('/en/scholarships?coverage=partial');
     expect(['hit', 'miss']).toContain(first.headers()['x-clavis-cache']);
     expect(first.headers()['cache-control']).toBe('no-cache');
     const second = await request.get('/en/scholarships?coverage=partial&utm_source=x');
     expect(second.headers()['x-clavis-cache']).toBe('hit');
 
-    for (const path of ['/en/compare?ids=101', '/en/report?type=program&id=101']) {
+    for (const path of ['/en/compare?ids=101', '/en/requests', '/en/requests/1']) {
       const response = await request.get(path);
       expect(response.headers()['x-clavis-cache']).toBeUndefined();
     }

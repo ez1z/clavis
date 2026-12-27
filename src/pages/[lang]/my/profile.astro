@@ -1,6 +1,6 @@
 ---
 /**
- * My Clav › Profile: nickname, language, theme, reminder channel, sign-in
+ * My Clav › Profile: nickname, language, theme, reminder channel, Telegram alerts, sign-in
  * methods (link Telegram / Google, add an email), sign out, delete account.
  * Plain forms that post back here (Post/Redirect/Get), so all of it works
  * without JavaScript.
@@ -39,8 +39,7 @@ import { BADGE_NOTE_MAX, listMyBadges, universityChoices } from '../../../lib/di
 import { discussionError } from '../../../lib/discussions-view';
 import { aiEnabled } from '../../../lib/ai/gemini';
 import { reviewsLeft } from '../../../lib/ai/request';
-import { capsOf, type ReviewEnv } from '../../../lib/ai/review';
-import { essayReviewsLeft } from '../../../lib/essays';
+import type { ReviewEnv } from '../../../lib/ai/review';
 import { getDb, today } from '../../../lib/server';
 
 export const prerender = false;
@@ -81,6 +80,9 @@ if (Astro.request.method === 'POST') {
       displayName: field('displayName') ?? null,
       preferredLang: field('preferredLang'),
       reminderChannel: field('reminderChannel'),
+      // Checkboxes: absent means off. Without Telegram there is nowhere to send them.
+      notifyReplies: methods.has('telegram') ? form.has('notifyReplies') : false,
+      notifyChanges: methods.has('telegram') ? form.has('notifyChanges') : false,
     });
     if (parsed.success) {
       const patch = parsed.data;
@@ -144,14 +146,8 @@ const [profile, badges, universityOptions] = await Promise.all([
   universityChoices(db, lang),
 ]);
 const aiEnv = env as unknown as ReviewEnv;
-// One read of today's counts each; only when AI is on.
-const aiLeft = aiEnabled(aiEnv)
-  ? await Promise.all([
-      reviewsLeft(aiEnv, db, userId, today()),
-      essayReviewsLeft(aiEnv, db, userId, today()),
-    ])
-  : null;
-const essayCap = capsOf(aiEnv).essay ?? 0;
+// One read of today's counts; only when AI is on.
+const aiLeft = aiEnabled(aiEnv) ? await reviewsLeft(aiEnv, db, userId, today()) : null;
 const badgeRequested = Astro.url.searchParams.get('badge') === 'requested';
 // A failed "Link Google" comes back as ?link=google&error=<Better Auth code>.
 const googleLinkFailed = Astro.url.searchParams.get('link') === 'google';
@@ -276,19 +272,45 @@ const email = isPlaceholderEmail(signedIn.user.email) ? null : signedIn.user.ema
         })}
       </fieldset>
 
+      <fieldset class="field" aria-describedby="profile-notify-hint">
+        <legend>{t('profile.notify')}</legend>
+        <p id="profile-notify-hint" class="muted-note">
+          {methods.has('telegram')
+            ? t('profile.notify.hint', { bot: bot ?? 'myclavisbot' })
+            : t('profile.reminder.needsTelegram')}
+        </p>
+        <label class="choice">
+          <input
+            type="checkbox"
+            name="notifyReplies"
+            checked={profile.notifyReplies}
+            disabled={!methods.has('telegram')}
+          />
+          {t('profile.notify.replies')}
+        </label>
+        <label class="choice">
+          <input
+            type="checkbox"
+            name="notifyChanges"
+            checked={profile.notifyChanges}
+            disabled={!methods.has('telegram')}
+          />
+          {t('profile.notify.changes')}
+        </label>
+      </fieldset>
+
       <button type="submit" class="button submit">
         {t('profile.save')}
       </button>
     </form>
   </section>
 
-  {aiLeft && (
+  {aiLeft !== null && (
     <section class="card section" aria-labelledby="ai-title">
       <h2 id="ai-title" class="text-title">
         {t('profile.ai.title')}
       </h2>
-      <p>{t('ai.left', { n: aiLeft[0] })}</p>
-      <p>{t('essays.review.left', { n: aiLeft[1], max: essayCap })}</p>
+      <p>{t('ai.left', { n: aiLeft })}</p>
       <p class="muted-note">{t('profile.ai.reset')}</p>
     </section>
   )}
