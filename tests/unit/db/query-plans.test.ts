@@ -34,6 +34,7 @@ import {
   testDatesQuery,
   testPlacesQuery,
 } from '../../../src/lib/test-centres.ts';
+import { boardQuery, mineQuery } from '../../../src/lib/requests.ts';
 import { createTestDb, TODAY, type TestDb } from './test-db.ts';
 
 let t: TestDb;
@@ -246,5 +247,19 @@ describe('query plans use indexes', () => {
     expect(await fullScans(testCentresQuery(t.db, 'sat'))).toEqual([]);
     expect(await fullScans(testDatesQuery(t.db, [1, 2], TODAY))).toEqual([]);
     expect(await fullScans(testPlacesQuery(t.db, ['ielts', 'sat']))).toEqual([]);
+  });
+});
+
+describe('requests', () => {
+  test('the board and My requests use their indexes', async () => {
+    for (const sort of ['top', 'new'] as const) {
+      for (const kind of [null, 'feature'] as const) {
+        expect(
+          await fullScans(boardQuery(t.db, { sort, kind, page: 0 })),
+          `${sort} ${kind}`,
+        ).toEqual([]);
+      }
+    }
+    expect(await fullScans(mineQuery(t.db, 'someone'))).toEqual([]);
   });
 });

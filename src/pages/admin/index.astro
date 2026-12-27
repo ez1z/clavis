@@ -60,7 +60,7 @@ const oldest = await db
   .orderBy(asc(programs.lastChecked))
   .limit(5);
 const queues = [
-  { href: '/admin/mistakes', label: t('admin.queue.mistakes'), n: counts.mistakes },
+  { href: '/admin/requests', label: t('admin.queue.requests'), n: counts.requests },
   { href: '/admin/reports', label: t('admin.queue.reports'), n: counts.posts },
   { href: '/admin/badges', label: t('admin.queue.badges'), n: counts.badges },
 ];

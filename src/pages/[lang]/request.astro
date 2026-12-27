@@ -1,0 +1,276 @@
+---
+/**
+ * Send a request to the Clavis team: wrong or old info about a record, a
+ * missing university or scholarship, a broken page, a translation fix, a
+ * feature idea or anything else. Private or public. Sign-in first; five a day.
+ *
+ * A plain form to /api/requests/send (works without JavaScript). The fields
+ * that only some kinds use are shown for the picked kind with CSS `:has()`;
+ * without it every field shows and the server drops the ones that don't apply.
+ * Never cached.
+ */
+import '../../styles/controls.css';
+import '../../styles/forms.css';
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import Text from '../../components/Text.astro';
+import { getTranslations, isLang, type MessageKey } from '../../i18n';
+import AppShell from '../../layouts/AppShell.astro';
+import { getSignedIn } from '../../lib/auth/server';
+import { signInPath } from '../../lib/auth/urls';
+import { safeNextPath } from '../../lib/auth/next';
+import { findReportTarget, REPORTABLE } from '../../lib/db/catalog';
+import { REQUEST_FIELDS, REQUEST_KINDS, type RequestKind } from '../../lib/db/values';
+import {
+  BODY_MAX,
+  KIND_FIELDS,
+  REQUESTS_PER_DAY,
+  requestsToday,
+  TITLE_MAX,
+  TITLE_MIN,
+  URL_MAX,
+  VALUE_MAX,
+} from '../../lib/requests';
+import { requestError } from '../../lib/requests-view';
+import { getDb } from '../../lib/server';
+import * as z from 'zod';
+
+export const prerender = false;
+
+const { lang } = Astro.params;
+if (!isLang(lang)) return new Response(null, { status: 404 });
+const t = getTranslations(lang);
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const here = `${Astro.url.pathname}${Astro.url.search}`;
+const signedIn = await getSignedIn(Astro.request.headers, Astro.response.headers);
+if (!signedIn) return Astro.redirect(signInPath(lang, { next: here }), 303);
+const db = getDb();
+const params = Astro.url.searchParams;
+
+const kindParam = z.enum(REQUEST_KINDS).safeParse(params.get('kind'));
+const targetParam = z
+  .object({
+    type: z.enum(REPORTABLE),
+    id: z.coerce.number().int().positive().max(2_147_483_647),
+  })
+  .safeParse({ type: params.get('type'), id: params.get('id') });
+const [target, sentToday] = await Promise.all([
+  targetParam.success
+    ? findReportTarget(db, lang, targetParam.data.type, targetParam.data.id)
+    : null,
+  requestsToday(db, signedIn.user.id),
+]);
+const kind: RequestKind | null = kindParam.success ? kindParam.data : target ? 'data' : null;
+const pagePath = safeNextPath(params.get('page')) ?? '';
+const left = Math.max(0, REQUESTS_PER_DAY - sentToday);
+const error = requestError(t, params.get('error'));
+
+/** `for-data for-missing`: the kinds that use a field, as classes for the CSS below. */
+const forKinds = (field: (typeof KIND_FIELDS)[RequestKind][number]) =>
+  REQUEST_KINDS.filter((k) => KIND_FIELDS[k].includes(field))
+    .map((k) => `for-${k}`)
+    .join(' ');
+---
+
+<AppShell lang={lang} title={t('requests.new.metaTitle')} noindex signedIn>
+  <Breadcrumb
+    lang={lang}
+    items={[{ href: `/${lang}/requests`, label: t('requests.title') }]}
+    current={t('requests.new.title')}
+  />
+  <section class="card request" aria-labelledby="request-title">
+    <h1 id="request-title" class="page-title">
+      {t('requests.new.title')}
+    </h1>
+    <p class="text-muted">{t('requests.new.intro')}</p>
+    {error && (
+      <p class="notice" role="alert">
+        {error}
+      </p>
+    )}
+    {left === 0 ? (
+      <p class="notice" role="status">
+        {t('requests.error.daily', { n: REQUESTS_PER_DAY })}
+      </p>
+    ) : (
+      <form method="post" action="/api/requests/send" class="form request-form">
+        <input type="hidden" name="lang" value={lang} />
+        <input type="hidden" name="back" value={here} />
+        {target && (
+          <>
+            <input type="hidden" name="entityType" value={target.type} />
+            <input type="hidden" name="entityId" value={String(target.id)} />
+            <p class="about">
+              {t('requests.about')}{' '}
+              <a href={`/${lang}${target.path}`}>
+                <Text value={target.name} lang={lang} />
+              </a>
+            </p>
+          </>
+        )}
+
+        <fieldset class="field choice-tiles">
+          <legend>{t('requests.form.kind')}</legend>
+          {REQUEST_KINDS.map((k) => (
+            <label class="choice">
+              <input
+                type="radio"
+                name="kind"
+                value={k}
+                id={`kind-${k}`}
+                required
+                checked={kind === k}
+              />
+              <span class="choice-body">
+                {t(`requests.kind.${k}` as MessageKey)}
+                <span class="muted-note hint">{t(`requests.kindHint.${k}` as MessageKey)}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+
+        <div class="field">
+          <label for="request-title-input">{t('requests.form.title')}</label>
+          <p id="request-title-hint" class="muted-note">
+            {t('requests.form.titleHint')}
+          </p>
+          <input
+            id="request-title-input"
+            name="title"
+            class="input"
+            required
+            minlength={TITLE_MIN}
+            maxlength={TITLE_MAX}
+            autocomplete="off"
+            aria-describedby="request-title-hint"
+          />
+        </div>
+
+        <div class:list={['field', 'extra', forKinds('field')]}>
+          <label for="request-field">{t('requests.form.field')}</label>
+          <select id="request-field" name="field" class="input">
+            {REQUEST_FIELDS.map((f) => (
+              <option value={f}>{t(`requests.field.${f}` as MessageKey)}</option>
+            ))}
+          </select>
+        </div>
+
+        <div class:list={['field', 'extra', forKinds('proposedValue')]}>
+          <label for="request-value">{t('requests.form.value')}</label>
+          <p id="request-value-hint" class="muted-note">
+            {t('requests.form.valueHint')}
+          </p>
+          <input
+            id="request-value"
+            name="proposedValue"
+            class="input"
+            maxlength={VALUE_MAX}
+            autocomplete="off"
+            aria-describedby="request-value-hint"
+          />
+        </div>
+
+        <div class:list={['field', 'extra', forKinds('sourceUrl')]}>
+          <label for="request-source">{t('requests.form.source')}</label>
+          <p id="request-source-hint" class="muted-note">
+            {t('requests.form.sourceHint')}
+          </p>
+          <input
+            id="request-source"
+            name="sourceUrl"
+            type="url"
+            class="input"
+            inputmode="url"
+            pattern="https://.+"
+            maxlength={URL_MAX}
+            placeholder="https://"
+            autocomplete="off"
+            aria-describedby="request-source-hint"
+          />
+        </div>
+
+        <div class:list={['field', 'extra', forKinds('pagePath')]}>
+          <label for="request-page">{t('requests.form.page')}</label>
+          <p id="request-page-hint" class="muted-note">
+            {t('requests.form.pageHint')}
+          </p>
+          <input
+            id="request-page"
+            name="pagePath"
+            class="input"
+            maxlength={URL_MAX}
+            value={pagePath}
+            autocomplete="off"
+            aria-describedby="request-page-hint"
+          />
+        </div>
+
+        <div class="field">
+          <label for="request-body">{t('requests.form.body')}</label>
+          <p id="request-body-hint" class="muted-note">
+            {t('requests.form.bodyHint')}
+          </p>
+          <textarea
+            id="request-body"
+            name="body"
+            class="input"
+            rows="6"
+            maxlength={BODY_MAX}
+            aria-describedby="request-body-hint"
+          ></textarea>
+        </div>
+
+        <fieldset class="field choice-tiles">
+          <legend>{t('requests.form.visibility')}</legend>
+          <label class="choice">
+            <input type="radio" name="visibility" value="private" checked />
+            <span class="choice-body">
+              {t('requests.visibility.private')}
+              <span class="muted-note hint">{t('requests.visibilityHint.private')}</span>
+            </span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="visibility" value="public" />
+            <span class="choice-body">
+              {t('requests.visibility.public')}
+              <span class="muted-note hint">{t('requests.visibilityHint.public')}</span>
+            </span>
+          </label>
+        </fieldset>
+
+        <p class="muted-note">{t('requests.left', { n: left, max: REQUESTS_PER_DAY })}</p>
+        <button type="submit" class="button">
+          {t('requests.form.send')}
+        </button>
+      </form>
+    )}
+  </section>
+</AppShell>
+
+<style>
+  .request {
+    display: grid;
+    gap: var(--space-4);
+    max-width: 44rem;
+  }
+  .about {
+    margin: 0;
+  }
+  .choice-body {
+    display: grid;
+    gap: var(--space-1);
+    font-weight: var(--weight-semibold);
+  }
+  .hint {
+    font-weight: var(--weight-regular);
+  }
+  /* Only the fields the picked kind uses. With nothing picked, or a browser
+     without :has(), all of them show (the server drops the rest). */
+  .request-form:has(#kind-data:checked) .extra:not(.for-data),
+  .request-form:has(#kind-missing:checked) .extra:not(.for-missing),
+  .request-form:has(#kind-broken:checked) .extra:not(.for-broken),
+  .request-form:has(#kind-translation:checked) .extra:not(.for-translation),
+  .request-form:has(#kind-feature:checked) .extra:not(.for-feature),
+  .request-form:has(#kind-other:checked) .extra:not(.for-other) {
+    display: none;
+  }
+</style>

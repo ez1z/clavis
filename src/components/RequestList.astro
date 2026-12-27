@@ -1,0 +1,101 @@
+---
+/**
+ * A list of requests: kind, status, private/public, title, who sent it and
+ * when, votes. Used on the board and on My requests.
+ */
+import { getTranslations, type Lang, type MessageKey } from '../i18n';
+import { authorName, type PostAuthor } from '../lib/discussions';
+import { postDate, postIsoDate } from '../lib/discussions-view';
+import type { RequestSummary } from '../lib/requests';
+import { requestPath, statusBadgeClass } from '../lib/requests-view';
+import RequestVote from './RequestVote.astro';
+
+interface Props {
+  lang: Lang;
+  items: (RequestSummary & { voted?: boolean; mine?: boolean })[];
+  /** Where vote forms come back to. */
+  back: string;
+  /** On My requests: show private/public and hide votes on private ones. */
+  own?: boolean;
+}
+const { lang, items, back, own = false } = Astro.props;
+const t = getTranslations(lang);
+const author = (a: NonNullable<RequestSummary['author']>): PostAuthor => ({
+  ...a,
+  team: false,
+  studiesAt: [],
+});
+---
+
+<ul class="request-list">
+  {items.map((item) => (
+    <li class="card request-row">
+      <div class="tags">
+        <span class="badge badge-plain">{t(`requests.kind.${item.kind}` as MessageKey)}</span>
+        <span class={statusBadgeClass(item.status)}>
+          {t(`requests.status.${item.status}` as MessageKey)}
+        </span>
+        {own && (
+          <span class="muted-note">
+            {t(`requests.visibility.${item.visibility}` as MessageKey)}
+            {item.hidden && ` · ${t('requests.hidden')}`}
+          </span>
+        )}
+        {item.hasAnswer && <span class="muted-note">{t('requests.answered')}</span>}
+      </div>
+      <h2 class="title">
+        <a href={requestPath(lang, item.id)}>{item.title}</a>
+      </h2>
+      <div class="foot">
+        <p class="muted-note">
+          {item.author && !own && <>{authorName(t, author(item.author))} · </>}
+          <time datetime={postIsoDate(item.createdAt)}>{postDate(lang, item.createdAt)}</time>
+        </p>
+        {item.visibility === 'public' && (
+          <RequestVote
+            lang={lang}
+            requestId={item.id}
+            count={item.voteCount}
+            voted={item.voted ?? false}
+            canVote={!own && !(item.mine ?? false) && !item.hidden}
+            back={back}
+            title={item.title}
+          />
+        )}
+      </div>
+    </li>
+  ))}
+</ul>
+
+<style>
+  .request-list {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .request-row {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .tags,
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .foot {
+    justify-content: space-between;
+  }
+  .foot p {
+    margin: 0;
+  }
+  .title {
+    margin: 0;
+    font-size: var(--text-title);
+    line-height: var(--leading-title);
+    overflow-wrap: anywhere;
+  }
+</style>

@@ -63,6 +63,8 @@ describe('migrations', () => {
         'replies',
         'reply_votes',
         'reports',
+        'request_votes',
+        'requests',
         'user_badges',
         'mistake_reports',
         'settings',

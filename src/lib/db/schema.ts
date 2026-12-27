@@ -38,6 +38,11 @@ import {
   REMINDER_CHANNELS,
   REMINDER_DAYS,
   REPORT_TARGETS,
+  REQUEST_FIELDS,
+  REQUEST_KINDS,
+  REQUEST_STATUSES,
+  REQUEST_TARGETS,
+  REQUEST_VISIBILITIES,
   SAFETY_LEVELS,
   SAVED_ITEM_TYPES,
   SHARE_SCOPES,
@@ -997,7 +1002,10 @@ export const userBadges = sqliteTable(
 // Admin
 // ---------------------------------------------------------------------------
 
-/** From "Report a mistake" on public pages. No user is stored. */
+/**
+ * From the old "Report a mistake" form. Kept as it was; since 0019 its rows are
+ * copied into `requests` and new reports go there.
+ */
 export const mistakeReports = sqliteTable(
   'mistake_reports',
   {
@@ -1011,6 +1019,78 @@ export const mistakeReports = sqliteTable(
   (t) => [
     index('mistake_reports_status_idx').on(t.status, t.createdAt),
     check('mistake_reports_status', oneOf(t.status, MISTAKE_STATUSES)),
+  ],
+);
+
+/**
+ * Requests to the Clavis team: a fix to a record, a missing university, a
+ * broken page, a translation, a feature idea or anything else. Sign-in is
+ * needed to send one (5 a day). Private ones are seen by the sender and admins
+ * only; public ones are on the requests board, where signed-in students vote.
+ * `user_id` is null only for rows copied from the old mistake reports.
+ */
+export const requests = sqliteTable(
+  'requests',
+  {
+    id: integer('id').primaryKey(),
+    userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: REQUEST_KINDS }).notNull(),
+    visibility: text('visibility', { enum: REQUEST_VISIBILITIES }).notNull().default('private'),
+    /** The record a "wrong or old info" request is about. Both or neither. */
+    entityType: text('entity_type', { enum: REQUEST_TARGETS }),
+    entityId: integer('entity_id'),
+    field: text('field', { enum: REQUEST_FIELDS }),
+    title: text('title').notNull(),
+    body: text('body').notNull().default(''),
+    /** The new price, date or wording the sender suggests. */
+    proposedValue: text('proposed_value'),
+    /** Where the sender saw it (https only). */
+    sourceUrl: text('source_url'),
+    /** The Clavis page a broken-page or translation request is about (a same-site path). */
+    pagePath: text('page_path'),
+    lang: text('lang', { enum: ['tk', 'ru', 'en'] }).notNull(),
+    status: text('status', { enum: REQUEST_STATUSES }).notNull().default('new'),
+    /** Set by an admin to take a public request off the board. */
+    hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
+    /** The team's answer, shown to the sender (and on the board when public). */
+    adminNote: text('admin_note'),
+    voteCount: integer('vote_count').notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [
+    index('requests_user_created_idx').on(t.userId, t.createdAt),
+    index('requests_board_votes_idx').on(t.visibility, t.hidden, t.voteCount, t.createdAt),
+    index('requests_board_new_idx').on(t.visibility, t.hidden, t.createdAt),
+    index('requests_status_idx').on(t.status, t.createdAt),
+    check('requests_kind', oneOf(t.kind, REQUEST_KINDS)),
+    check('requests_visibility', oneOf(t.visibility, REQUEST_VISIBILITIES)),
+    check('requests_status', oneOf(t.status, REQUEST_STATUSES)),
+    check(
+      'requests_entity_type',
+      sql`${t.entityType} is null or ${oneOf(t.entityType, REQUEST_TARGETS)}`,
+    ),
+    check('requests_field', sql`${t.field} is null or ${oneOf(t.field, REQUEST_FIELDS)}`),
+    check('requests_entity_pair', sql`(${t.entityType} is null) = (${t.entityId} is null)`),
+  ],
+);
+
+/** One vote per student per public request (not on their own). */
+export const requestVotes = sqliteTable(
+  'request_votes',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    requestId: integer('request_id')
+      .notNull()
+      .references(() => requests.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.requestId] }),
+    index('request_votes_request_idx').on(t.requestId),
   ],
 );
 

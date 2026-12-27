@@ -1,0 +1,156 @@
+---
+/**
+ * The requests board: public requests, most votes (or newest) first, with a
+ * filter by kind. Anyone can read it; voting and sending need sign-in.
+ * Rendered per request and not cached (it shows the viewer's own votes);
+ * one indexed query per page.
+ */
+import '../../../styles/controls.css';
+import EmptyState from '../../../components/EmptyState.astro';
+import RequestList from '../../../components/RequestList.astro';
+import SegmentedTabs from '../../../components/SegmentedTabs.astro';
+import { getTranslations, isLang, type MessageKey } from '../../../i18n';
+import AppShell from '../../../layouts/AppShell.astro';
+import { getSignedIn } from '../../../lib/auth/server';
+import { REQUEST_KINDS } from '../../../lib/db/values';
+import { listBoard, type BoardSort } from '../../../lib/requests';
+import { requestError } from '../../../lib/requests-view';
+import { getDb } from '../../../lib/server';
+import * as z from 'zod';
+
+export const prerender = false;
+
+const { lang } = Astro.params;
+if (!isLang(lang)) return new Response(null, { status: 404 });
+const t = getTranslations(lang);
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const signedIn = await getSignedIn(Astro.request.headers, Astro.response.headers);
+const params = Astro.url.searchParams;
+const sort: BoardSort = params.get('sort') === 'new' ? 'new' : 'top';
+const kindParam = z.enum(REQUEST_KINDS).safeParse(params.get('kind'));
+const kind = kindParam.success ? kindParam.data : null;
+const pageNumber = Math.max(0, Math.min(50, Number.parseInt(params.get('page') ?? '0', 10) || 0));
+const board = await listBoard(getDb(), { sort, kind, page: pageNumber }, signedIn?.user.id ?? null);
+const here = `${Astro.url.pathname}${Astro.url.search}`;
+const error = requestError(t, params.get('error'));
+
+const base = `/${lang}/requests`;
+const link = (patch: Record<string, string | null>) => {
+  const next = new URLSearchParams();
+  const values = { sort: sort === 'top' ? null : sort, kind, page: null, ...patch };
+  for (const [key, value] of Object.entries(values)) if (value) next.set(key, value);
+  const query = next.toString();
+  return query ? `${base}?${query}` : base;
+};
+const tabs = [
+  { href: base, label: t('requests.tab.board'), current: true },
+  { href: `${base}/mine`, label: t('requests.tab.mine'), current: false },
+];
+---
+
+<AppShell lang={lang} title={t('requests.metaTitle')} signedIn={Boolean(signedIn)}>
+  <div class="requests">
+    <div class="head">
+      <h1 class="page-title">{t('requests.title')}</h1>
+      <a class="button" href={`/${lang}/request`}>
+        {t('requests.new.title')}
+      </a>
+    </div>
+    <p class="text-muted">{t('requests.intro')}</p>
+    <SegmentedTabs label={t('requests.tabs')} items={tabs} name="request-tabs" />
+    {error && (
+      <p class="notice" role="alert">
+        {error}
+      </p>
+    )}
+
+    <nav class="filters" aria-label={t('requests.filters')}>
+      <ul class="chips">
+        <li>
+          <a
+            class="chip"
+            href={link({ sort: null })}
+            aria-current={sort === 'top' ? 'true' : undefined}
+          >
+            {t('requests.sort.top')}
+          </a>
+        </li>
+        <li>
+          <a
+            class="chip"
+            href={link({ sort: 'new' })}
+            aria-current={sort === 'new' ? 'true' : undefined}
+          >
+            {t('requests.sort.new')}
+          </a>
+        </li>
+      </ul>
+      <ul class="chips">
+        <li>
+          <a
+            class="chip"
+            href={link({ kind: null })}
+            aria-current={kind === null ? 'true' : undefined}
+          >
+            {t('requests.kind.all')}
+          </a>
+        </li>
+        {REQUEST_KINDS.map((k) => (
+          <li>
+            <a class="chip" href={link({ kind: k })} aria-current={kind === k ? 'true' : undefined}>
+              {t(`requests.kind.${k}` as MessageKey)}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+
+    {board.items.length === 0 ? (
+      <EmptyState
+        title={t('requests.empty.title')}
+        body={t('requests.empty.body')}
+        action={{ href: `/${lang}/request`, label: t('requests.new.title') }}
+      />
+    ) : (
+      <RequestList lang={lang} items={board.items} back={here} />
+    )}
+    {board.more && (
+      <a class="button button-secondary more" href={link({ page: String(pageNumber + 1) })}>
+        {t('requests.more')}
+      </a>
+    )}
+  </div>
+</AppShell>
+
+<style>
+  .requests {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .head .button {
+    flex-shrink: 0;
+  }
+  .filters {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .more {
+    justify-self: start;
+  }
+</style>

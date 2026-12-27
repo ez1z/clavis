@@ -159,7 +159,7 @@ const allPrograms = page ? [...page.bachelors, ...page.preYears] : [];
         lang={lang}
         lastChecked={u.lastChecked}
         sourceUrl={u.sourceUrl}
-        reportHref={`/${lang}/report?type=university&id=${u.id}`}
+        reportHref={`/${lang}/request?kind=data&type=university&id=${u.id}`}
       >
         <div slot="badges">
           <MinistryBadge lang={lang} status={u.ministryStatus} />

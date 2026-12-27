@@ -16,7 +16,11 @@ const team = contact();
   title="contact.title"
   sections={[
     { body: ['contact.intro'] },
-    { title: 'contact.mistakes.title', body: ['contact.mistakes.body'] },
+    {
+      title: 'contact.mistakes.title',
+      body: ['contact.mistakes.body'],
+      link: { href: `/${lang}/requests`, label: 'requests.title' },
+    },
     {
       title: 'contact.questions.title',
       body: ['contact.questions.body'],

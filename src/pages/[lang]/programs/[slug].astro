@@ -161,7 +161,7 @@ const pathLabel = (path: PathOption) => {
         lang={lang}
         lastChecked={p.lastChecked}
         sourceUrl={p.sourceUrl}
-        reportHref={`/${lang}/report?type=program&id=${p.id}`}
+        reportHref={`/${lang}/request?kind=data&type=program&id=${p.id}`}
       >
         <Fact term={t('summary.duration')}>{yearsText(t, p.durationYears)}</Fact>
         <Fact term={t('summary.tuition')}>
