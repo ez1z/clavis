@@ -37,7 +37,10 @@ import { googlePath, myPath, signInPath, telegramPath } from '../../../lib/auth/
 import { REMINDER_CHANNELS } from '../../../lib/db/values';
 import { BADGE_NOTE_MAX, listMyBadges, universityChoices } from '../../../lib/discussions';
 import { discussionError } from '../../../lib/discussions-view';
-import { getDb } from '../../../lib/server';
+import { aiEnabled } from '../../../lib/ai/gemini';
+import { reviewsLeft } from '../../../lib/ai/request';
+import type { ReviewEnv } from '../../../lib/ai/review';
+import { getDb, today } from '../../../lib/server';
 
 export const prerender = false;
 
@@ -142,6 +145,9 @@ const [profile, badges, universityOptions] = await Promise.all([
   listMyBadges(db, userId, lang),
   universityChoices(db, lang),
 ]);
+const aiEnv = env as unknown as ReviewEnv;
+// One read of today's counts; only when AI is on.
+const aiLeft = aiEnabled(aiEnv) ? await reviewsLeft(aiEnv, db, userId, today()) : null;
 const badgeRequested = Astro.url.searchParams.get('badge') === 'requested';
 // A failed "Link Google" comes back as ?link=google&error=<Better Auth code>.
 const googleLinkFailed = Astro.url.searchParams.get('link') === 'google';
@@ -298,6 +304,16 @@ const email = isPlaceholderEmail(signedIn.user.email) ? null : signedIn.user.ema
       </button>
     </form>
   </section>
+
+  {aiLeft !== null && (
+    <section class="card section" aria-labelledby="ai-title">
+      <h2 id="ai-title" class="text-title">
+        {t('profile.ai.title')}
+      </h2>
+      <p>{t('ai.left', { n: aiLeft })}</p>
+      <p class="muted-note">{t('profile.ai.reset')}</p>
+    </section>
+  )}
 
   <section class="card section" aria-labelledby="methods-title">
     <h2 id="methods-title" class="text-title">

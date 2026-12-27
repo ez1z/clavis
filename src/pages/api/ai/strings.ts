@@ -33,6 +33,7 @@ export const GET: APIRoute = ({ url }) => {
       limitText: t('ai.limit.text'),
       offText: t('ai.off.text'),
       again: t('ai.again'),
+      left: t('ai.left'),
     },
     { headers: { 'Cache-Control': 'public, max-age=3600' } },
   );

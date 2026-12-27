@@ -1,0 +1,170 @@
+---
+/**
+ * My Clav › Essays: the student's application essays, newest change first,
+ * and the form to start one (optionally for a tracked application:
+ * `?item=<id>` picks it). Plain forms posting to /api/essays, so it all works
+ * without JavaScript.
+ */
+import '../../../../styles/essays.css';
+import Breadcrumb from '../../../../components/Breadcrumb.astro';
+import { getTranslations, isLang } from '../../../../i18n';
+import MyLayout from '../../../../layouts/MyLayout.astro';
+import { ensureProfile } from '../../../../lib/account';
+import { getSignedIn } from '../../../../lib/auth/server';
+import { myPath, signInPath } from '../../../../lib/auth/urls';
+import {
+  essaysPath,
+  listEssays,
+  MAX_ESSAY_PROMPT,
+  MAX_ESSAY_TITLE,
+  MAX_ESSAYS,
+  MAX_WORD_LIMIT,
+} from '../../../../lib/essays';
+import { wordsText } from '../../../../lib/essays-view';
+import { formatDate } from '../../../../lib/format';
+import { getDb } from '../../../../lib/server';
+import { listTracker } from '../../../../lib/tracker';
+
+export const prerender = false;
+
+const { lang } = Astro.params;
+if (!isLang(lang)) return new Response(null, { status: 404 });
+const t = getTranslations(lang);
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const signedIn = await getSignedIn(Astro.request.headers, Astro.response.headers);
+if (!signedIn) {
+  return Astro.redirect(
+    signInPath(lang, { next: `${Astro.url.pathname}${Astro.url.search}` }),
+    303,
+  );
+}
+const db = getDb();
+await ensureProfile(db, signedIn.user.id, lang);
+const [essays, tracked] = await Promise.all([
+  listEssays(db, signedIn.user.id),
+  listTracker(db, signedIn.user.id, lang),
+]);
+const itemName = new Map(tracked.map((item) => [item.id, item.name.text]));
+const picked = Number(Astro.url.searchParams.get('item'));
+const error = Astro.url.searchParams.get('error');
+const deleted = Astro.url.searchParams.get('deleted') === '1';
+const back = `${essaysPath(lang)}#new`;
+const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+---
+
+<MyLayout lang={lang} tab="" title={`${t('essays.title')} · ${t('my.title')}`}>
+  <Breadcrumb
+    lang={lang}
+    items={[{ href: myPath(lang), label: t('my.tab.tracker') }]}
+    current={t('essays.title')}
+  />
+  <p class="text-muted essays-intro">{t('essays.intro')}</p>
+  {deleted && (
+    <p class="notice" role="status">
+      {t('essays.deleted')}
+    </p>
+  )}
+
+  {essays.length === 0 ? (
+    <div class="card essays-empty">
+      <h2 class="section-title">{t('essays.empty.title')}</h2>
+      <p class="text-muted">{t('essays.empty.body')}</p>
+    </div>
+  ) : (
+    <ul class="essay-list">
+      {essays.map((essay) => {
+        const name = essay.trackerItemId ? itemName.get(essay.trackerItemId) : undefined;
+        return (
+          <li class="card essay-row">
+            <a class="essay-row__link" href={essaysPath(lang, essay.id)}>
+              <span class="essay-row__title">{essay.title}</span>
+              {name && <span class="text-small text-muted">{t('essays.for', { name })}</span>}
+              <span class="text-small">
+                {wordsText(t, essay.words, essay.wordLimit)}
+                {' · '}
+                {t('essays.updated', { date: formatDate(lang, isoDate(essay.updatedAt)) })}
+              </span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  )}
+
+  <section id="new" class="card essays-new" aria-labelledby="new-title">
+    <h2 id="new-title" class="section-title">
+      {t('essays.new.title')}
+    </h2>
+    {error && (
+      <p class="notice" role="alert">
+        {error === 'full'
+          ? t('essays.error.full', { n: MAX_ESSAYS })
+          : error === 'rate'
+            ? t('tracker.error.rate')
+            : t('tracker.error.generic')}
+      </p>
+    )}
+    <form method="post" action="/api/essays" class="essay-form">
+      <input type="hidden" name="action" value="create" />
+      <input type="hidden" name="lang" value={lang} />
+      <input type="hidden" name="back" value={back} />
+      <div class="field">
+        <label for="new-essay-title">{t('essays.field.title')}</label>
+        <input
+          id="new-essay-title"
+          class="input"
+          name="title"
+          required
+          maxlength={MAX_ESSAY_TITLE}
+          aria-describedby="new-essay-title-hint"
+        />
+        <p id="new-essay-title-hint" class="muted-note">
+          {t('essays.field.titleHint')}
+        </p>
+      </div>
+      {tracked.length > 0 && (
+        <div class="field">
+          <label for="new-essay-item">{t('essays.field.item')}</label>
+          <select id="new-essay-item" class="input" name="trackerItemId">
+            <option value="">{t('essays.field.itemNone')}</option>
+            {tracked.map((item) => (
+              <option value={String(item.id)} selected={item.id === picked}>
+                {item.name.text}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      <div class="field">
+        <label for="new-essay-prompt">{t('essays.field.prompt')}</label>
+        <textarea
+          id="new-essay-prompt"
+          class="input"
+          name="prompt"
+          rows="3"
+          maxlength={MAX_ESSAY_PROMPT}
+          aria-describedby="new-essay-prompt-hint"
+        ></textarea>
+        <p id="new-essay-prompt-hint" class="muted-note">
+          {t('essays.field.promptHint')}
+        </p>
+      </div>
+      <div class="field essay-form__limit">
+        <label for="new-essay-limit">{t('essays.field.wordLimit')}</label>
+        <input
+          id="new-essay-limit"
+          class="input"
+          name="wordLimit"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          max={MAX_WORD_LIMIT}
+        />
+      </div>
+      <button type="submit" class="button">
+        {t('essays.create')}
+      </button>
+    </form>
+  </section>
+  <p class="muted-note">{t('essays.private')}</p>
+</MyLayout>

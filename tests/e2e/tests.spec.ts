@@ -49,7 +49,8 @@ test('an admin adds a test centre; the test page and a program show it', async (
     const card = reader.locator('article').filter({ hasText: name });
     await expect(card).toBeVisible();
     await expect(card.getByText('Ashgabat, Turkmenistan')).toBeVisible();
-    await expect(card.getByText(/111/)).toBeVisible();
+    // The fee, not the digits of the centre's timestamped name ("…1798211119457").
+    await expect(card.getByText(/(^|\D)111(\D|$)/)).toBeVisible();
     await expect(card.getByText(msg('en', 'tests.registerBy').split('{')[0] ?? '')).toBeVisible();
     await expect(card.getByRole('link', { name: msg('en', 'common.source') })).toBeVisible();
 

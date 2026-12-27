@@ -1,11 +1,12 @@
 /**
  * AI reviews with the local fake Gemini (GEMINI_FAKE=1 on localhost): the four
- * kinds, with JavaScript on and off. Each test gets its own IP, so the per-IP
- * AI_LIMITER and daily caps don't spill over between tests.
+ * kinds, with JavaScript on and off. AI is for signed-in students only, so each
+ * test signs in first (its own account, so the daily caps don't spill over),
+ * and a visitor's tap leads to sign-in. Each test gets its own IP for AI_LIMITER.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { ownIpPerTest, signInByEmail, uniqueEmail } from './account.ts';
+import { ownIpPerTest, signInByEmail, signInOnPage, uniqueEmail } from './account.ts';
 import { msg } from './helpers.ts';
 
 ownIpPerTest();
@@ -26,6 +27,8 @@ async function expectCard(page: Page) {
   await expect(card(page)).toBeVisible();
   await expect(card(page)).toContainText(FAKE_SUMMARY);
   await expect(card(page).getByText(msg('en', 'ai.footer'))).toBeVisible();
+  // How many new reviews are left today (15 a day each, at least one used).
+  await expect(card(page).getByText(/AI reviews left for you today: \d+/)).toBeVisible();
 }
 
 /** Completes Find my match by posting each step (the cookie is shared with the page). */
@@ -62,7 +65,8 @@ async function answerAll(page: Page) {
 }
 
 test.describe('JavaScript on', () => {
-  test('program page: summary button shows the card in place', async ({ page }) => {
+  test('program page: summary button shows the card in place', async ({ page }, info) => {
+    await signInByEmail(page, uniqueEmail(info, `ai-${info.testId.slice(0, 8)}`));
     await page.goto(PROGRAM);
     await hydrated(page);
     const button = page.getByRole('button', { name: new RegExp(msg('en', 'ai.summary.button')) });
@@ -72,14 +76,16 @@ test.describe('JavaScript on', () => {
     await expect(page).toHaveURL(new RegExp(`${PROGRAM}$`));
   });
 
-  test('university page: summary button shows the card in place', async ({ page }) => {
+  test('university page: summary button shows the card in place', async ({ page }, info) => {
+    await signInByEmail(page, uniqueEmail(info, `ai-${info.testId.slice(0, 8)}`));
     await page.goto(UNIVERSITY);
     await hydrated(page);
     await page.getByRole('button', { name: new RegExp(msg('en', 'ai.summary.button')) }).click();
     await expectCard(page);
   });
 
-  test('complete device answers turn it into "Does this fit me?"', async ({ page }) => {
+  test('complete device answers turn it into "Does this fit me?"', async ({ page }, info) => {
+    await signInByEmail(page, uniqueEmail(info, `ai-${info.testId.slice(0, 8)}`));
     await answerAll(page);
     await page.goto('/en/match/results');
     await expect
@@ -96,7 +102,8 @@ test.describe('JavaScript on', () => {
     ).toBeVisible();
   });
 
-  test('match results: Write my review shows the card', async ({ page }) => {
+  test('match results: Write my review shows the card', async ({ page }, info) => {
+    await signInByEmail(page, uniqueEmail(info, `ai-${info.testId.slice(0, 8)}`));
     await answerAll(page);
     await page.goto('/en/match/results');
     await hydrated(page);
@@ -120,7 +127,8 @@ test.describe('JavaScript on', () => {
     ).toBeVisible();
   });
 
-  test('the answer card has no serious accessibility issues', async ({ page }) => {
+  test('the answer card has no serious accessibility issues', async ({ page }, info) => {
+    await signInByEmail(page, uniqueEmail(info, `ai-${info.testId.slice(0, 8)}`));
     await page.goto(PROGRAM);
     await hydrated(page);
     await page.getByRole('button', { name: new RegExp(msg('en', 'ai.summary.button')) }).click();
@@ -134,10 +142,32 @@ test.describe('JavaScript on', () => {
   });
 });
 
+test.describe('signed out', () => {
+  test('sees the AI button, with a note, and is sent to sign in and back', async ({
+    page,
+  }, info) => {
+    await page.goto(PROGRAM);
+    await hydrated(page);
+    await expect(page.getByText(msg('en', 'ai.signIn'))).toBeVisible();
+    await page.getByRole('button', { name: new RegExp(msg('en', 'ai.summary.button')) }).click();
+    await expect(page).toHaveURL(/\/en\/sign-in/);
+    await signInOnPage(page, uniqueEmail(info, 'ai-guest'));
+    await expect(page).toHaveURL(new RegExp(`${PROGRAM}$`));
+    await expect(page.getByText(msg('en', 'ai.signIn'))).toHaveCount(0);
+  });
+});
+
 test.describe('JavaScript off', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('program page: the form lands on the answer page, Back returns', async ({ page }) => {
+  test('signed out, the form is sent to sign in', async ({ page }) => {
+    await page.goto(PROGRAM);
+    await page.getByRole('button', { name: new RegExp(msg('en', 'ai.summary.button')) }).click();
+    await expect(page).toHaveURL(/\/en\/sign-in/);
+  });
+
+  test('program page: the form lands on the answer page, Back returns', async ({ page }, info) => {
+    await signInByEmail(page, uniqueEmail(info, `ai-${info.testId.slice(0, 8)}`));
     await page.goto(PROGRAM);
     await page.getByRole('button', { name: new RegExp(msg('en', 'ai.summary.button')) }).click();
     await expect(page).toHaveURL(/\/en\/ai$/);
@@ -146,7 +176,8 @@ test.describe('JavaScript off', () => {
     await expect(page).toHaveURL(new RegExp(`${PROGRAM}$`));
   });
 
-  test('the answer page is never cached', async ({ page }) => {
+  test('the answer page is never cached', async ({ page }, info) => {
+    await signInByEmail(page, uniqueEmail(info, `ai-${info.testId.slice(0, 8)}`));
     await page.goto(PROGRAM);
     const [response] = await Promise.all([
       page.waitForResponse((r) => r.request().method() === 'POST'),
@@ -155,7 +186,8 @@ test.describe('JavaScript off', () => {
     expect(response.headers()['cache-control']).toBe('private, no-store');
   });
 
-  test('match results: Write my review lands on the answer page', async ({ page }) => {
+  test('match results: Write my review lands on the answer page', async ({ page }, info) => {
+    await signInByEmail(page, uniqueEmail(info, `ai-${info.testId.slice(0, 8)}`));
     await answerAll(page);
     await page.goto('/en/match/results');
     await page.getByRole('button', { name: msg('en', 'ai.review.button') }).click();

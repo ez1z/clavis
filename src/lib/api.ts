@@ -10,6 +10,7 @@ import { isLang, resolveLang, type Lang } from '../i18n/config.ts';
 import { safeNextPath } from './auth/next.ts';
 import { getSignedIn, redirectWithCookies, type SignedIn } from './auth/server.ts';
 import { signInPath } from './auth/urls.ts';
+import { readLimited } from './body.ts';
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
 
@@ -26,14 +27,25 @@ export interface WriteRequest {
   cookies: Headers;
 }
 
-/** Reads the body; null when it isn't valid form data or JSON. */
-export async function readWrite(request: Request): Promise<WriteRequest | null> {
-  const isForm = !(request.headers.get('Content-Type') ?? '').includes('application/json');
+/**
+ * Reads the body; null when it isn't valid form data or JSON, or when it is
+ * larger than `maxBytes` (when given: endpoints that take long text, so a huge
+ * body is refused before it is read whole).
+ */
+export async function readWrite(request: Request, maxBytes?: number): Promise<WriteRequest | null> {
+  const type = request.headers.get('Content-Type') ?? '';
+  const isForm = !type.includes('application/json');
   let input: Record<string, unknown>;
   try {
+    let source: Request | Response = request;
+    if (maxBytes !== undefined) {
+      const text = await readLimited(request, maxBytes);
+      if (text === null) return null;
+      source = new Response(text, { headers: { 'Content-Type': type } });
+    }
     input = isForm
-      ? Object.fromEntries(await request.formData())
-      : ((await request.json()) as Record<string, unknown>);
+      ? Object.fromEntries(await source.formData())
+      : ((await source.json()) as Record<string, unknown>);
   } catch {
     return null;
   }

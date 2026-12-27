@@ -28,12 +28,14 @@ export interface ResultStrings {
   limitText: string;
   offText: string;
   again: string;
+  /** "AI reviews left today: {n}". */
+  left: string;
 }
 
 export type ResultState =
   | { kind: 'idle' }
   | { kind: 'loading' }
-  | { kind: 'answer'; answer: Answer; mode: Mode }
+  | { kind: 'answer'; answer: Answer; mode: Mode; left?: number | undefined }
   | { kind: 'error'; error: string };
 
 export default function AiResult({
@@ -54,14 +56,26 @@ export default function AiResult({
           <span class="ai-loading__bar ai-loading__bar--short" aria-hidden="true" />
         </div>
       )}
-      {state.kind === 'answer' && <Card answer={state.answer} mode={state.mode} s={s} />}
+      {state.kind === 'answer' && (
+        <Card answer={state.answer} mode={state.mode} left={state.left} s={s} />
+      )}
       {state.kind === 'error' && <Notice kind={noticeFor(state.error)} s={s} onAgain={onAgain} />}
     </>
   );
 }
 
 /** The same markup as AiAnswer.astro. */
-function Card({ answer, mode, s }: { answer: Answer; mode: Mode; s: ResultStrings }) {
+function Card({
+  answer,
+  mode,
+  left,
+  s,
+}: {
+  answer: Answer;
+  mode: Mode;
+  left?: number | undefined;
+  s: ResultStrings;
+}) {
   return (
     <section class="ai-card">
       <div class="ai-card__head">
@@ -100,6 +114,7 @@ function Card({ answer, mode, s }: { answer: Answer; mode: Mode; s: ResultString
         </>
       )}
       <p class="ai-card__foot">{s.footer}</p>
+      {left !== undefined && <p class="ai-card__left">{s.left.replace('{n}', String(left))}</p>}
     </section>
   );
 }

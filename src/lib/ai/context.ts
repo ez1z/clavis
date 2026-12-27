@@ -30,13 +30,15 @@ export async function handleAi(
   if (!aiEnabled(env as unknown as Parameters<typeof aiEnabled>[0])) {
     return { ok: false, error: 'off' };
   }
+  // AI is for signed-in students only: a visitor is turned away before the rate limit.
+  if (!hasSessionCookie(request)) return { ok: false, error: 'auth' };
   const ip = limitKeyForIp(clientIp(request));
   const limit = await env.AI_LIMITER.limit({ key: `ai:${ip}` });
   if (!limit.success) return { ok: false, error: 'rate' };
 
   const db = getDb();
   const url = new URL(request.url);
-  const signedIn = hasSessionCookie(request) ? await getSignedIn(request.headers, cookies) : null;
+  const signedIn = await getSignedIn(request.headers, cookies);
   const who = {
     owner: signedIn ? await ownerTag(signedIn.user.id) : '',
     userId: signedIn?.user.id ?? null,

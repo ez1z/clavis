@@ -29,4 +29,4 @@ export function contact(): Contact | null {
 }
 
 /** When the Privacy policy and Terms of use last changed (`YYYY-MM-DD`), shown on both. */
-export const POLICY_UPDATED = '2026-12-27';
+export const POLICY_UPDATED = '2026-12-28';
