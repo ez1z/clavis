@@ -20,6 +20,7 @@ import '../../components/match/MatchCard.astro';
 import { getCountries, getCountriesWithPrograms, searchScholarships } from '../../lib/db/catalog';
 import { getDb, shared, today } from '../../lib/server';
 import { parseScholarshipFilters } from '../../lib/search/filters';
+import { siteLd } from '../../lib/seo';
 
 // Home reads the database, so it renders on the server (cached 5 minutes).
 export const prerender = false;
@@ -49,7 +50,11 @@ const browsable = countries.filter((c) => withPrograms.has(c.code));
 const popular = browsable.slice(0, 8);
 ---
 
-<AppShell lang={lang} title={t('home.title')}>
+<AppShell
+  lang={lang}
+  title={t('home.title')}
+  jsonLd={siteLd(Astro.url.origin, lang, t('meta.description'))}
+>
   <div class="hero-band">
     <section class="hero">
       <h1 class="headline gradient-text">{t('home.headline')}</h1>

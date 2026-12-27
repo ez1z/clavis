@@ -1350,5 +1350,10 @@
   "check.aboutBody": "Bu Türkmenistanyň Bilim ministrliginiň «Halkara reýting — 2026» sahypasynyň «{title}» bölümi. Ministrlik her setiri «Geçýär» ýa-da «Geçenok» diýip belleýär.",
   "check.aboutRows": "Bir uniwersitet sanawda her reýtingiň ýazyşy boýunça birnäçe gezek duş gelip biler we onuň setirleriniň netijesi dürli bolup biler. Onuň ady bilen ähli setirleri barlaň.",
   "check.aboutPrograms": "Ministrlik maksatnamalary däl-de, uniwersitetleri sanaýar. Şahamça esasy uniwersitetiň ady we ýurdy bilen görkezilip bilner.",
-  "check.rowsRead": "Göçürilen setirler: {n}"
+  "check.rowsRead": "Göçürilen setirler: {n}",
+  "seo.university.about": "Türkmenistanly talyplar üçin bakalawr maksatnamalary, kabul talaplary, bahalar we stipendiýalar",
+  "seo.scholarship.about": "Kim arza berip biler, stipendiýa nämeleri öz içine alýar we nädip arza bermeli",
+  "seo.college.about": "Bakalawra alyp barýan taýýarlyk we dil ýyllary",
+  "md.note": "Clavis her maglumaty resmi çeşme boýunça barlaýar. Tassyklanmadyk maglumat şeýle bellenýär; hiç zat çaklanmaýar.",
+  "md.page": "Clavis-däki sahypa"
 }

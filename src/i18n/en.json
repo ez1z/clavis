@@ -1350,5 +1350,10 @@
   "check.aboutBody": "It is the Ministry of Education of Turkmenistan's page “International rating — 2026”, view “{title}”. The Ministry marks each row as passing (“Geçýär”) or not (“Geçenok”).",
   "check.aboutRows": "One university can appear more than once, spelled the way each ranking spells it, and its rows can have different results. Check every row with its name.",
   "check.aboutPrograms": "The Ministry lists universities, not programmes. A branch campus can be listed under its main university's name and country.",
-  "check.rowsRead": "{n} rows copied"
+  "check.rowsRead": "{n} rows copied",
+  "seo.university.about": "Bachelor's programmes, entry requirements, costs and scholarships for students from Turkmenistan",
+  "seo.scholarship.about": "Who can apply, what it covers and how to apply",
+  "seo.college.about": "Foundation and language years that lead to a bachelor's degree",
+  "md.note": "Clavis checks each fact against an official source. A fact we couldn't confirm says so; nothing is estimated.",
+  "md.page": "Page on Clavis"
 }

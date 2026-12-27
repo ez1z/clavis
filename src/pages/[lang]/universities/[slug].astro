@@ -31,6 +31,7 @@ import { threadsTagged } from '../../../lib/discussions';
 import { formatNumber, overTuitionCap } from '../../../lib/format';
 import { deadlineText, livingCostDetail, moneyText, rateNote } from '../../../lib/view';
 import { filesBucket, getDb, today } from '../../../lib/server';
+import { universityDescription, universityLd } from '../../../lib/seo';
 
 export const prerender = false;
 
@@ -104,6 +105,8 @@ const rankings = u
     ).filter(([, position]) => position !== null)
   : [];
 const allPrograms = page ? [...page.bachelors, ...page.preYears] : [];
+const pageUrl = new URL(base, Astro.url.origin).href;
+const place = u ? `${u.city}, ${u.countryName.text}` : '';
 ---
 
 {!page || !u || !s ? (
@@ -112,6 +115,24 @@ const allPrograms = page ? [...page.bachelors, ...page.preYears] : [];
   <AppShell
     lang={lang}
     title={t('university.metaTitle', { name: u.name.text })}
+    description={universityDescription(t, {
+      name: u.name.text,
+      place,
+      ministryStatus: u.ministryStatus,
+      cost,
+    })}
+    jsonLd={[
+      universityLd({
+        url: pageUrl,
+        name: u.name.text,
+        city: u.city,
+        countryCode: u.countryCode,
+        website: u.website,
+        sourceUrl: u.sourceUrl,
+      }),
+    ]}
+    markdownHref={`${base}.md`}
+    ogType="article"
     ministryStatuses={[u.ministryStatus]}
   >
     <Breadcrumb

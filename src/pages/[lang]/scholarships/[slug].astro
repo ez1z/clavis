@@ -15,6 +15,7 @@ import { getUsdTmtRate } from '../../../lib/db/catalog';
 import { getScholarshipWithPrograms } from '../../../lib/db/queries';
 import { deadlineText, levelLabel, listText, triStateKey } from '../../../lib/view';
 import { getDb, today } from '../../../lib/server';
+import { scholarshipDescription, scholarshipLd } from '../../../lib/seo';
 
 export const prerender = false;
 
@@ -34,12 +35,34 @@ const steps =
     .split(/\n+/)
     .map((line) => line.trim())
     .filter(Boolean) ?? [];
+const base = `/${lang}/scholarships/${slug}`;
 ---
 
 {!page || !s ? (
   <NotFound lang={lang} />
 ) : (
-  <AppShell lang={lang} title={t('scholarship.metaTitle', { name: s.name.text })}>
+  <AppShell
+    lang={lang}
+    title={t('scholarship.metaTitle', { name: s.name.text })}
+    description={scholarshipDescription(t, {
+      name: s.name.text,
+      provider: s.provider,
+      country: s.countryName.text,
+      coverage: s.coverage,
+      deadline: deadlineText(t, lang, { deadline: s.deadline, rolling: s.rolling, open: s.open }),
+    })}
+    jsonLd={[
+      scholarshipLd({
+        url: new URL(base, Astro.url.origin).href,
+        name: s.name.text,
+        provider: s.provider,
+        sourceUrl: s.sourceUrl,
+        lastChecked: s.lastChecked,
+      }),
+    ]}
+    markdownHref={`${base}.md`}
+    ogType="article"
+  >
     <Breadcrumb
       lang={lang}
       items={[{ href: `/${lang}/scholarships`, label: t('scholarships.title') }]}
