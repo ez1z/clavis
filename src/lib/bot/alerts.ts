@@ -4,7 +4,7 @@
  *
  * - Reply alerts (opt-in, `profiles.notify_replies`): someone answered my
  *   question; my answer was marked "Helped me".
- * - Admin alerts: a new reported post, reported mistake or badge request,
+ * - Admin alerts: a new reported post, user request or badge request,
  *   to every admin who has Telegram linked.
  * - Change digest (opt-in, `profiles.notify_changes`): once a day, what
  *   changed in records the student saved or tracks, read from the admin
@@ -147,18 +147,18 @@ export async function notifyHelped(
 // Admin alerts
 // ---------------------------------------------------------------------------
 
-export type AdminAlert = 'report' | 'mistake' | 'badge';
+export type AdminAlert = 'report' | 'request' | 'badge';
 
 const ADMIN_QUEUE: Record<
   AdminAlert,
   {
-    key: 'bot.admin.report' | 'bot.admin.mistake' | 'bot.admin.badge';
+    key: 'bot.admin.report' | 'bot.admin.request' | 'bot.admin.badge';
     path: string;
-    count: 'posts' | 'mistakes' | 'badges';
+    count: 'posts' | 'requests' | 'badges';
   }
 > = {
   report: { key: 'bot.admin.report', path: '/admin/reports', count: 'posts' },
-  mistake: { key: 'bot.admin.mistake', path: '/admin/mistakes', count: 'mistakes' },
+  request: { key: 'bot.admin.request', path: '/admin/requests', count: 'requests' },
   badge: { key: 'bot.admin.badge', path: '/admin/badges', count: 'badges' },
 };
 

@@ -82,10 +82,19 @@ describe('cachePolicy', () => {
     });
   });
 
-  test('account, share, admin, compare and report pages are never cached', () => {
+  test('account, share, admin, compare, report and request pages are never cached', () => {
     for (const path of [
       '/en/compare?ids=101',
       '/en/report?type=program&id=101',
+      '/en/request',
+      '/en/request?kind=data&type=program&id=101',
+      '/en/requests',
+      '/en/requests?sort=new&kind=feature',
+      '/en/requests/mine',
+      '/en/requests/1',
+      '/admin/requests',
+      '/api/requests/send',
+      '/api/requests/vote',
       '/en/my',
       '/en/my/saved',
       '/en/my/profile',
@@ -95,7 +104,6 @@ describe('cachePolicy', () => {
       '/en/account-deleted',
       '/en/share/abc',
       '/admin',
-      '/api/report',
       '/api/save?type=program&id=101',
       '/api/me',
       '/api/discussions/similar?q=visa',

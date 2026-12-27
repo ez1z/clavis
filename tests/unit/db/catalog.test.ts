@@ -1,6 +1,6 @@
 /**
  * M2 page queries against the demo seed (see scripts/seed-data.ts): university,
- * college, scholarship search, Compare, text search and "Report a mistake".
+ * college, scholarship search, Compare, text search and the records a request can be about.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import {
@@ -15,7 +15,6 @@ import {
   searchScholarships,
 } from '../../../src/lib/db/catalog.ts';
 import { searchPrograms, searchUniversities } from '../../../src/lib/db/queries.ts';
-import { submitReport } from '../../../src/lib/report.ts';
 import {
   parseCompareIds,
   parseProgramFilters,
@@ -328,12 +327,7 @@ describe('getCountriesWithPrograms', () => {
   });
 });
 
-describe('Report a mistake', () => {
-  const allow = () => Promise.resolve(true);
-  const deps = (allowed = allow) => ({ db: t.db, lang: 'en' as const, allow: allowed });
-  const count = async () =>
-    (await t.d1.prepare('select count(*) n from mistake_reports').first<{ n: number }>())?.n ?? 0;
-
+describe('Records a request can be about', () => {
   test('finds published records only', async () => {
     expect(await findReportTarget(t.db, 'en', 'program', 101)).not.toBeNull();
     expect(await findReportTarget(t.db, 'en', 'program', 105)).toBeNull();
@@ -341,52 +335,5 @@ describe('Report a mistake', () => {
     expect((await findReportTarget(t.db, 'en', 'university', 1))?.path).toBe(
       '/universities/demo-university-1',
     );
-  });
-
-  test('stores a valid report', async () => {
-    const before = await count();
-    const result = await submitReport(
-      { type: 'program', id: '101', message: '  The deadline on the official page is later.  ' },
-      deps(),
-    );
-    expect(result.ok).toBe(true);
-    expect(await count()).toBe(before + 1);
-  });
-
-  test('rejects short, long, unknown and unpublished; stores nothing', async () => {
-    const before = await count();
-    const cases: [unknown, string][] = [
-      [{ type: 'program', id: '101', message: 'too short' }, 'short'],
-      [{ type: 'program', id: '101', message: 'x'.repeat(2001) }, 'long'],
-      [{ type: 'program', id: '105', message: "A draft can't be reported." }, 'notFound'],
-      [{ type: 'user', id: '1', message: 'Not a public record type.' }, 'invalid'],
-      [{ type: 'program', id: '-1', message: 'Not a valid id at all.' }, 'invalid'],
-      [null, 'invalid'],
-    ];
-    for (const [input, error] of cases) {
-      const result = await submitReport(input, deps());
-      expect(result, JSON.stringify(input)).toMatchObject({ ok: false, error });
-    }
-    expect(await count()).toBe(before);
-  });
-
-  test('the honeypot looks like success and stores nothing', async () => {
-    const before = await count();
-    const result = await submitReport(
-      { type: 'program', id: '101', message: 'Buy cheap things here!!', website: 'spam.example' },
-      deps(),
-    );
-    expect(result.ok).toBe(true);
-    expect(await count()).toBe(before);
-  });
-
-  test('over the rate limit: refused, nothing stored', async () => {
-    const before = await count();
-    const result = await submitReport(
-      { type: 'program', id: '101', message: 'A real report, but too many of them.' },
-      deps(() => Promise.resolve(false)),
-    );
-    expect(result).toMatchObject({ ok: false, error: 'rate' });
-    expect(await count()).toBe(before);
   });
 });

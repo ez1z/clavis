@@ -78,6 +78,11 @@ describe('sitemap', () => {
     expect(robots).toContain('Sitemap: https://clavis.example/sitemap.xml');
     expect(robots).toContain('Disallow: /admin');
     expect(robots).toContain('Disallow: /en/my');
+    // The request form and "My requests" are out; the public list stays in.
+    expect(robots).toContain('Disallow: /en/request$\n');
+    expect(robots).toContain('Disallow: /en/request?\n');
+    expect(robots).toContain('Disallow: /en/requests/mine\n');
+    expect(robots).not.toMatch(/^Disallow: \/en\/requests?$/m);
   });
 
   it('robots.txt welcomes AI crawlers with the same rules as everyone else', () => {

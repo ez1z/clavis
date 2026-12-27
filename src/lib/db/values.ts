@@ -143,6 +143,39 @@ export type BadgeType = (typeof BADGE_TYPES)[number];
 export const MISTAKE_STATUSES = ['open', 'resolved', 'dismissed'] as const;
 export type MistakeStatus = (typeof MISTAKE_STATUSES)[number];
 
+/** What a visitor can ask the Clavis team for (src/lib/requests.ts). */
+export const REQUEST_KINDS = [
+  'data',
+  'missing',
+  'broken',
+  'translation',
+  'feature',
+  'other',
+] as const;
+export type RequestKind = (typeof REQUEST_KINDS)[number];
+
+/** Which part of a record a "wrong or old info" request is about. */
+export const REQUEST_FIELDS = [
+  'tuition',
+  'deadline',
+  'requirements',
+  'ministry',
+  'scholarship',
+  'other',
+] as const;
+export type RequestField = (typeof REQUEST_FIELDS)[number];
+
+/** Records a request can point at (the same ones "Report a mistake" covered). */
+export const REQUEST_TARGETS = ['university', 'college', 'program', 'scholarship'] as const;
+export type RequestTarget = (typeof REQUEST_TARGETS)[number];
+
+/** Private: only the sender and admins see it. Public: on the requests board, with votes. */
+export const REQUEST_VISIBILITIES = ['private', 'public'] as const;
+export type RequestVisibility = (typeof REQUEST_VISIBILITIES)[number];
+
+export const REQUEST_STATUSES = ['new', 'in_progress', 'done', 'declined'] as const;
+export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+
 /** Entity types that carry translated text in `translations`. */
 export const ENTITY_TYPES = [
   'country',

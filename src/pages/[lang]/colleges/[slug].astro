@@ -77,7 +77,7 @@ const crumbs = [
         lang={lang}
         lastChecked={c.lastChecked}
         sourceUrl={c.sourceUrl}
-        reportHref={`/${lang}/report?type=college&id=${c.id}`}
+        reportHref={`/${lang}/request?kind=data&type=college&id=${c.id}`}
       >
         <Fact term={t('search.tab.programs')}>{formatNumber(lang, page.programs.length)}</Fact>
         <Fact term={t('search.tab.universities')}>{formatNumber(lang, partners)}</Fact>

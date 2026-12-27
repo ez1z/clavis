@@ -87,7 +87,7 @@ const crumbs = [{ href: `/${lang}/scholarships`, label: t('scholarships.title') 
           lang={lang}
           lastChecked={s.lastChecked}
           sourceUrl={s.sourceUrl}
-          reportHref={`/${lang}/report?type=scholarship&id=${s.id}`}
+          reportHref={`/${lang}/request?kind=data&type=scholarship&id=${s.id}`}
         >
           <Fact term={t('summary.covers')}>
             {s.covers.length === 0

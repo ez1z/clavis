@@ -107,6 +107,7 @@ more.set(PARAM.page, String(f.page + 1));
           title={t('search.empty.title')}
           body={t('search.empty.body')}
           action={filterCount > 0 ? { href: path, label: t('search.clearAll') } : undefined}
+          secondary={{ href: `/${lang}/request?kind=missing`, label: t('requests.cta.missing') }}
         />
       ) : (
         <ol class="grid">

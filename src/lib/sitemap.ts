@@ -131,6 +131,10 @@ export function robotsTxt(site: string): string {
       `Disallow: /${lang}/sign-in`,
       // Forms and pages made for one visitor's answers (noindex too).
       `Disallow: /${lang}/report`,
+      // `$` and `?` so the public list at /requests stays open.
+      `Disallow: /${lang}/request$`,
+      `Disallow: /${lang}/request?`,
+      `Disallow: /${lang}/requests/mine`,
       `Disallow: /${lang}/compare`,
       `Disallow: /${lang}/match`,
       `Disallow: /${lang}/ai`,

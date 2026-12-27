@@ -410,9 +410,9 @@ describe('alerts', () => {
   it('pings admins with Telegram, with the queue size', async () => {
     const admin = await newUser();
     await t.db.update(user).set({ role: 'admin' }).where(eq(user.id, admin.id));
-    expect(await notifyAdmins(t.db, sender, SITE, 'mistake')).toBe(1);
-    expect(sent[0]?.text).toMatch(/^New reported mistake\. Waiting: \d+$/);
-    expect(sent[0]?.options?.buttons?.[0]?.[0]).toMatchObject({ url: `${SITE}/admin/mistakes` });
+    expect(await notifyAdmins(t.db, sender, SITE, 'request')).toBe(1);
+    expect(sent[0]?.text).toMatch(/^New request\. Waiting: \d+$/);
+    expect(sent[0]?.options?.buttons?.[0]?.[0]).toMatchObject({ url: `${SITE}/admin/requests` });
   });
 
   it('reads the changes a student cares about from an audit diff', () => {

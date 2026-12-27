@@ -1,0 +1,265 @@
+---
+/**
+ * /admin/requests: what students asked the team for. Open ones (new and in
+ * progress) oldest first; done, declined or all newest first; a kind filter.
+ * Each request gets a status, an answer the sender (and the board, when
+ * public) can read, and for public ones "Hide from the board". Every save is
+ * in the audit log.
+ */
+import { env } from 'cloudflare:workers';
+import PostBody from '../../components/PostBody.astro';
+import { getTranslations, type MessageKey } from '../../i18n';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { requireAdmin } from '../../lib/admin/guard';
+import {
+  decideRequest,
+  requestDecisionSchema,
+  requestQueue,
+  type RequestQueueFilter,
+} from '../../lib/admin/queues';
+import { REQUEST_KINDS, REQUEST_STATUSES } from '../../lib/db/values';
+import { postDate } from '../../lib/discussions-view';
+import { NOTE_MAX } from '../../lib/requests';
+import { requestPath } from '../../lib/requests-view';
+import { getDb } from '../../lib/server';
+import * as z from 'zod';
+
+export const prerender = false;
+
+const admin = await requireAdmin(Astro.request, Astro.response.headers);
+if (admin instanceof Response) return admin;
+const { lang, adminId } = admin;
+const t = getTranslations(lang);
+const db = getDb();
+const FILTERS = ['open', 'done', 'declined', 'all'] as const satisfies RequestQueueFilter[];
+const params = Astro.url.searchParams;
+const filter: RequestQueueFilter = z.enum(FILTERS).catch('open').parse(params.get('status'));
+const kindParam = z.enum(REQUEST_KINDS).safeParse(params.get('kind'));
+const kind = kindParam.success ? kindParam.data : null;
+const here = `${Astro.url.pathname}${Astro.url.search}`;
+let error = false;
+
+if (Astro.request.method === 'POST') {
+  const limit = await env.WRITE_LIMITER.limit({ key: `write:${adminId}` });
+  const form = await Astro.request.formData();
+  const decision = requestDecisionSchema.safeParse(
+    Object.fromEntries([...form].filter((e): e is [string, string] => typeof e[1] === 'string')),
+  );
+  if (limit.success && decision.success && (await decideRequest(db, adminId, decision.data))) {
+    const back = new URL(here, 'http://x');
+    back.searchParams.set('done', '1');
+    return Astro.redirect(`${back.pathname}${back.search}#request-${decision.data.id}`, 303);
+  }
+  error = true;
+}
+const items = await requestQueue(db, t, lang, { filter, kind });
+const done = params.get('done') === '1' && !error;
+const filterHref = (f: RequestQueueFilter) => {
+  const next = new URLSearchParams();
+  if (f !== 'open') next.set('status', f);
+  if (kind) next.set('kind', kind);
+  const q = next.toString();
+  return q ? `/admin/requests?${q}` : '/admin/requests';
+};
+---
+
+<AdminLayout lang={lang} title={t('admin.queue.requests')} section="/admin/requests">
+  <h1 class="page-title">{t('admin.queue.requests')}</h1>
+  {done && (
+    <p class="notice notice-success" role="status">
+      {t('admin.done')}
+    </p>
+  )}
+  {error && (
+    <p class="form-error" role="alert">
+      {t('admin.error.action')}
+    </p>
+  )}
+  <nav class="filters" aria-label={t('requests.filters')}>
+    <ul class="chips">
+      {FILTERS.map((f) => (
+        <li>
+          <a class="chip" href={filterHref(f)} aria-current={filter === f ? 'true' : undefined}>
+            {t(`admin.requests.filter.${f}` as MessageKey)}
+          </a>
+        </li>
+      ))}
+    </ul>
+    <form method="get" class="kind-filter">
+      {filter !== 'open' && <input type="hidden" name="status" value={filter} />}
+      <label for="kind-filter">{t('requests.form.kind')}</label>
+      <select id="kind-filter" name="kind" class="input">
+        <option value="">{t('requests.kind.all')}</option>
+        {REQUEST_KINDS.map((k) => (
+          <option value={k} selected={kind === k}>
+            {t(`requests.kind.${k}` as MessageKey)}
+          </option>
+        ))}
+      </select>
+      <button type="submit" class="button button-secondary">
+        {t('admin.requests.show')}
+      </button>
+    </form>
+  </nav>
+
+  {items.length === 0 ? (
+    <p class="text-muted">{t('admin.queue.empty')}</p>
+  ) : (
+    <ul class="queue">
+      {items.map((r) => (
+        <li class="card" id={`request-${r.id}`}>
+          <p class="muted-note">
+            {t(`requests.kind.${r.kind}` as MessageKey)} ·{' '}
+            {t(`requests.visibility.${r.visibility}` as MessageKey)}
+            {r.visibility === 'public' && <> · {t('requests.votes', { n: r.voteCount })}</>} ·{' '}
+            {r.lang.toUpperCase()} · {postDate(lang, r.createdAt)} ·{' '}
+            {r.author ?? t('admin.requests.oldReport')}
+          </p>
+          <p class="card-title">
+            {r.visibility === 'public' && !r.hidden ? (
+              <a href={requestPath(lang, r.id)}>{r.title}</a>
+            ) : (
+              r.title
+            )}
+          </p>
+          {(r.name || r.adminPath) && (
+            <p>
+              {t('requests.about')} {r.adminPath ? <a href={r.adminPath}>{r.name}</a> : r.name}
+              {r.publicPath && (
+                <>
+                  {' · '}
+                  <a href={r.publicPath}>{t('admin.viewOnSite')}</a>
+                </>
+              )}
+            </p>
+          )}
+          {r.field && (
+            <p>
+              {t('requests.form.field')}: {t(`requests.field.${r.field}` as MessageKey)}
+            </p>
+          )}
+          {r.proposedValue && (
+            <p>
+              {t('requests.form.value')}: <strong lang={r.lang}>{r.proposedValue}</strong>
+            </p>
+          )}
+          {r.sourceUrl && (
+            <p class="wrap">
+              {t('requests.form.source')}:{' '}
+              <a href={r.sourceUrl} rel="nofollow ugc noopener noreferrer" target="_blank">
+                {r.sourceUrl}
+              </a>
+            </p>
+          )}
+          {r.pagePath && (
+            <p class="wrap">
+              {t('requests.form.page')}: <a href={r.pagePath}>{r.pagePath}</a>
+            </p>
+          )}
+          {r.body && (
+            <blockquote class="message">
+              <PostBody body={r.body} lang={r.lang} />
+            </blockquote>
+          )}
+          <form method="post" action={here} class="decide">
+            <input type="hidden" name="id" value={r.id} />
+            <div class="field">
+              <label for={`status-${r.id}`}>{t('admin.requests.status')}</label>
+              <select id={`status-${r.id}`} name="status" class="input">
+                {REQUEST_STATUSES.map((s) => (
+                  <option value={s} selected={r.status === s}>
+                    {t(`requests.status.${s}` as MessageKey)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div class="field">
+              <label for={`note-${r.id}`}>{t('admin.requests.note')}</label>
+              <p id={`note-hint-${r.id}`} class="muted-note">
+                {t(
+                  r.visibility === 'public'
+                    ? 'admin.requests.noteHintPublic'
+                    : 'admin.requests.noteHint',
+                )}
+              </p>
+              <textarea
+                id={`note-${r.id}`}
+                name="adminNote"
+                class="input"
+                rows="3"
+                maxlength={NOTE_MAX}
+                aria-describedby={`note-hint-${r.id}`}
+              >{r.adminNote ?? ''}</textarea>
+            </div>
+            {r.visibility === 'public' ? (
+              <label class="choice">
+                <input type="checkbox" name="hidden" value="1" checked={r.hidden} />
+                {t('admin.requests.hide')}
+              </label>
+            ) : (
+              <input type="hidden" name="hidden" value="0" />
+            )}
+            <button type="submit" class="button">
+              {t('admin.requests.save')}
+            </button>
+          </form>
+        </li>
+      ))}
+    </ul>
+  )}
+</AdminLayout>
+
+<style>
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-block: var(--space-3);
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .kind-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .kind-filter .button {
+    flex-shrink: 0;
+  }
+  .queue {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .queue p {
+    margin: 0;
+  }
+  .wrap {
+    overflow-wrap: anywhere;
+  }
+  .message {
+    margin: 0;
+    padding-inline-start: var(--space-3);
+    border-inline-start: 3px solid var(--border);
+    overflow-wrap: anywhere;
+  }
+  .decide {
+    display: grid;
+    gap: var(--space-3);
+    max-width: 36rem;
+  }
+  .decide .button {
+    justify-self: start;
+  }
+</style>

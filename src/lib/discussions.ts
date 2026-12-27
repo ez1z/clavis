@@ -59,7 +59,7 @@ const optionalId = z
   .transform((v) => v ?? null);
 
 /** Line breaks kept, other control characters dropped, outer space trimmed. */
-function cleanText(text: string): string {
+export function cleanText(text: string): string {
   return (
     text
       .replace(/\r\n?/g, '\n')
