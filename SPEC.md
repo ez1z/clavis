@@ -297,6 +297,13 @@ These rules apply to every milestone; a milestone isn't done if it breaks one.
 - Layouts must survive labels about 30% longer than English (Russian and Turkmen); no fixed-width buttons.
 - Each page sets `<html lang>` and `hreflang` alternates for the three languages.
 
+**Search engines and AI assistants** (since 2026-12)
+
+- Record pages carry a meta description built from their facts, Open Graph tags and schema.org JSON-LD (`CollegeOrUniversity`, `EducationalOccupationalProgram`, `MonetaryGrant`, `BreadcrumbList`; Home has `Organization` and `WebSite`). Only confirmed facts go in; an unknown one is left out (`src/lib/seo.ts`).
+- University, program and scholarship pages also come as Markdown at the same address plus `.md`, with every tab in one view, the source, Last checked and a `Link: rel=canonical` header naming the HTML page (`src/lib/markdown.ts`).
+- `/llms.txt` explains how to read Clavis facts and links every published university and scholarship to its Markdown view (`src/lib/llms.ts`).
+- `robots.txt` names the main AI crawlers in the same group as `*`, and keeps filter-query URLs (`/search?`, `/scholarships?`, `/check?`) and forms out of crawls. The sitemap, `llms.txt` and Markdown views are cached like detail pages; Markdown views in memory only, so crawls don't use KV writes.
+
 **Accessibility**
 
 - Text contrast at least 4.5:1 in both themes (the tokens already pass). Coral is never used for text on light surfaces.
