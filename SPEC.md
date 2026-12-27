@@ -173,7 +173,7 @@ On dark or green backgrounds, swap `#234F3B` for `#FAF3E3`. App icon: the cream 
 
 | Component | Notes |
 | --- | --- |
-| `AppShell` | Desktop header (logo, Home, Universities, Scholarships, Discussions, My Clav, language switch, Sign in); phone bottom bar: a floating glass capsule with the same 5 tabs as icons only (Lucide), each named for screen readers |
+| `AppShell` | Desktop header (logo, Home, Universities, Ministry check, Scholarships, Discussions, My Clav, language switch, Sign in); phone bottom bar: a floating glass capsule with the same 6 tabs as icons only (Lucide), each named for screen readers |
 | `SearchBox` | 64 px tall, 2 px brand border, search icon, button flush to the right edge filling its full height |
 | `FilterPanel` (island) | Left column on desktop, bottom sheet on phone; removable chips; live result count |
 | `SegmentedTabs` | Programs / Universities switch on search |
@@ -203,7 +203,7 @@ Each screen top to bottom. Phone first; desktop differences after the arrow.
 - **Scholarship page:** badges (Full coverage, Bachelor's, Open to Turkmen citizens) → name and provider → `SummaryBox` (covers, pre-year included or not, amount, deadline with "in N days", official page) → `EligibilityChecklist` → "Programs you can use it at" → How to apply steps → Track this + save. → Desktop: content left, summary + checklist + actions in the right column.
 - **Discussion thread:** question card (topic tag, Answered badge, title, body, author · time · replies) → pinned "Helped the asker" reply with Studies here badge → other replies (Helpful, Reply, Report) → reply box fixed at the bottom. → Desktop: topics list and Ask a question on the left, thread in the middle, Similar questions and Discussion rules on the right.
 - **My Clav › Tracker:** tabs Tracker / Saved / Profile → stage filter chips with counts → items grouped by stage, each with a stage dropdown, deadline and progress bar → Share progress with parents. → Desktop: title row with Share and "+ Add application", next-deadline banner, 4 columns (Planning, Preparing, Submitted, Decision) with drag and drop.
-- **Phone bottom bar on every screen:** Home, Universities, Scholarships, Discussions, My Clav.
+- **Phone bottom bar on every screen:** Home, Universities, Ministry check, Scholarships, Discussions, My Clav.
 
 ## Accounts, tracker, discussions, reminders
 
@@ -275,9 +275,10 @@ Admins edit everything in `/admin`, and changes show on the site within seconds,
 
 **Caching**
 
-- Public server pages are cached in the Workers Cache API with a key that includes route, language, query string and a `data_version` number kept in KV.
-- Every admin save increments `data_version`, so all cached pages refresh on their next view. No manual purging.
-- Search result lists also cache for 60 seconds per query. Account pages, share pages and admin are never cached.
+- Public server pages are cached in the isolate's memory and in KV (the Workers Cache API does nothing on a workers.dev address) with a key that includes route, language and query string; each copy keeps the `data_version` number from KV, the build and the day it was made.
+- Every admin save increments `data_version`, so all cached pages refresh on their next view. No manual purging. A new day refreshes them too.
+- Copies last 30 minutes (Home, search, scholarships), an hour (detail pages) or a minute (discussions, memory only, signed-out visitors only), which keeps KV writes under the free plan's daily limit. Account pages, share pages and admin are never cached.
+- When a page fails to render (for example, D1 is out of reads), the last good copy from the same build is served instead.
 - Keep D1 use well under the free plan's daily limits: indexed queries only, cached pages, and no per-request counting queries on public pages.
 
 **Exchange rates:** a daily cron (09:30 Asia/Ashgabat) reads the Central Bank of Turkmenistan's rate table and updates `usd_tmt_rate` and the `currency_rates` already in use. A rate is kept as set in admin when the bank doesn't list the currency, the table is older, or the rate moved more than 20%. Admin settings can run it at once.
@@ -295,6 +296,13 @@ These rules apply to every milestone; a milestone isn't done if it breaks one.
 - Dates and numbers use `Intl` for the page language. Tuition shows the official currency when it isn't USD, then USD and TMT, using the rates and dates from `currency_rates` and `settings`. Tuition over $12,000 a year (the cap students from Turkmenistan face) carries a text flag; such programs are still listed.
 - Layouts must survive labels about 30% longer than English (Russian and Turkmen); no fixed-width buttons.
 - Each page sets `<html lang>` and `hreflang` alternates for the three languages.
+
+**Search engines and AI assistants** (since 2026-12)
+
+- Record pages carry a meta description built from their facts, Open Graph tags and schema.org JSON-LD at the end of the body (`CollegeOrUniversity`, `MonetaryGrant`, `BreadcrumbList`; Home has `Organization` and `WebSite`). Only confirmed facts go in; an unknown one is left out (`src/lib/seo.ts`). Program pages carry only `BreadcrumbList`: they are the heaviest page, and a program block took them past the first 14 KB round trip (Lighthouse first paint over 2 s); their facts are in the Markdown view.
+- University, program and scholarship pages also come as Markdown at the same address plus `.md`, with every tab in one view, the source, Last checked and a `Link: rel=canonical` header naming the HTML page (`src/lib/markdown.ts`).
+- `/llms.txt` explains how to read Clavis facts and links every published university and scholarship to its Markdown view (`src/lib/llms.ts`).
+- `robots.txt` names the main AI crawlers in the same group as `*`, and keeps filter-query URLs (`/search?`, `/scholarships?`, `/check?`) and forms out of crawls. The sitemap, `llms.txt` and Markdown views are cached like detail pages; Markdown views in memory only, so crawls don't use KV writes.
 
 **Accessibility**
 

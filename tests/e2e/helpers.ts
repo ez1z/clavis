@@ -37,7 +37,7 @@ export function mainNavLink(
   page: Page,
   projectName: string,
   lang: Lang,
-  section: 'universities' | 'scholarships' | 'discussions',
+  section: 'universities' | 'ministry' | 'scholarships' | 'discussions',
 ) {
   const key = isPhone(projectName) ? (`nav.tab.${section}` as const) : (`nav.${section}` as const);
   return mainNav(page, projectName).getByRole('link', { name: msg(lang, key), exact: true });

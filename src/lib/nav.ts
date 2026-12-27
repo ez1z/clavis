@@ -1,17 +1,18 @@
 import { splitLangPath, type Lang } from '../i18n/config';
 import type { MessageKey } from '../i18n';
 
-export type NavSection = 'home' | 'universities' | 'scholarships' | 'discussions' | 'my';
+export type NavSection =
+  'home' | 'universities' | 'ministry' | 'scholarships' | 'discussions' | 'my';
 
 export interface NavItem {
   section: NavSection;
   labelKey: MessageKey;
-  /** The phone bottom bar's short label: five equal tabs leave about 54 px per word. */
+  /** The phone bottom bar's short label, read by screen readers (the bar shows icons). */
   tabKey: MessageKey;
   href: string;
 }
 
-/** The five main tabs: desktop header and phone bottom bar share this list. */
+/** The six main tabs: desktop header and phone bottom bar share this list. */
 export function navItems(lang: Lang): NavItem[] {
   return [
     { section: 'home', labelKey: 'nav.home', tabKey: 'nav.home', href: `/${lang}` },
@@ -20,6 +21,12 @@ export function navItems(lang: Lang): NavItem[] {
       labelKey: 'nav.universities',
       tabKey: 'nav.tab.universities',
       href: `/${lang}/search`,
+    },
+    {
+      section: 'ministry',
+      labelKey: 'nav.ministry',
+      tabKey: 'nav.tab.ministry',
+      href: `/${lang}/check`,
     },
     {
       section: 'scholarships',
@@ -43,6 +50,7 @@ const SECTION_PREFIXES: [prefix: string, section: NavSection][] = [
   ['/programs', 'universities'],
   ['/colleges', 'universities'],
   ['/compare', 'universities'],
+  ['/check', 'ministry'],
   ['/scholarships', 'scholarships'],
   ['/discussions', 'discussions'],
   ['/my', 'my'],

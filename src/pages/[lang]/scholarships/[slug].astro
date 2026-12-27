@@ -2,7 +2,6 @@
 import Breadcrumb from '../../../components/Breadcrumb.astro';
 import DetailLayout from '../../../components/DetailLayout.astro';
 import Fact from '../../../components/Fact.astro';
-import NotFound from '../../../components/NotFound.astro';
 import ProgramRow from '../../../components/ProgramRow.astro';
 import SummaryBox from '../../../components/SummaryBox.astro';
 import Save from '../../../components/Save.astro';
@@ -15,6 +14,7 @@ import { getUsdTmtRate } from '../../../lib/db/catalog';
 import { getScholarshipWithPrograms } from '../../../lib/db/queries';
 import { deadlineText, levelLabel, listText, triStateKey } from '../../../lib/view';
 import { getDb, today } from '../../../lib/server';
+import { breadcrumbLd, scholarshipDescription, scholarshipLd } from '../../../lib/seo';
 
 export const prerender = false;
 
@@ -27,24 +27,42 @@ const [page, rate] = await Promise.all([
   getScholarshipWithPrograms(db, slug, { lang, today: today() }),
   getUsdTmtRate(db),
 ]);
-if (!page) Astro.response.status = 404;
+// An empty 404 renders src/pages/404.astro in the address's language, so this page
+// doesn't carry the not-found page's styles.
+if (!page) return new Response(null, { status: 404 });
 const s = page?.scholarship;
 const steps =
   s?.howToApply?.text
     .split(/\n+/)
     .map((line) => line.trim())
     .filter(Boolean) ?? [];
+const base = `/${lang}/scholarships/${slug}`;
+const crumbs = [{ href: `/${lang}/scholarships`, label: t('scholarships.title') }];
 ---
 
-{!page || !s ? (
-  <NotFound lang={lang} />
-) : (
-  <AppShell lang={lang} title={t('scholarship.metaTitle', { name: s.name.text })}>
-    <Breadcrumb
-      lang={lang}
-      items={[{ href: `/${lang}/scholarships`, label: t('scholarships.title') }]}
-      current={s.name.text}
-    />
+{!page || !s ? null : (
+  <AppShell
+    lang={lang}
+    title={t('scholarship.metaTitle', { name: s.name.text })}
+    description={scholarshipDescription(t, {
+      name: s.name.text,
+      provider: s.provider,
+      country: s.countryName.text,
+      coverage: s.coverage,
+      deadline: deadlineText(t, lang, { deadline: s.deadline, rolling: s.rolling, open: s.open }),
+    })}
+    jsonLd={[
+      scholarshipLd({
+        url: new URL(base, Astro.url.origin).href,
+        name: s.name.text,
+        provider: s.provider,
+        sourceUrl: s.sourceUrl,
+      }),
+      breadcrumbLd(Astro.url.origin, lang, crumbs, { href: base, label: s.name.text }),
+    ]}
+    markdownHref={`${base}.md`}
+  >
+    <Breadcrumb lang={lang} items={crumbs} current={s.name.text} />
     <DetailLayout>
       <header slot="head" class="head">
         <div class="badges">

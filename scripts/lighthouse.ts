@@ -91,6 +91,22 @@ try {
       `${ok ? 'ok  ' : 'FAIL'} ${path.padEnd(42)} score ${String(score).padStart(3)}  ` +
         `FCP ${(fcp / 1000).toFixed(2)} s  LCP ${(lcp / 1000).toFixed(2)} s`,
     );
+    // On a miss, show what the page waited on, so the cause can be found from the log.
+    if (!ok) {
+      const requests = (lhr.audits['network-requests']?.details as { items?: unknown[] })?.items;
+      for (const item of (requests ?? []) as {
+        url: string;
+        transferSize?: number;
+        networkEndTime?: number;
+      }[]) {
+        if ((item.networkEndTime ?? Infinity) > fcp + 200) continue;
+        console.log(
+          `       ${String(item.transferSize ?? 0).padStart(7)} B  done ${Math.round(item.networkEndTime ?? 0)} ms  ${item.url.replace(BASE, '')}`,
+        );
+      }
+      const work = lhr.audits['mainthread-work-breakdown']?.numericValue ?? 0;
+      console.log(`       main-thread work ${Math.round(work)} ms`);
+    }
   }
 } finally {
   await browser.close();

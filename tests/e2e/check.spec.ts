@@ -5,7 +5,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { fill, msg } from './helpers.ts';
+import { fill, mainNavLink, msg } from './helpers.ts';
 
 test('search finds a row and links to the Clavis page', async ({ page }) => {
   await page.goto('/ru/check');
@@ -67,4 +67,14 @@ test.describe('without JavaScript', () => {
     await page.getByLabel(msg('en', 'check.searchLabel')).press('Enter');
     await expect(page.locator('.results .row').first()).toContainText('Demo University 7');
   });
+});
+
+test('the main menu links to the page and marks it as current', async ({ page }, testInfo) => {
+  await page.goto('/tk/search');
+  await mainNavLink(page, testInfo.project.name, 'tk', 'ministry').click();
+  await expect(page).toHaveURL(/\/tk\/check$/);
+  await expect(mainNavLink(page, testInfo.project.name, 'tk', 'ministry')).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
 });

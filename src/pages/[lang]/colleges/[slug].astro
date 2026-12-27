@@ -2,7 +2,6 @@
 import Breadcrumb from '../../../components/Breadcrumb.astro';
 import DetailLayout from '../../../components/DetailLayout.astro';
 import Fact from '../../../components/Fact.astro';
-import NotFound from '../../../components/NotFound.astro';
 import ProgramRow from '../../../components/ProgramRow.astro';
 import SummaryBox from '../../../components/SummaryBox.astro';
 import Text from '../../../components/Text.astro';
@@ -11,6 +10,7 @@ import AppShell from '../../../layouts/AppShell.astro';
 import { getCollegePage, getUsdTmtRate } from '../../../lib/db/catalog';
 import { formatNumber } from '../../../lib/format';
 import { getDb, today } from '../../../lib/server';
+import { breadcrumbLd, collegeDescription, collegeLd } from '../../../lib/seo';
 
 export const prerender = false;
 
@@ -23,26 +23,42 @@ const [page, rate] = await Promise.all([
   getCollegePage(db, slug, { lang, today: today() }),
   getUsdTmtRate(db),
 ]);
-if (!page) Astro.response.status = 404;
+// An empty 404 renders src/pages/404.astro in the address's language, so this page
+// doesn't carry the not-found page's styles.
+if (!page) return new Response(null, { status: 404 });
 const c = page?.college;
 const partners = page
   ? new Set(
       page.programs.flatMap((p) => p.leadsTo.map((l) => `${l.provider.type}:${l.provider.id}`)),
     ).size
   : 0;
+const base = `/${lang}/colleges/${slug}`;
+const crumbs = [
+  { href: `/${lang}/search?level=foundation&level=language`, label: t('search.title') },
+];
 ---
 
-{!page || !c ? (
-  <NotFound lang={lang} />
-) : (
-  <AppShell lang={lang} title={t('college.metaTitle', { name: c.name.text })}>
-    <Breadcrumb
-      lang={lang}
-      items={[
-        { href: `/${lang}/search?level=foundation&level=language`, label: t('search.title') },
-      ]}
-      current={c.name.text}
-    />
+{!page || !c ? null : (
+  <AppShell
+    lang={lang}
+    title={t('college.metaTitle', { name: c.name.text })}
+    description={collegeDescription(t, {
+      name: c.name.text,
+      place: `${c.city}, ${c.countryName.text}`,
+    })}
+    jsonLd={[
+      collegeLd({
+        url: new URL(base, Astro.url.origin).href,
+        name: c.name.text,
+        city: c.city,
+        countryCode: c.countryCode,
+        website: c.website,
+        sourceUrl: c.sourceUrl,
+      }),
+      breadcrumbLd(Astro.url.origin, lang, crumbs, { href: base, label: c.name.text }),
+    ]}
+  >
+    <Breadcrumb lang={lang} items={crumbs} current={c.name.text} />
     <DetailLayout>
       <header slot="head" class="head">
         <span class="badge badge-plain">{t('college.kind')}</span>

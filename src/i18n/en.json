@@ -13,6 +13,8 @@
   "nav.tab.universities": "Unis",
   "nav.tab.scholarships": "Grants",
   "nav.tab.discussions": "Q&A",
+  "nav.ministry": "Ministry check",
+  "nav.tab.ministry": "Check",
   "auth.signIn": "Sign in",
   "signIn.metaTitle": "Sign in · Clavis",
   "signIn.title": "Sign in to Clavis",
@@ -1417,5 +1419,9 @@
   "check.aboutRows": "One university can appear more than once, spelled the way each ranking spells it, and its rows can have different results. Check every row with its name.",
   "check.aboutPrograms": "The Ministry lists universities, not programmes. A branch campus can be listed under its main university's name and country.",
   "check.rowsRead": "{n} rows copied",
-  "ministry.check": "Check a university"
+  "seo.university.about": "Bachelor's programmes, entry requirements, costs and scholarships for students from Turkmenistan",
+  "seo.scholarship.about": "Who can apply, what it covers and how to apply",
+  "seo.college.about": "Foundation and language years that lead to a bachelor's degree",
+  "md.note": "Clavis checks each fact against an official source. A fact we couldn't confirm says so; nothing is estimated.",
+  "md.page": "Page on Clavis"
 }
