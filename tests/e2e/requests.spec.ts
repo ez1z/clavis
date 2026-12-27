@@ -103,7 +103,8 @@ test('a public idea gets votes, and the sender follows it in My requests', async
   await voter.context.close();
 
   await page.goto(path);
-  await expect(page.getByText(fill('en', 'requests.votes', { n: 1 }))).toBeVisible();
+  // requests.votes is a plural message, which fill() doesn't expand.
+  await expect(page.getByText(/^1 vote$/)).toBeVisible();
   await page.goto('/en/requests/mine');
   await expect(page.getByRole('link', { name: title })).toBeVisible();
   expect(await hasNoHorizontalOverflow(page)).toBe(true);
