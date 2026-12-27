@@ -19,6 +19,7 @@ export const STATIC_PATHS = [
   '',
   '/search',
   '/scholarships',
+  '/check',
   '/discussions',
   '/about',
   '/how-we-check',
@@ -89,10 +90,38 @@ export function sitemapXml(site: string, entries: SitemapEntry[]): string {
   return `${out.join('\n')}\n`;
 }
 
+/**
+ * AI crawlers and assistants named in robots.txt, so each sees it is welcome.
+ * They share the one group of rules with `*` (RFC 9309 lets a group name
+ * several agents), so no bot gets other rules by being named.
+ */
+export const AI_AGENTS = [
+  'GPTBot',
+  'OAI-SearchBot',
+  'ChatGPT-User',
+  'ClaudeBot',
+  'Claude-SearchBot',
+  'Claude-User',
+  'PerplexityBot',
+  'Perplexity-User',
+  'Google-Extended',
+  'Applebot-Extended',
+  'CCBot',
+  'Amazonbot',
+  'meta-externalagent',
+  'MistralAI-User',
+  'DuckAssistBot',
+] as const;
+
 export function robotsTxt(site: string): string {
   const base = site.replace(/\/$/, '');
   return [
+    '# Clavis: Ministry-approved universities, programmes and scholarships abroad',
+    '# for students from Turkmenistan. Search engines and AI assistants are welcome.',
+    `# A guide for AI assistants: ${base}/llms.txt`,
+    '',
     'User-agent: *',
+    ...AI_AGENTS.map((agent) => `User-agent: ${agent}`),
     // Private and per-visitor pages; they are also noindex.
     'Disallow: /admin',
     'Disallow: /api/',
@@ -100,6 +129,17 @@ export function robotsTxt(site: string): string {
       `Disallow: /${lang}/my`,
       `Disallow: /${lang}/share/`,
       `Disallow: /${lang}/sign-in`,
+      // Forms and pages made for one visitor's answers (noindex too).
+      `Disallow: /${lang}/report`,
+      `Disallow: /${lang}/compare`,
+      `Disallow: /${lang}/match`,
+      `Disallow: /${lang}/ai`,
+      `Disallow: /${lang}/discussions/ask`,
+      // Every filter combination is its own address: endless for a crawler, and
+      // each one a database read. The records themselves are in the sitemap.
+      `Disallow: /${lang}/search?`,
+      `Disallow: /${lang}/scholarships?`,
+      `Disallow: /${lang}/check?`,
     ]),
     '',
     `Sitemap: ${base}/sitemap.xml`,

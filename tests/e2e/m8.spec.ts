@@ -219,5 +219,65 @@ test.describe('Sitemap and robots', () => {
     const body = await (await request.get('/robots.txt')).text();
     expect(body).toContain('Sitemap: http://localhost:4321/sitemap.xml');
     expect(body).toContain('Disallow: /admin');
+    expect(body).toContain('User-agent: ClaudeBot');
+  });
+});
+
+test.describe('Readable for search engines and AI assistants', () => {
+  test('llms.txt links each university to its Markdown view, which opens', async ({ request }) => {
+    const response = await request.get('/llms.txt');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('text/markdown');
+    const body = await response.text();
+    expect(body).toMatch(/^# Clavis/);
+    const links = [...body.matchAll(/\((http:\/\/localhost:4321[^)]+\.md)\)/g)].map(
+      (m) => m[1] ?? '',
+    );
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links.slice(0, 5)) {
+      expect((await request.get(link)).status(), link).toBe(200);
+    }
+  });
+
+  test('a record page has a description, link preview, structured data and a Markdown view', async ({
+    page,
+    request,
+  }) => {
+    await page.goto('/en/programs/demo-u1-medicine');
+    const description = await page.locator('meta[name="description"]').getAttribute('content');
+    expect(description).toContain('Medicine');
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', /Medicine/);
+    const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
+    const types = blocks.map((text) => (JSON.parse(text) as { '@type': string })['@type']);
+    expect(types).toEqual(expect.arrayContaining(['BreadcrumbList']));
+
+    const href = await page
+      .locator('link[rel="alternate"][type="text/markdown"]')
+      .getAttribute('href');
+    expect(href).toBe('http://localhost:4321/en/programs/demo-u1-medicine.md');
+    const markdown = await request.get(href ?? '');
+    expect(markdown.status()).toBe(200);
+    expect(markdown.headers()['content-type']).toContain('text/markdown');
+    expect(markdown.headers()['link']).toBe(
+      '<http://localhost:4321/en/programs/demo-u1-medicine>; rel="canonical"',
+    );
+    expect(await markdown.text()).toMatch(/^# Medicine\n/);
+
+    await page.goto('/en/universities/demo-university-1');
+    const uni = await page.locator('script[type="application/ld+json"]').allTextContents();
+    expect(uni.map((text) => (JSON.parse(text) as { '@type': string })['@type'])).toEqual([
+      'CollegeOrUniversity',
+      'BreadcrumbList',
+    ]);
+  });
+
+  test('a Markdown view of an unknown record is a 404', async ({ request }) => {
+    expect((await request.get('/en/universities/no-such-university.md')).status()).toBe(404);
+  });
+
+  test('forms stay out of search engines without link previews', async ({ page }) => {
+    await page.goto('/en/report');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+    await expect(page.locator('meta[property="og:title"]')).toHaveCount(0);
   });
 });

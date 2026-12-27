@@ -5,6 +5,7 @@ import '../styles/base.css';
 import { LANGS, DEFAULT_LANG, getTranslations, localizePath, type Lang } from '../i18n';
 import TelegramApp from '../components/TelegramApp.astro';
 import { THEME_COOKIE, THEME_SCRIPT, themeFromCookie } from '../lib/theme';
+import { jsonLdText, SITE_NAME } from '../lib/seo';
 
 interface Props {
   lang: Lang;
@@ -12,9 +13,13 @@ interface Props {
   description?: string | undefined;
   /** Forms and share pages stay out of search engines. */
   noindex?: boolean;
+  /** schema.org data for search engines and AI assistants (lib/seo.ts). */
+  jsonLd?: Record<string, unknown>[] | undefined;
+  /** The same record as plain Markdown, for AI assistants (`…/slug.md`). */
+  markdownHref?: string | undefined;
 }
 
-const { lang, title, description, noindex = false } = Astro.props;
+const { lang, title, description, noindex = false, jsonLd = [], markdownHref } = Astro.props;
 const t = getTranslations(lang);
 const { pathname, origin } = Astro.url;
 // Cached pages use the canonical query (lib/cache.ts), never the first visitor's raw one.
@@ -25,6 +30,8 @@ const urlFor = (path: string) => new URL(`${path}${search}`, origin).href;
 // Only pages rendered per request for one visitor may read their cookie.
 const perVisitor = !Astro.isPrerendered && canonicalQuery === undefined;
 const theme = perVisitor ? themeFromCookie(Astro.cookies.get(THEME_COOKIE)?.value) : undefined;
+const metaDescription = description ?? t('meta.description');
+const canonical = urlFor(pathname);
 ---
 
 <!doctype html>
@@ -34,9 +41,9 @@ const theme = perVisitor ? themeFromCookie(Astro.cookies.get(THEME_COOKIE)?.valu
     <script is:inline set:html={THEME_SCRIPT} />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
-    <meta name="description" content={description ?? t('meta.description')} />
+    <meta name="description" content={metaDescription} />
     {noindex && <meta name="robots" content="noindex" />}
-    <link rel="canonical" href={urlFor(pathname)} />
+    <link rel="canonical" href={canonical} />
     {LANGS.map((code) => (
       <link rel="alternate" hreflang={code} href={urlFor(localizePath(pathname, code))} />
     ))}
@@ -45,11 +52,30 @@ const theme = perVisitor ? themeFromCookie(Astro.cookies.get(THEME_COOKIE)?.valu
       hreflang="x-default"
       href={urlFor(localizePath(pathname, DEFAULT_LANG))}
     />
+    {!noindex && (
+      <>
+        {markdownHref && (
+          <link rel="alternate" type="text/markdown" href={new URL(markdownHref, origin).href} />
+        )}
+        <meta property="og:site_name" content={SITE_NAME} />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={metaDescription} />
+        <meta property="og:url" content={canonical} />
+        <meta property="og:image" content={new URL('/icon-512.png', origin).href} />
+      </>
+    )}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
     <slot />
     <TelegramApp />
+    {/* Structured data goes last: in <head> it pushed the program page past the first
+         round trip a slow phone gets, and first paint past 2 s (SPEC). Search engines
+         read JSON-LD anywhere in the page. */}
+    {!noindex &&
+      jsonLd.map((data) => (
+        <script is:inline type="application/ld+json" set:html={jsonLdText(data)} />
+      ))}
   </body>
 </html>

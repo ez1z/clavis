@@ -7,7 +7,6 @@ import FullCost from '../../../components/FullCost.astro';
 import DetailLayout from '../../../components/DetailLayout.astro';
 import Fact from '../../../components/Fact.astro';
 import MinistryBadge from '../../../components/MinistryBadge.astro';
-import NotFound from '../../../components/NotFound.astro';
 import ProgramRow from '../../../components/ProgramRow.astro';
 import Requirements from '../../../components/Requirements.astro';
 import ScholarshipList from '../../../components/ScholarshipList.astro';
@@ -31,6 +30,7 @@ import { threadsTagged } from '../../../lib/discussions';
 import { formatNumber, overTuitionCap } from '../../../lib/format';
 import { deadlineText, livingCostDetail, moneyText, rateNote } from '../../../lib/view';
 import { filesBucket, getDb, today } from '../../../lib/server';
+import { breadcrumbLd, universityDescription, universityLd } from '../../../lib/seo';
 
 export const prerender = false;
 
@@ -45,7 +45,9 @@ const [page, rate] = await Promise.all([
   getUniversityPage(db, slug, { lang, today: now }),
   getUsdTmtRate(db),
 ]);
-if (!page) Astro.response.status = 404;
+// An empty 404 renders src/pages/404.astro in the address's language, so this page
+// doesn't carry the not-found page's styles.
+if (!page) return new Response(null, { status: 404 });
 const threads =
   page && tab === 'discussion'
     ? await threadsTagged(db, lang, { type: 'university', id: page.university.id })
@@ -104,21 +106,36 @@ const rankings = u
     ).filter(([, position]) => position !== null)
   : [];
 const allPrograms = page ? [...page.bachelors, ...page.preYears] : [];
+const pageUrl = new URL(base, Astro.url.origin).href;
+const place = u ? `${u.city}, ${u.countryName.text}` : '';
+const crumbs = [{ href: `/${lang}/search?tab=universities`, label: t('search.tab.universities') }];
 ---
 
-{!page || !u || !s ? (
-  <NotFound lang={lang} />
-) : (
+{!page || !u || !s ? null : (
   <AppShell
     lang={lang}
     title={t('university.metaTitle', { name: u.name.text })}
+    description={universityDescription(t, {
+      name: u.name.text,
+      place,
+      ministryStatus: u.ministryStatus,
+      cost,
+    })}
+    jsonLd={[
+      universityLd({
+        url: pageUrl,
+        name: u.name.text,
+        city: u.city,
+        countryCode: u.countryCode,
+        website: u.website,
+        sourceUrl: u.sourceUrl,
+      }),
+      breadcrumbLd(Astro.url.origin, lang, crumbs, { href: base, label: u.name.text }),
+    ]}
+    markdownHref={`${base}.md`}
     ministryStatuses={[u.ministryStatus]}
   >
-    <Breadcrumb
-      lang={lang}
-      items={[{ href: `/${lang}/search?tab=universities`, label: t('search.tab.universities') }]}
-      current={u.name.text}
-    />
+    <Breadcrumb lang={lang} items={crumbs} current={u.name.text} />
     <DetailLayout>
       <header slot="head" class="head">
         {filesOn && u.photoKey && (
