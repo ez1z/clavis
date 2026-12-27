@@ -299,7 +299,7 @@ These rules apply to every milestone; a milestone isn't done if it breaks one.
 
 **Search engines and AI assistants** (since 2026-12)
 
-- Record pages carry a meta description built from their facts, Open Graph tags and schema.org JSON-LD (`CollegeOrUniversity`, `EducationalOccupationalProgram`, `MonetaryGrant`, `BreadcrumbList`; Home has `Organization` and `WebSite`). Only confirmed facts go in; an unknown one is left out (`src/lib/seo.ts`).
+- Record pages carry a meta description built from their facts, Open Graph tags and schema.org JSON-LD at the end of the body (`CollegeOrUniversity`, `MonetaryGrant`, `BreadcrumbList`; Home has `Organization` and `WebSite`). Only confirmed facts go in; an unknown one is left out (`src/lib/seo.ts`). Program pages carry only `BreadcrumbList`: they are the heaviest page, and a program block took them past the first 14 KB round trip (Lighthouse first paint over 2 s); their facts are in the Markdown view.
 - University, program and scholarship pages also come as Markdown at the same address plus `.md`, with every tab in one view, the source, Last checked and a `Link: rel=canonical` header naming the HTML page (`src/lib/markdown.ts`).
 - `/llms.txt` explains how to read Clavis facts and links every published university and scholarship to its Markdown view (`src/lib/llms.ts`).
 - `robots.txt` names the main AI crawlers in the same group as `*`, and keeps filter-query URLs (`/search?`, `/scholarships?`, `/check?`) and forms out of crawls. The sitemap, `llms.txt` and Markdown views are cached like detail pages; Markdown views in memory only, so crawls don't use KV writes.

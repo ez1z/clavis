@@ -10,7 +10,6 @@ import DocumentSteps from '../../../components/DocumentSteps.astro';
 import Fact from '../../../components/Fact.astro';
 import FullCost from '../../../components/FullCost.astro';
 import MinistryBadge from '../../../components/MinistryBadge.astro';
-import NotFound from '../../../components/NotFound.astro';
 import PathSteps from '../../../components/PathSteps.astro';
 import Requirements from '../../../components/Requirements.astro';
 import ScholarshipList from '../../../components/ScholarshipList.astro';
@@ -41,7 +40,7 @@ import {
 } from '../../../lib/view';
 import { daysBetween } from '../../../lib/dates';
 import { getDb, today } from '../../../lib/server';
-import { programDescription, programLd } from '../../../lib/seo';
+import { breadcrumbLd, programDescription } from '../../../lib/seo';
 import { getTestPlaces } from '../../../lib/test-centres';
 import { requiredTests } from '../../../lib/tests';
 
@@ -57,7 +56,9 @@ const [page, rate] = await Promise.all([
   getProgramWithPathways(db, slug, { lang, today: now }),
   getUsdTmtRate(db),
 ]);
-if (!page) Astro.response.status = 404;
+// An empty 404 renders src/pages/404.astro in the address's language, so this page
+// doesn't carry the not-found page's styles.
+if (!page) return new Response(null, { status: 404 });
 const threads = page
   ? await threadsTagged(db, lang, { type: 'program', id: page.program.id }, 5)
   : [];
@@ -112,6 +113,12 @@ const isBachelor = p?.level === 'bachelor';
 const base = `/${lang}/programs/${slug}`;
 const origin = Astro.url.origin;
 const place = provider ? `${provider.city}, ${provider.countryName.text}` : '';
+const crumbs = provider
+  ? [
+      { href: `/${lang}/search`, label: t('search.title') },
+      { href: providerHref ?? `/${lang}/search`, label: provider.name.text },
+    ]
+  : [];
 
 const pathKey = (path: PathOption) =>
   path.kind === 'direct' ? String(path.bachelor.id) : `${path.preYear.id}-${path.bachelor.id}`;
@@ -122,9 +129,7 @@ const pathLabel = (path: PathOption) => {
 };
 ---
 
-{!page || !p || !provider ? (
-  <NotFound lang={lang} />
-) : (
+{!page || !p || !provider ? null : (
   <AppShell
     lang={lang}
     title={t('program.metaTitle', { name: p.name.text, provider: provider.name.text })}
@@ -137,41 +142,12 @@ const pathLabel = (path: PathOption) => {
       languageOfStudy: p.languageOfStudy,
       tuition: money ? t('common.perYear', { amount: money.main }) : null,
     })}
-    jsonLd={[
-      programLd({
-        url: new URL(base, origin).href,
-        name: p.name.text,
-        level: p.level,
-        languageOfStudy: p.languageOfStudy,
-        durationYears: p.durationYears,
-        tuitionAmount: p.tuitionAmount,
-        tuitionCurrency: p.tuitionCurrency,
-        tuitionPerYearUsd: p.tuitionPerYearUsd,
-        applicationDeadline: p.applicationDeadline,
-        sourceUrl: p.sourceUrl,
-        lastChecked: p.lastChecked,
-        provider: {
-          type: provider.type,
-          name: provider.name.text,
-          url: new URL(providerHref ?? base, origin).href,
-          city: provider.city,
-          countryCode: provider.countryCode,
-        },
-      }),
-    ]}
+    jsonLd={[breadcrumbLd(origin, lang, crumbs, { href: base, label: p.name.text })]}
     markdownHref={`${base}.md`}
-    ogType="article"
     compare
     ministryStatuses={provider.ministryStatus ? [provider.ministryStatus] : []}
   >
-    <Breadcrumb
-      lang={lang}
-      items={[
-        { href: `/${lang}/search`, label: t('search.title') },
-        { href: providerHref ?? `/${lang}/search`, label: provider.name.text },
-      ]}
-      current={p.name.text}
-    />
+    <Breadcrumb lang={lang} items={crumbs} current={p.name.text} />
     <DetailLayout>
       <header slot="head" class="head">
         <div class="badges">

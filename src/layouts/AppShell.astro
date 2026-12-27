@@ -33,10 +33,9 @@ interface Props {
    * A programme or university page shows one; the default is all three.
    */
   ministryStatuses?: readonly MinistryStatus[] | undefined;
-  /** Passed to BaseLayout: structured data, the Markdown view and the Open Graph type. */
+  /** Passed to BaseLayout: structured data and the Markdown view. */
   jsonLd?: Record<string, unknown>[] | undefined;
   markdownHref?: string | undefined;
-  ogType?: 'website' | 'article' | undefined;
 }
 
 const {
@@ -49,7 +48,6 @@ const {
   ministryStatuses,
   jsonLd,
   markdownHref,
-  ogType,
 } = Astro.props;
 const t = getTranslations(lang);
 const items = navItems(lang);
@@ -74,7 +72,6 @@ const legalLinks = [
   noindex={noindex}
   jsonLd={jsonLd}
   markdownHref={markdownHref}
-  ogType={ogType}
 >
   <a class="skip-link" href="#main">
     {t('a11y.skipToContent')}

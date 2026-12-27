@@ -5,38 +5,14 @@ import {
   clip,
   DESCRIPTION_MAX,
   httpUrl,
-  isoDuration,
   jsonLdText,
   programDescription,
-  programLd,
   scholarshipLd,
   universityDescription,
   universityLd,
-  type ProgramLdFacts,
 } from '../../src/lib/seo';
 
 const t = getTranslations('en');
-
-const program: ProgramLdFacts = {
-  url: 'https://clavis.example/en/programs/p',
-  name: 'Medicine',
-  level: 'bachelor',
-  languageOfStudy: 'en',
-  durationYears: 6,
-  tuitionAmount: 30000,
-  tuitionCurrency: 'MYR',
-  tuitionPerYearUsd: 6400,
-  applicationDeadline: '2027-01-31',
-  sourceUrl: 'https://uni.example/medicine',
-  lastChecked: '2026-12-01',
-  provider: {
-    type: 'university',
-    name: 'Uni',
-    url: 'https://clavis.example/en/universities/u',
-    city: 'Kuala Lumpur',
-    countryCode: 'MY',
-  },
-};
 
 describe('jsonLdText', () => {
   test('no record text can close the script tag, and the JSON is unchanged', () => {
@@ -53,30 +29,6 @@ describe('structured data', () => {
     expect(httpUrl('javascript:alert(1)')).toBeUndefined();
     expect(httpUrl('not a url')).toBeUndefined();
     expect(httpUrl(null)).toBeUndefined();
-  });
-
-  test('durations are ISO 8601', () => {
-    expect(isoDuration(4)).toBe('P4Y');
-    expect(isoDuration(1.5)).toBe('P18M');
-    expect(isoDuration(0)).toBeUndefined();
-  });
-
-  test('a program uses its official currency, then USD, and no price when unknown', () => {
-    const official = programLd(program);
-    expect(official['@type']).toBe('EducationalOccupationalProgram');
-    expect(official['timeToComplete']).toBe('P6Y');
-    expect(JSON.stringify(official['offers'])).toContain('"priceCurrency":"MYR"');
-    const usd = programLd({ ...program, tuitionAmount: null, tuitionCurrency: null });
-    expect(JSON.stringify(usd['offers'])).toContain('"priceCurrency":"USD"');
-    const unknown = programLd({
-      ...program,
-      tuitionAmount: null,
-      tuitionCurrency: null,
-      tuitionPerYearUsd: null,
-      applicationDeadline: null,
-    });
-    expect(unknown).not.toHaveProperty('offers');
-    expect(unknown).not.toHaveProperty('applicationDeadline');
   });
 
   test('missing facts are left out, not written as null', () => {
@@ -96,22 +48,28 @@ describe('structured data', () => {
       name: 'Grant',
       provider: '',
       sourceUrl: 'https://grant.example',
-      lastChecked: 'soon',
     });
     expect(s).not.toHaveProperty('funder');
-    expect(s).not.toHaveProperty('dateModified');
   });
 
   test('a breadcrumb lists every step with absolute addresses', () => {
-    const ld = breadcrumbLd('https://clavis.example', [{ href: '/en', label: 'Clavis' }], {
-      href: '/en/universities/u',
-      label: 'Uni',
-    });
+    const ld = breadcrumbLd(
+      'https://clavis.example',
+      'en',
+      [{ href: '/en/search?tab=universities', label: 'Universities' }],
+      { href: '/en/universities/u', label: 'Uni' },
+    );
     expect(ld['itemListElement']).toEqual([
       { '@type': 'ListItem', position: 1, name: 'Clavis', item: 'https://clavis.example/en' },
       {
         '@type': 'ListItem',
         position: 2,
+        name: 'Universities',
+        item: 'https://clavis.example/en/search?tab=universities',
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
         name: 'Uni',
         item: 'https://clavis.example/en/universities/u',
       },

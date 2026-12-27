@@ -1,6 +1,5 @@
 ---
 import { getTranslations, type Lang } from '../i18n';
-import { breadcrumbLd, jsonLdText, SITE_NAME } from '../lib/seo';
 
 /**
  * Desktop breadcrumb; on phones a single back link to the parent. A link to the
@@ -15,13 +14,6 @@ interface Props {
 const { lang, items, current } = Astro.props;
 const t = getTranslations(lang);
 const parent = items.at(-1);
-// The same trail for search engines, from Home to this page.
-const trail = jsonLdText(
-  breadcrumbLd(Astro.url.origin, [{ href: `/${lang}`, label: SITE_NAME }, ...items], {
-    href: Astro.url.pathname,
-    label: current,
-  }),
-);
 ---
 
 <nav class="breadcrumb" aria-label={t('common.breadcrumb')}>
@@ -44,7 +36,7 @@ const trail = jsonLdText(
     <li aria-current="page">{current}</li>
   </ol>
 </nav>
-<script is:inline type="application/ld+json" set:html={trail} />
+
 <script>
   import { wireBackLinks } from '../lib/back-link';
 

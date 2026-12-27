@@ -1,6 +1,6 @@
 /**
  * What search engines and AI assistants read besides the page itself:
- * schema.org JSON-LD, Open Graph locales and the meta description of record
+ * schema.org JSON-LD, the site name for link previews and the meta description of record
  * pages. Built only from facts a page already shows; a fact that isn't
  * confirmed is left out, never filled with a guess (CLAUDE.md).
  */
@@ -10,9 +10,6 @@ import { languageName } from './format.ts';
 import { levelLabel, ministryLabel, yearsText } from './view.ts';
 
 export const SITE_NAME = 'Clavis';
-
-/** Open Graph locale of each page language. */
-export const OG_LOCALE: Record<Lang, string> = { tk: 'tk_TM', ru: 'ru_RU', en: 'en_US' };
 
 type JsonLd = Record<string, unknown>;
 
@@ -47,18 +44,6 @@ function compact(data: JsonLd): JsonLd {
   return Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
 }
 
-/** ISO 8601 duration of a programme: 4 → P4Y, 1.5 → P18M. Undefined when not a positive number. */
-export function isoDuration(years: number): string | undefined {
-  if (!Number.isFinite(years) || years <= 0) return undefined;
-  if (Number.isInteger(years)) return `P${years}Y`;
-  const months = Math.round(years * 12);
-  return months > 0 ? `P${months}M` : undefined;
-}
-
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-const isoDay = (value: string | null | undefined) =>
-  value && ISO_DAY.test(value) ? value : undefined;
-
 // ---------------------------------------------------------------------------
 // Site-wide
 // ---------------------------------------------------------------------------
@@ -88,16 +73,17 @@ export function siteLd(origin: string, lang: Lang, description: string): JsonLd[
   ];
 }
 
-/** The breadcrumb trail a page shows, ending with the page itself. */
+/** The breadcrumb trail a page shows, from Home (Clavis) to the page itself. */
 export function breadcrumbLd(
   origin: string,
+  lang: Lang,
   items: { href: string; label: string }[],
   current: { href: string; label: string },
 ): JsonLd {
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
-    itemListElement: [...items, current].map((item, i) => ({
+    itemListElement: [{ href: `/${lang}`, label: SITE_NAME }, ...items, current].map((item, i) => ({
       '@type': 'ListItem',
       position: i + 1,
       name: item.label,
@@ -132,7 +118,6 @@ export function universityLd(u: UniversityLdFacts): JsonLd {
   return compact({
     '@context': 'https://schema.org',
     '@type': 'CollegeOrUniversity',
-    '@id': `${u.url}#university`,
     name: u.name,
     url: u.url,
     sameAs: httpUrl(u.website),
@@ -143,7 +128,7 @@ export function universityLd(u: UniversityLdFacts): JsonLd {
 
 /** A pathway college runs foundation and language years; schema.org calls it an EducationalOrganization. */
 export function collegeLd(c: UniversityLdFacts): JsonLd {
-  return { ...universityLd(c), '@type': 'EducationalOrganization', '@id': `${c.url}#college` };
+  return { ...universityLd(c), '@type': 'EducationalOrganization' };
 }
 
 /** The official page the facts come from. */
@@ -152,86 +137,11 @@ function sourceRef(sourceUrl: string | null): JsonLd | undefined {
   return url ? { '@type': 'WebPage', url } : undefined;
 }
 
-export interface ProgramLdFacts {
-  url: string;
-  name: string;
-  level: ProgramLevel;
-  languageOfStudy: string;
-  durationYears: number;
-  /** Official yearly tuition and its ISO 4217 currency, else USD, else nothing. */
-  tuitionAmount: number | null;
-  tuitionCurrency: string | null;
-  tuitionPerYearUsd: number | null;
-  applicationDeadline: string | null;
-  sourceUrl: string | null;
-  lastChecked: string;
-  provider: Place & {
-    type: 'university' | 'college';
-    name: string;
-    url: string;
-  };
-}
-
-/** Tuition per year as a schema.org Offer; undefined when the cost isn't confirmed. */
-function tuitionOffer(p: ProgramLdFacts): JsonLd | undefined {
-  const official =
-    p.tuitionAmount !== null && p.tuitionCurrency && /^[A-Z]{3}$/.test(p.tuitionCurrency)
-      ? { price: p.tuitionAmount, currency: p.tuitionCurrency }
-      : p.tuitionPerYearUsd !== null
-        ? { price: p.tuitionPerYearUsd, currency: 'USD' }
-        : null;
-  if (!official) return undefined;
-  return {
-    '@type': 'Offer',
-    category: 'Tuition',
-    priceSpecification: {
-      '@type': 'UnitPriceSpecification',
-      price: official.price,
-      priceCurrency: official.currency,
-      unitText: 'year',
-    },
-  };
-}
-
-/** In English, as schema.org consumers expect; the page itself says it in the page language. */
-const LEVEL_NAME: Record<ProgramLevel, string> = {
-  bachelor: "Bachelor's",
-  foundation: 'Foundation year',
-  language: 'Language year',
-};
-
-export function programLd(p: ProgramLdFacts): JsonLd {
-  const provider = p.provider;
-  return compact({
-    '@context': 'https://schema.org',
-    '@type': 'EducationalOccupationalProgram',
-    '@id': `${p.url}#program`,
-    name: p.name,
-    url: p.url,
-    educationalCredentialAwarded: p.level === 'bachelor' ? "Bachelor's degree" : undefined,
-    educationalLevel: LEVEL_NAME[p.level],
-    inLanguage: /^[a-z]{2,3}$/.test(p.languageOfStudy) ? p.languageOfStudy : undefined,
-    timeToComplete: isoDuration(p.durationYears),
-    applicationDeadline: isoDay(p.applicationDeadline),
-    offers: tuitionOffer(p),
-    provider: {
-      '@type': provider.type === 'university' ? 'CollegeOrUniversity' : 'EducationalOrganization',
-      '@id': `${provider.url}#${provider.type}`,
-      name: provider.name,
-      url: provider.url,
-      address: address(provider),
-    },
-    subjectOf: sourceRef(p.sourceUrl),
-    dateModified: isoDay(p.lastChecked),
-  });
-}
-
 export interface ScholarshipLdFacts {
   url: string;
   name: string;
   provider: string;
   sourceUrl: string | null;
-  lastChecked: string;
 }
 
 /** A scholarship as a schema.org MonetaryGrant from its provider. */
@@ -239,12 +149,10 @@ export function scholarshipLd(s: ScholarshipLdFacts): JsonLd {
   return compact({
     '@context': 'https://schema.org',
     '@type': 'MonetaryGrant',
-    '@id': `${s.url}#scholarship`,
     name: s.name,
     url: s.url,
     funder: s.provider ? { '@type': 'Organization', name: s.provider } : undefined,
     subjectOf: sourceRef(s.sourceUrl),
-    dateModified: isoDay(s.lastChecked),
   });
 }
 

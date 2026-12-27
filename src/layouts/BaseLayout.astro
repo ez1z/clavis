@@ -5,7 +5,7 @@ import '../styles/base.css';
 import { LANGS, DEFAULT_LANG, getTranslations, localizePath, type Lang } from '../i18n';
 import TelegramApp from '../components/TelegramApp.astro';
 import { THEME_COOKIE, THEME_SCRIPT, themeFromCookie } from '../lib/theme';
-import { jsonLdText, OG_LOCALE, SITE_NAME } from '../lib/seo';
+import { jsonLdText, SITE_NAME } from '../lib/seo';
 
 interface Props {
   lang: Lang;
@@ -17,19 +17,9 @@ interface Props {
   jsonLd?: Record<string, unknown>[] | undefined;
   /** The same record as plain Markdown, for AI assistants (`…/slug.md`). */
   markdownHref?: string | undefined;
-  /** Open Graph type: a record page is an article, the rest the website. */
-  ogType?: 'website' | 'article' | undefined;
 }
 
-const {
-  lang,
-  title,
-  description,
-  noindex = false,
-  jsonLd = [],
-  markdownHref,
-  ogType = 'website',
-} = Astro.props;
+const { lang, title, description, noindex = false, jsonLd = [], markdownHref } = Astro.props;
 const t = getTranslations(lang);
 const { pathname, origin } = Astro.url;
 // Cached pages use the canonical query (lib/cache.ts), never the first visitor's raw one.
@@ -52,11 +42,7 @@ const canonical = urlFor(pathname);
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={metaDescription} />
-    {noindex ? (
-      <meta name="robots" content="noindex" />
-    ) : (
-      <meta name="robots" content="max-snippet:-1, max-image-preview:large" />
-    )}
+    {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />
     {LANGS.map((code) => (
       <link rel="alternate" hreflang={code} href={urlFor(localizePath(pathname, code))} />
@@ -72,19 +58,10 @@ const canonical = urlFor(pathname);
           <link rel="alternate" type="text/markdown" href={new URL(markdownHref, origin).href} />
         )}
         <meta property="og:site_name" content={SITE_NAME} />
-        <meta property="og:type" content={ogType} />
         <meta property="og:title" content={title} />
         <meta property="og:description" content={metaDescription} />
         <meta property="og:url" content={canonical} />
         <meta property="og:image" content={new URL('/icon-512.png', origin).href} />
-        <meta property="og:locale" content={OG_LOCALE[lang]} />
-        {LANGS.filter((code) => code !== lang).map((code) => (
-          <meta property="og:locale:alternate" content={OG_LOCALE[code]} />
-        ))}
-        <meta name="twitter:card" content="summary" />
-        {jsonLd.map((data) => (
-          <script is:inline type="application/ld+json" set:html={jsonLdText(data)} />
-        ))}
       </>
     )}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -93,5 +70,12 @@ const canonical = urlFor(pathname);
   <body>
     <slot />
     <TelegramApp />
+    {/* Structured data goes last: in <head> it pushed the program page past the first
+         round trip a slow phone gets, and first paint past 2 s (SPEC). Search engines
+         read JSON-LD anywhere in the page. */}
+    {!noindex &&
+      jsonLd.map((data) => (
+        <script is:inline type="application/ld+json" set:html={jsonLdText(data)} />
+      ))}
   </body>
 </html>

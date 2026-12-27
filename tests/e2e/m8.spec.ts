@@ -249,9 +249,7 @@ test.describe('Readable for search engines and AI assistants', () => {
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', /Medicine/);
     const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
     const types = blocks.map((text) => (JSON.parse(text) as { '@type': string })['@type']);
-    expect(types).toEqual(
-      expect.arrayContaining(['EducationalOccupationalProgram', 'BreadcrumbList']),
-    );
+    expect(types).toEqual(expect.arrayContaining(['BreadcrumbList']));
 
     const href = await page
       .locator('link[rel="alternate"][type="text/markdown"]')
@@ -264,6 +262,13 @@ test.describe('Readable for search engines and AI assistants', () => {
       '<http://localhost:4321/en/programs/demo-u1-medicine>; rel="canonical"',
     );
     expect(await markdown.text()).toMatch(/^# Medicine\n/);
+
+    await page.goto('/en/universities/demo-university-1');
+    const uni = await page.locator('script[type="application/ld+json"]').allTextContents();
+    expect(uni.map((text) => (JSON.parse(text) as { '@type': string })['@type'])).toEqual([
+      'CollegeOrUniversity',
+      'BreadcrumbList',
+    ]);
   });
 
   test('a Markdown view of an unknown record is a 404', async ({ request }) => {
