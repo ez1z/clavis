@@ -1,6 +1,6 @@
 ---
 /**
- * My Clav › Profile: nickname, language, theme, reminder channel, sign-in
+ * My Clav › Profile: nickname, language, theme, reminder channel, Telegram alerts, sign-in
  * methods (link Telegram / Google, add an email), sign out, delete account.
  * Plain forms that post back here (Post/Redirect/Get), so all of it works
  * without JavaScript.
@@ -77,6 +77,9 @@ if (Astro.request.method === 'POST') {
       displayName: field('displayName') ?? null,
       preferredLang: field('preferredLang'),
       reminderChannel: field('reminderChannel'),
+      // Checkboxes: absent means off. Without Telegram there is nowhere to send them.
+      notifyReplies: methods.has('telegram') ? form.has('notifyReplies') : false,
+      notifyChanges: methods.has('telegram') ? form.has('notifyChanges') : false,
     });
     if (parsed.success) {
       const patch = parsed.data;
@@ -261,6 +264,33 @@ const email = isPlaceholderEmail(signedIn.user.email) ? null : signedIn.user.ema
             </label>
           );
         })}
+      </fieldset>
+
+      <fieldset class="field" aria-describedby="profile-notify-hint">
+        <legend>{t('profile.notify')}</legend>
+        <p id="profile-notify-hint" class="muted-note">
+          {methods.has('telegram')
+            ? t('profile.notify.hint', { bot: bot ?? 'myclavisbot' })
+            : t('profile.reminder.needsTelegram')}
+        </p>
+        <label class="choice">
+          <input
+            type="checkbox"
+            name="notifyReplies"
+            checked={profile.notifyReplies}
+            disabled={!methods.has('telegram')}
+          />
+          {t('profile.notify.replies')}
+        </label>
+        <label class="choice">
+          <input
+            type="checkbox"
+            name="notifyChanges"
+            checked={profile.notifyChanges}
+            disabled={!methods.has('telegram')}
+          />
+          {t('profile.notify.changes')}
+        </label>
       </fieldset>
 
       <button type="submit" class="button submit">

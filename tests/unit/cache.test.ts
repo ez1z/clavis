@@ -38,6 +38,19 @@ describe('cachePolicy', () => {
     }
   });
 
+  test('Markdown views and llms.txt are cached like detail pages, whatever the query', () => {
+    for (const path of [
+      '/en/universities/demo-university-1.md?x=1',
+      '/tk/programs/demo-u1-medicine.md',
+      '/ru/scholarships/demo-scholarship-1.md',
+    ]) {
+      expect(policy(path), path).toEqual({ ttl: TTL.detail, query: '', memoryOnly: true });
+    }
+    expect(policy('/llms.txt?nocache=1')).toEqual({ ttl: TTL.detail, query: '' });
+    expect(policy('/en/colleges/demo-pathway-college-1.md')).toBeNull();
+    expect(policy('/en/universities/Bad_Slug.md')).toBeNull();
+  });
+
   test('Discussions: boards and threads for a minute; Ask never', () => {
     expect(policy('/en/discussions')).toEqual({
       ttl: TTL.discussions,

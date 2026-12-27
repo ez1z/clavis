@@ -7,7 +7,15 @@
 import { expect, test } from '@playwright/test';
 import { ownIpPerTest } from './account.ts';
 import { mainNavLink, msg } from './helpers.ts';
-import { events, fakeTelegram, fromTelegram, launchUrl, telegramId, THEMES } from './telegram.ts';
+import {
+  events,
+  fakeTelegram,
+  fromTelegram,
+  launchUrl,
+  telegramId,
+  THEMES,
+  webhookSecret,
+} from './telegram.ts';
 
 ownIpPerTest();
 
@@ -176,4 +184,80 @@ test('Share with parents uses Telegram’s share sheet', async ({ page }, info) 
   expect(link.pathname).toBe('/share/url');
   expect(link.searchParams.get('url')).toBe(url);
   expect(link.searchParams.get('text')).toBe(msg('en', 'share.message'));
+});
+
+test('startapp deep link opens that page, and Back goes Home', async ({ page, browser }, info) => {
+  const id = telegramId(info);
+  await fakeTelegram(page);
+  await page.goto(await launchUrl(id, { lang: 'en', startParam: 'u-1' }));
+  await expect(page).toHaveURL(/\/en\/universities\/demo-university-1$/);
+  await fromTelegram(page, 'back_button_pressed');
+  await expect(page).toHaveURL(/\/en$/);
+
+  // Plain page param (match) and unpublished record (u-9 → falls back to Home).
+  for (const [startParam, expected] of [
+    ['match', /\/en\/match$/],
+    ['u-9', /\/en$/],
+  ] as const) {
+    const ctx = await browser.newContext();
+    const p = await ctx.newPage();
+    await fakeTelegram(p);
+    await p.goto(await launchUrl(id, { lang: 'en', startParam }));
+    await expect(p).toHaveURL(expected);
+    await ctx.close();
+  }
+});
+
+test('webhook checks its secret and answers /start deep links', async ({ request }, info) => {
+  const chatId = telegramId(info);
+  const update = {
+    update_id: 101,
+    message: {
+      message_id: 1,
+      from: { id: chatId, language_code: 'en' },
+      chat: { id: chatId, type: 'private' },
+      text: '/start u-1',
+    },
+  };
+
+  const refused = await request.post('/api/telegram/webhook', { data: update });
+  expect(refused.status()).toBe(401);
+
+  const accepted = await request.post('/api/telegram/webhook', {
+    headers: { 'X-Telegram-Bot-Api-Secret-Token': webhookSecret() },
+    data: update,
+  });
+  expect(accepted.status()).toBe(200);
+  expect(accepted.headers()['cache-control']).toContain('no-store');
+
+  const mail = await request.get(`/api/dev/mailbox?to=tg-${chatId}`);
+  expect(mail.status()).toBe(200);
+  const entry = (await mail.json()) as { text: string };
+  expect(entry.text).toContain(msg('en', 'bot.start.welcome'));
+  expect(entry.text).toContain(encodeURIComponent('/en/universities/demo-university-1'));
+});
+
+test('Profile toggles Telegram alerts and requests write access', async ({ page }, info) => {
+  await fakeTelegram(page);
+  await page.goto(await launchUrl(telegramId(info), { lang: 'en' }));
+  await expect(page).toHaveURL(/\/en$/);
+
+  await page.goto('/en/my/profile');
+  const replies = page.getByLabel(msg('en', 'profile.notify.replies'));
+  const changes = page.getByLabel(msg('en', 'profile.notify.changes'));
+  await expect(replies).not.toBeChecked();
+  await expect(changes).not.toBeChecked();
+
+  await replies.check();
+  await expect
+    .poll(async () =>
+      (await events(page, '/en/my/profile')).some((e) => e.type === 'web_app_request_write_access'),
+    )
+    .toBe(true);
+
+  await changes.check();
+  await page.getByRole('button', { name: msg('en', 'profile.save') }).click();
+  await expect(page).toHaveURL(/\/en\/my\/profile\?updated=1$/);
+  await expect(page.getByLabel(msg('en', 'profile.notify.replies'))).toBeChecked();
+  await expect(page.getByLabel(msg('en', 'profile.notify.changes'))).toBeChecked();
 });

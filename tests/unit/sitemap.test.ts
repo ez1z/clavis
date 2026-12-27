@@ -1,5 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loadSitemapEntries, robotsTxt, sitemapXml, STATIC_PATHS } from '../../src/lib/sitemap';
+import {
+  AI_AGENTS,
+  loadSitemapEntries,
+  robotsTxt,
+  sitemapXml,
+  STATIC_PATHS,
+} from '../../src/lib/sitemap';
 import { createTestDb, type TestDb } from './db/test-db';
 
 let t: TestDb;
@@ -72,5 +78,27 @@ describe('sitemap', () => {
     expect(robots).toContain('Sitemap: https://clavis.example/sitemap.xml');
     expect(robots).toContain('Disallow: /admin');
     expect(robots).toContain('Disallow: /en/my');
+    // The request form and "My requests" are out; the public list stays in.
+    expect(robots).toContain('Disallow: /en/request$\n');
+    expect(robots).toContain('Disallow: /en/request?\n');
+    expect(robots).toContain('Disallow: /en/requests/mine\n');
+    expect(robots).not.toMatch(/^Disallow: \/en\/requests?$/m);
+  });
+
+  it('robots.txt welcomes AI crawlers with the same rules as everyone else', () => {
+    const robots = robotsTxt('https://clavis.example');
+    // One group: every agent line comes before the first rule, so no bot gets other rules.
+    const firstRule = robots.indexOf('Disallow:');
+    for (const agent of ['*', ...AI_AGENTS]) {
+      const at = robots.indexOf(`User-agent: ${agent}\n`);
+      expect(at, agent).toBeGreaterThan(-1);
+      expect(at, agent).toBeLessThan(firstRule);
+    }
+    expect(robots.match(/^User-agent:/gm)).toHaveLength(AI_AGENTS.length + 1);
+    expect(robots).toContain('https://clavis.example/llms.txt');
+    // Endless filter combinations stay out; the plain pages stay in.
+    expect(robots).toContain('Disallow: /tk/search?');
+    expect(robots).not.toMatch(/^Disallow: \/tk\/search$/m);
+    expect(robots).not.toMatch(/^Disallow: \/tk\/(universities|programs|scholarships)\/$/m);
   });
 });
