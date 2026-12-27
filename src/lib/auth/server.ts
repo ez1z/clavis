@@ -20,8 +20,13 @@ import { clientIp, getDb } from '../server.ts';
 import { CODE_LENGTH, createAuth, LANG_HEADER, type Auth } from './auth.ts';
 import { isPlaceholderEmail, type MarkUsed } from './telegram-plugin.ts';
 import { verifyInitData, type TelegramCheck } from './telegram.ts';
-import type { TelegramSender } from '../reminders.ts';
-import { botSender, consoleTelegramSender } from '../telegram-bot.ts';
+import {
+  botApi,
+  consoleBotApi,
+  senderOf,
+  type BotApi,
+  type TelegramSender,
+} from '../telegram-bot.ts';
 
 /** `env` with the optional parts typed loosely (the email binding exists only in production). */
 const vars = env as unknown as Record<string, string | undefined> & {
@@ -70,9 +75,23 @@ export function getMailer(): Mailer {
  * (Telegram reminders then wait, unsent and unlogged, until it is set up).
  */
 export function getTelegramSender(): TelegramSender | null {
-  if (isLocalSite()) return consoleTelegramSender(devMailboxEnabled() ? env.KV : null);
+  const api = getBotApi();
+  return api ? senderOf(api) : null;
+}
+
+/** The Bot API for the webhook and alerts: same rules as `getTelegramSender`. */
+export function getBotApi(): BotApi | null {
+  if (isLocalSite()) return consoleBotApi(devMailboxEnabled() ? env.KV : null);
   const token = vars['TELEGRAM_BOT_TOKEN'];
-  return token ? botSender(token) : null;
+  return token ? botApi(token) : null;
+}
+
+/**
+ * Telegram sends it in `X-Telegram-Bot-Api-Secret-Token` with every webhook call
+ * (set by `pnpm bot:setup`). Unset: the webhook answers nothing.
+ */
+export function telegramWebhookSecret(): string | null {
+  return vars['TELEGRAM_WEBHOOK_SECRET'] || null;
 }
 
 export function googleEnabled(): boolean {

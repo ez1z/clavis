@@ -58,6 +58,7 @@ describe('migrations', () => {
         'tracker_tasks',
         'share_links',
         'reminder_log',
+        'reminder_snoozes',
         'topics',
         'threads',
         'replies',

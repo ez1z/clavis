@@ -2,6 +2,8 @@ import type { APIRoute } from 'astro';
 import * as z from 'zod';
 import { ensureProfile, profileSchema, updateProfile } from '../../../lib/account';
 import { json, readWrite, reply, requireWriter } from '../../../lib/api';
+import { alertAfterResponse } from '../../../lib/bot/after';
+import { notifyReply } from '../../../lib/bot/alerts';
 import { createReply, replyBodySchema } from '../../../lib/discussions';
 import { getDb } from '../../../lib/server';
 
@@ -13,7 +15,7 @@ const bodySchema = z.object({
 });
 
 /** Reply to a question: thirty replies per user per day. */
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, locals }) => {
   const req = await readWrite(request);
   if (!req) return json({ error: 'invalid' }, 400);
   const gate = await requireWriter(request, req);
@@ -31,6 +33,8 @@ export const POST: APIRoute = async ({ request }) => {
     const status = result.error === 'daily' ? 429 : result.error === 'notFound' ? 404 : 409;
     return reply(req, { ok: false, error: result.error, status });
   }
+  const replyId = result.id;
+  alertAfterResponse(locals, 'reply alert', (d) => notifyReply(d.db, d.send, d.siteUrl, replyId));
   if (nickname.data) {
     const profile = await ensureProfile(db, userId, req.lang);
     if (!profile.displayName) await updateProfile(db, userId, { displayName: nickname.data });
