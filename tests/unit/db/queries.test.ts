@@ -10,6 +10,7 @@ import {
   searchUniversities,
   type SearchPage,
 } from '../../../src/lib/db/queries.ts';
+import { TUITION_CAP_USD } from '../../../src/lib/format.ts';
 import { parseProgramFilters, parseUniversityFilters } from '../../../src/lib/search/filters.ts';
 import { createTestDb, TODAY, type TestDb } from './test-db.ts';
 
@@ -199,6 +200,15 @@ describe('searchPrograms', () => {
       const firstOther = statuses.findIndex((s) => s !== 'approved');
       expect(firstOther).toBe(16);
       expect(statuses.slice(firstOther).includes('approved')).toBe(false);
+    });
+
+    test('relevance: within the tuition cap first, cost not confirmed next, over the cap last', async () => {
+      const page = await programs('', 'en', 100);
+      const band = (usd: number | null) => (usd === null ? 1 : usd > TUITION_CAP_USD ? 2 : 0);
+      const approved = page.items.filter((p) => p.provider.ministryStatus === 'approved');
+      const bands = approved.map((p) => band(p.tuitionPerYearUsd));
+      expect(new Set(bands).size).toBe(3);
+      expect(bands).toEqual([...bands].sort((a, b) => a - b));
     });
   });
 
