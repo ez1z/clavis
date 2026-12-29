@@ -24,6 +24,7 @@ import {
 import { alias, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { Lang } from '../../i18n/config.ts';
 import { daysBetween, isScholarshipOpen } from '../dates.ts';
+import { TUITION_CAP_USD } from '../format.ts';
 import {
   directEntry,
   isPreYear,
@@ -727,6 +728,11 @@ function textRank(table: 'program_search' | 'university_search', id: AnySQLiteCo
   return sql`(select rank from ${sql.identifier(table)} where ${sql.identifier(table)} match ${fts} and rowid = ${id})`;
 }
 
+/** 0 = yearly tuition within the cap, 1 = cost not confirmed, 2 = over the cap. */
+function capBand(usd: AnySQLiteColumn) {
+  return sql`case when ${usd} is null then 1 when ${usd} > ${TUITION_CAP_USD} then 2 else 0 end`;
+}
+
 /** The program search's conditions, shared by the page query and the live count. */
 function programSearchWhere(db: Db, f: ProgramFilters, today: string, extra?: SQL): SQL {
   const fts = toFtsQuery(f.q);
@@ -796,10 +802,13 @@ export function programSearchQuery(
   const ranking = rankingSql(universities);
   const deadline = programs.applicationDeadline;
   const order: SQL[] = {
-    // Best text match first (with a query), then Ministry-approved, then the most recently checked.
+    // Best text match first (with a query), then Ministry-approved, then within
+    // the tuition cap (cost not confirmed next, over the cap last), then the most
+    // recently checked.
     relevance: [
       ...(fts ? [asc(textRank('program_search', programs.id, fts))] : []),
       desc(sql`coalesce(${universities.ministryStatus} = 'approved', 0)`),
+      asc(capBand(programs.tuitionPerYearUsd)),
       desc(programs.lastChecked),
     ],
     tuition: [asc(sql`${programs.tuitionPerYearUsd} is null`), asc(programs.tuitionPerYearUsd)],
