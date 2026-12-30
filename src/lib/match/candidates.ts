@@ -27,6 +27,7 @@ import {
   any,
   COLLEGE_KEYS,
   loadTexts,
+  localCompetitiveness,
   mainVisible,
   openScholarship,
   pick,
@@ -250,7 +251,7 @@ async function queryCandidates(
   };
   const q = candidateDetailQueries(db, ids, today);
   const [texts, pathwayRows, byProgram, byUniversity, byCountry, cityRows] = await Promise.all([
-    loadTexts(db, lang, textRequest(rows), ['name']),
+    loadTexts(db, lang, textRequest(rows), ['name', 'competitiveness_basis']),
     q.pathways,
     q.byProgram,
     q.byUniversity,
@@ -286,8 +287,14 @@ async function queryCandidates(
       requirements: withMinimums(r.requirements),
       // Drizzle gives null for a joined object whose columns are all null.
       competitiveness:
-        (r.own && toCompetitiveness(r.own)) ??
-        (r.universityLevel && toCompetitiveness(r.universityLevel)),
+        localCompetitiveness(r.own && toCompetitiveness(r.own), texts, 'program', r.program.id) ??
+        (r.university &&
+          localCompetitiveness(
+            r.universityLevel && toCompetitiveness(r.universityLevel),
+            texts,
+            'university',
+            r.university.id,
+          )),
       city: rowToCityFacts(facts.get(`${countryOf(r)}/${cityOf(r)}`)),
       firstYearUsd: r.firstYearUsd === null ? null : Math.round(r.firstYearUsd),
       scholarships: [...grants.values()].map((g) => ({
