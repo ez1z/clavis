@@ -10,7 +10,6 @@ interface Props {
     | 'discussions'
     | 'my'
     | 'shield'
-    | 'no-ads'
     | 'gift'
     | 'send'
     | 'arrow'
@@ -56,12 +55,6 @@ const { name } = Astro.props;
     <>
       <path d="M12 3.5 5 6v5.5c0 4.3 3 7.6 7 9 4-1.4 7-4.7 7-9V6z" />
       <path d="m9 12 2.2 2.2L15.5 10" />
-    </>
-  )}
-  {name === 'no-ads' && (
-    <>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="m6 6 12 12" />
     </>
   )}
   {name === 'gift' && (
