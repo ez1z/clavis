@@ -52,6 +52,20 @@ const RANKINGS = [
 
 const intText = (n: number | null) => (n === null ? '' : String(n));
 
+const BASIS_TEXTS = ['name', 'ministry_basis', 'competitiveness_basis'];
+/** No tk or ru text: removes the translations when the English note is gone. */
+const NO_TEXT = { tk: '', ru: '' };
+
+/** The four admission fields as text, with the basis taken from its English column. */
+export function admissionFields(form: FormData, basis: Translated): Record<string, string> {
+  return Object.fromEntries(
+    COMPETITIVENESS_FIELDS.map((n) => [
+      n,
+      n === 'competitiveness_basis' ? basis.en : text(form, n),
+    ]),
+  );
+}
+
 /** Admission level fields (universities and programs share them). */
 export function admissionSection(t: Translate, hint: MessageKey): Section {
   return {
@@ -67,11 +81,11 @@ export function admissionSection(t: Translate, hint: MessageKey): Section {
         suggestion: { from: 'competitiveness_suggestion', label: 'admin.hint.suggested' },
       },
       {
-        kind: 'text',
+        kind: 'translated',
         name: 'competitiveness_basis',
         label: 'admin.field.competitivenessBasis',
-        placeholder: 'Acceptance rate 9%',
-        maxLength: 200,
+        multiline: true,
+        rows: 2,
       },
       { kind: 'url', name: 'competitiveness_source_url', label: 'admin.field.sourceUrl' },
       { kind: 'date', name: 'competitiveness_last_checked', label: 'admin.field.lastChecked' },
@@ -132,7 +146,7 @@ export const universitiesAdmin: RecordType = {
       logo_key: '',
       photo_key: '',
       ministry_status: 'unchecked',
-      ministry_basis: '',
+      ministry_basis: { en: '', tk: '', ru: '' },
       ranking_qs: '',
       ranking_the: '',
       ranking_arwu: '',
@@ -143,7 +157,7 @@ export const universitiesAdmin: RecordType = {
       living_cost_last_checked: '',
       living_cost_source_url: '',
       competitiveness: '',
-      competitiveness_basis: '',
+      competitiveness_basis: { en: '', tk: '', ru: '' },
       competitiveness_source_url: '',
       competitiveness_last_checked: '',
       source_url: '',
@@ -155,7 +169,7 @@ export const universitiesAdmin: RecordType = {
   async load(db, id) {
     const [u] = await db.select().from(universities).where(eq(universities.id, id)).limit(1);
     if (!u) return null;
-    const texts = await readTexts(db, 'university', id, ['name']);
+    const texts = await readTexts(db, 'university', id, BASIS_TEXTS);
     return {
       name: { en: u.name, ...(texts['name'] ?? { tk: '', ru: '' }) },
       slug: u.slug,
@@ -166,7 +180,7 @@ export const universitiesAdmin: RecordType = {
       logo_key: u.logoKey ?? '',
       photo_key: u.photoKey ?? '',
       ministry_status: u.ministryStatus,
-      ministry_basis: u.ministryBasis ?? '',
+      ministry_basis: { en: u.ministryBasis ?? '', ...(texts['ministry_basis'] ?? NO_TEXT) },
       ranking_qs: intText(u.rankingQs),
       ranking_the: intText(u.rankingThe),
       ranking_arwu: intText(u.rankingArwu),
@@ -177,6 +191,10 @@ export const universitiesAdmin: RecordType = {
       living_cost_last_checked: u.livingCostLastChecked ?? '',
       living_cost_source_url: u.livingCostSourceUrl ?? '',
       ...competitivenessValues(u),
+      competitiveness_basis: {
+        en: u.competitivenessBasis ?? '',
+        ...(texts['competitiveness_basis'] ?? NO_TEXT),
+      },
       // Shown under an empty level as a starting point; never read back on save.
       competitiveness_suggestion: suggestCompetitiveness(u) ?? '',
       source_url: u.sourceUrl ?? '',
@@ -227,10 +245,12 @@ export const universitiesAdmin: RecordType = {
             required: true,
           },
           {
-            kind: 'text',
+            kind: 'translated',
             name: 'ministry_basis',
             label: 'admin.field.ministryBasis',
             hint: 'admin.hint.ministryBasis',
+            multiline: true,
+            rows: 2,
           },
           ...RANKINGS.map(([name, label]) => ({
             kind: 'number' as const,
@@ -294,6 +314,7 @@ export const universitiesAdmin: RecordType = {
 
   parse(form, today) {
     const name: Translated = translated(form, 'name');
+    const ministryBasis = translated(form, 'ministry_basis');
     const v = {
       slug: text(form, 'slug') || slugify(name.en),
       country_code: text(form, 'country_code').toUpperCase(),
@@ -303,7 +324,7 @@ export const universitiesAdmin: RecordType = {
       logo_key: text(form, 'logo_key'),
       photo_key: text(form, 'photo_key'),
       ministry_status: text(form, 'ministry_status'),
-      ministry_basis: text(form, 'ministry_basis'),
+      ministry_basis: ministryBasis.en,
       source_url: text(form, 'source_url'),
       last_checked: lastCheckedOnSave(form, today),
       published: flag(form, 'published'),
@@ -316,8 +337,17 @@ export const universitiesAdmin: RecordType = {
       living_cost_source_url: text(form, 'living_cost_source_url'),
     };
     const rankingText = Object.fromEntries(RANKINGS.map(([n]) => [n, text(form, n)]));
-    const admissionText = Object.fromEntries(COMPETITIVENESS_FIELDS.map((n) => [n, text(form, n)]));
-    const values: FormValues = { name, ...v, ...rankingText, ...living, ...admissionText };
+    const admissionBasis = translated(form, 'competitiveness_basis');
+    const admissionText = admissionFields(form, admissionBasis);
+    const values: FormValues = {
+      name,
+      ...v,
+      ministry_basis: ministryBasis,
+      ...rankingText,
+      ...living,
+      ...admissionText,
+      competitiveness_basis: admissionBasis,
+    };
     const errors: FormErrors = {};
     checkPublicRecord(
       {
@@ -411,6 +441,20 @@ export const universitiesAdmin: RecordType = {
               ? db.insert(universities).values({ id: recordId, ...row })
               : db.update(universities).set(row).where(eq(universities.id, id)),
             ...textStatements(db, 'university', recordId, 'name', name),
+            ...textStatements(
+              db,
+              'university',
+              recordId,
+              'ministry_basis',
+              v.ministry_basis ? ministryBasis : NO_TEXT,
+            ),
+            ...textStatements(
+              db,
+              'university',
+              recordId,
+              'competitiveness_basis',
+              admission.value ? admissionBasis : NO_TEXT,
+            ),
             auditInsert(db, {
               adminId,
               action: id === null ? 'create' : 'update',

@@ -2,6 +2,7 @@
  * M2 page queries against the demo seed (see scripts/seed-data.ts): university,
  * college, scholarship search, Compare, text search and the records a request can be about.
  */
+import { and, eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import {
   findReportTarget,
@@ -105,6 +106,41 @@ describe('getUniversityPage', () => {
     // 1201 (Pathway College 2) leads to 601 at Demo University 6.
     const page = await getUniversityPage(t.db, 'demo-university-6', opts);
     expect(page?.preYears.map((p) => p.id)).toEqual(expect.arrayContaining([602, 1201]));
+  });
+
+  test('Ministry reason and admission note in Turkmen, English where not translated', async () => {
+    const [u1] = await t.db.select().from(universities).where(eq(universities.id, 1));
+    expect(u1?.ministryBasis).toBeTruthy();
+    expect(u1?.competitivenessBasis).toBeTruthy();
+    const rows = [
+      { field: 'ministry_basis', text: 'Ministrligiň sanawy' },
+      { field: 'competitiveness_basis', text: 'Kabul derejesi' },
+    ].map((r) => ({ entityType: 'university' as const, entityId: '1', lang: 'tk' as const, ...r }));
+    await t.db.insert(translations).values(rows);
+    try {
+      const tk = await getUniversityPage(t.db, 'demo-university-1', { lang: 'tk', today: TODAY });
+      expect(tk?.university.ministryBasis).toBe('Ministrligiň sanawy');
+      expect(tk?.competitiveness?.basis).toBe('Kabul derejesi');
+      const ru = await getUniversityPage(t.db, 'demo-university-1', { lang: 'ru', today: TODAY });
+      expect(ru?.university.ministryBasis).toBe(u1?.ministryBasis);
+      expect(ru?.competitiveness?.basis).toBe(u1?.competitivenessBasis);
+      const list = await searchUniversities(t.db, parseUniversityFilters(new URLSearchParams()), {
+        lang: 'tk',
+        today: TODAY,
+        pageSize: 100,
+      });
+      expect(list.items.find((u) => u.id === 1)?.ministryBasis).toBe('Ministrligiň sanawy');
+    } finally {
+      await t.db
+        .delete(translations)
+        .where(
+          and(
+            eq(translations.entityType, 'university'),
+            eq(translations.entityId, '1'),
+            inArray(translations.field, ['ministry_basis', 'competitiveness_basis']),
+          ),
+        );
+    }
   });
 
   test('university page carries city facts and admission level', async () => {

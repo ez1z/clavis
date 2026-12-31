@@ -328,7 +328,8 @@ describe('record forms', () => {
       country_code: String(before?.['country_code']),
       city: 'Edited City',
       ministry_status: 'approved',
-      ministry_basis: '',
+      ministry_basis_en: '',
+      ministry_basis_tk: 'Diňe türkmençe',
       source_url: 'https://example.org/u1',
       last_checked: TODAY,
       last_checked_was: TODAY,
@@ -337,13 +338,26 @@ describe('record forms', () => {
     expect(unis.parse(form(fields), TODAY).errors['ministry_basis']?.key).toBe(
       'admin.error.basisNeeded',
     );
-    const parsed = unis.parse(form({ ...fields, ministry_basis: 'QS 400' }), TODAY);
+    const parsed = unis.parse(
+      form({
+        ...fields,
+        ministry_basis_en: 'QS 400',
+        ministry_basis_tk: 'QS 400-nji orun',
+        ministry_basis_ru: 'QS, 400-е место',
+      }),
+      TODAY,
+    );
     expect(parsed.errors).toEqual({});
     expect((await parsed.save(db.db, ADMIN, 1, before)).ok).toBe(true);
     const [u] = await db.db.select().from(universities).where(eq(universities.id, 1));
     expect(u).toMatchObject({ city: 'Edited City', ministryBasis: 'QS 400' });
     const after = await unis.load(db.db, 1);
     expect(after?.['name']).toEqual({ en: 'Demo University 1', tk: '', ru: 'Демо-университет 1' });
+    expect(after?.['ministry_basis']).toEqual({
+      en: 'QS 400',
+      tk: 'QS 400-nji orun',
+      ru: 'QS, 400-е место',
+    });
     const [audit] = await listAudit(db.db, { entityType: 'university', entityId: '1' });
     expect(audit?.diff).toMatchObject({ city: [before?.['city'], 'Edited City'] });
   });
@@ -500,7 +514,7 @@ describe('match data in admin', () => {
         ...fields,
         last_checked_was: fields['last_checked'] ?? '',
         competitiveness: 'competitive',
-        competitiveness_basis: 'Acceptance rate 30%',
+        competitiveness_basis_en: 'Acceptance rate 30%',
         competitiveness_source_url: 'https://example.org/u4/admission',
       }),
       TODAY,
@@ -544,7 +558,9 @@ describe('match data in admin', () => {
       form({
         ...base,
         competitiveness: 'very_competitive',
-        competitiveness_basis: 'Ten places a year',
+        competitiveness_basis_en: 'Ten places a year',
+        competitiveness_basis_tk: 'Ýylda on orun',
+        competitiveness_basis_ru: 'Десять мест в год',
         competitiveness_source_url: 'https://example.org/p/admission',
       }),
       TODAY,
@@ -563,7 +579,29 @@ describe('match data in admin', () => {
     });
     expect(row?.competitiveness).toBe('very_competitive');
     const loaded = await programs_.load(db.db, saved.id);
-    expect(loaded).toMatchObject({ toefl_min: '80', sat_min: '1200', grade_min: '4.5' });
+    expect(loaded).toMatchObject({
+      toefl_min: '80',
+      sat_min: '1200',
+      grade_min: '4.5',
+      competitiveness_basis: {
+        en: 'Ten places a year',
+        tk: 'Ýylda on orun',
+        ru: 'Десять мест в год',
+      },
+    });
+
+    // Clearing the level removes its Turkmen and Russian notes too.
+    const cleared = programs_.parse(
+      form({ ...base, competitiveness_basis_tk: 'Ýylda on orun' }),
+      TODAY,
+    );
+    expect(cleared.errors).toEqual({});
+    expect((await cleared.save(db.db, ADMIN, saved.id, loaded)).ok).toBe(true);
+    expect((await programs_.load(db.db, saved.id))?.['competitiveness_basis']).toEqual({
+      en: '',
+      tk: '',
+      ru: '',
+    });
   });
 });
 

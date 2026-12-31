@@ -191,6 +191,8 @@ export function moeStatements(matches: MoeMatch[], { file }: { file: string }): 
     .filter((m) => m.changes)
     .flatMap((m) => [
       `UPDATE universities SET ministry_status = 'approved', ministry_basis = ${sqlValue(m.basis)}, ${m.column} = ${m.position} WHERE slug = ${sqlValue(m.university.slug)};`,
+      // The old reason's Turkmen and Russian texts no longer match; the page shows English until they are written again.
+      `DELETE FROM translations WHERE entity_type = 'university' AND field = 'ministry_basis' AND lang IN ('tk', 'ru') AND entity_id = (SELECT CAST(id AS TEXT) FROM universities WHERE slug = ${sqlValue(m.university.slug)});`,
       `INSERT INTO audit_log (admin_id, action, entity_type, entity_id, diff) VALUES (NULL, 'import', 'university', (SELECT CAST(id AS TEXT) FROM universities WHERE slug = ${sqlValue(m.university.slug)}), ${sqlValue(
         JSON.stringify({
           file,

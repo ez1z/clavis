@@ -252,6 +252,34 @@ export function toCompetitiveness(row: {
   return { level, basis, sourceUrl, lastChecked };
 }
 
+/**
+ * A basis note (Ministry reason, admission level) in the page language: the tk
+ * or ru translation, else the English column.
+ */
+export function localBasis(
+  texts: Texts,
+  type: EntityType,
+  id: number,
+  field: 'ministry_basis' | 'competitiveness_basis',
+  base: string | null,
+): string | null {
+  return base === null ? null : (texts.get(type, id, field, base)?.text ?? base);
+}
+
+/** The admission level with its basis in the page language. */
+export function localCompetitiveness(
+  view: CompetitivenessView | null,
+  texts: Texts,
+  type: EntityType,
+  id: number,
+): CompetitivenessView | null {
+  if (view === null) return null;
+  return {
+    ...view,
+    basis: localBasis(texts, type, id, 'competitiveness_basis', view.basis) ?? view.basis,
+  };
+}
+
 export interface ProgramPage {
   program: ProgramSummary & { requirements: ProgramRequirements };
   /** Ways to reach a bachelor's through this program, shortest first. */
@@ -954,7 +982,7 @@ export async function searchUniversities(
       university: rows.map((r) => r.university.id),
       country: rows.map((r) => r.university.countryCode),
     },
-    ['name'],
+    ['name', 'ministry_basis'],
   );
   return {
     items: rows.map(({ university: u }) => ({
@@ -965,7 +993,7 @@ export async function searchUniversities(
       countryCode: u.countryCode,
       countryName: texts.name('country', u.countryCode, u.countryCode),
       ministryStatus: u.ministryStatus,
-      ministryBasis: u.ministryBasis,
+      ministryBasis: localBasis(texts, 'university', u.id, 'ministry_basis', u.ministryBasis),
       rankings: {
         qs: u.rankingQs,
         the: u.rankingThe,

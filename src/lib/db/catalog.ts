@@ -21,6 +21,8 @@ import {
   COLLEGE_KEYS,
   getProgramPageById,
   loadTexts,
+  localBasis,
+  localCompetitiveness,
   mainVisible,
   mergeRequests,
   PAGE_SIZE,
@@ -248,7 +250,7 @@ export async function getUniversityPage(
       textRequest(outOf),
       { scholarship: [...uniWide, ...linked].map((s) => s.id) },
     ),
-    ['name', 'other_tests'],
+    ['name', 'other_tests', 'ministry_basis', 'competitiveness_basis'],
   );
   const summaryOf = (row: (typeof own)[number]) => toSummary(row, self.university, null, texts);
 
@@ -372,7 +374,7 @@ export async function getUniversityPage(
       countryCode: u.countryCode,
       countryName: texts.name('country', u.countryCode, u.countryCode),
       ministryStatus: u.ministryStatus,
-      ministryBasis: u.ministryBasis,
+      ministryBasis: localBasis(texts, 'university', u.id, 'ministry_basis', u.ministryBasis),
       rankings: {
         qs: u.rankingQs,
         the: u.rankingThe,
@@ -388,7 +390,7 @@ export async function getUniversityPage(
       website: u.website,
     },
     city: rowToCityFacts(facts[0]),
-    competitiveness: toCompetitiveness(u),
+    competitiveness: localCompetitiveness(toCompetitiveness(u), texts, 'university', u.id),
     bachelors,
     preYears,
     scholarships: found,

@@ -50,12 +50,11 @@ import {
 import { deleteTexts, readTexts, textStatements } from '../texts.ts';
 import { otherTestsText, parseOtherTests, withMinimums } from '../../requirements.ts';
 import {
-  COMPETITIVENESS_FIELDS,
   competitivenessColumns,
   competitivenessValues,
   readCompetitiveness,
 } from '../competitiveness.ts';
-import { admissionSection } from './universities.ts';
+import { admissionFields, admissionSection } from './universities.ts';
 
 type Level = (typeof PROGRAM_LEVELS)[number];
 
@@ -150,7 +149,7 @@ export const programsAdmin: RecordType = {
       other_tests: { en: '', tk: '', ru: '' },
       documents: [],
       competitiveness: '',
-      competitiveness_basis: '',
+      competitiveness_basis: { en: '', tk: '', ru: '' },
       competitiveness_source_url: '',
       competitiveness_last_checked: '',
       source_url: '',
@@ -162,7 +161,11 @@ export const programsAdmin: RecordType = {
   async load(db, id) {
     const [p] = await db.select().from(programs).where(eq(programs.id, id)).limit(1);
     if (!p) return null;
-    const texts = await readTexts(db, 'program', id, ['name', 'other_tests']);
+    const texts = await readTexts(db, 'program', id, [
+      'name',
+      'other_tests',
+      'competitiveness_basis',
+    ]);
     const r = withMinimums(p.requirements);
     const num = (n: number | null) => (n === null ? '' : String(n));
     return {
@@ -190,6 +193,10 @@ export const programsAdmin: RecordType = {
       },
       documents: [...p.requirements.documents],
       ...competitivenessValues(p),
+      competitiveness_basis: {
+        en: p.competitivenessBasis ?? '',
+        ...(texts['competitiveness_basis'] ?? { tk: '', ru: '' }),
+      },
       source_url: p.sourceUrl ?? '',
       last_checked: p.lastChecked,
       published: p.published,
@@ -377,15 +384,15 @@ export const programsAdmin: RecordType = {
     const minimumText: Record<string, string> = Object.fromEntries(
       MINIMUMS.map(([n]) => [n, text(form, n)]),
     );
-    const admissionText: Record<string, string> = Object.fromEntries(
-      COMPETITIVENESS_FIELDS.map((n) => [n, text(form, n)]),
-    );
+    const admissionBasis = translated(form, 'competitiveness_basis');
+    const admissionText: Record<string, string> = admissionFields(form, admissionBasis);
     const values: FormValues = {
       name,
       other_tests: otherTestsIn,
       ...v,
       ...minimumText,
       ...admissionText,
+      competitiveness_basis: admissionBasis,
     };
     const errors: FormErrors = {};
     checkPublicRecord(
@@ -521,6 +528,13 @@ export const programsAdmin: RecordType = {
               : db.update(programs).set(row).where(eq(programs.id, id)),
             ...textStatements(db, 'program', recordId, 'name', name),
             ...textStatements(db, 'program', recordId, 'other_tests', otherTestsLocal),
+            ...textStatements(
+              db,
+              'program',
+              recordId,
+              'competitiveness_basis',
+              admission.value ? admissionBasis : { tk: '', ru: '' },
+            ),
             auditInsert(db, {
               adminId,
               action: id === null ? 'create' : 'update',
