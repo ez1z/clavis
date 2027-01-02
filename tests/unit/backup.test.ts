@@ -66,7 +66,10 @@ describe('dumpDatabase', () => {
     expect(plain.length).toBeGreaterThan(20);
     for (const { name } of plain) {
       const row = await t.d1.prepare(`SELECT count(*) AS n FROM "${name}"`).first<{ n: number }>();
-      const expected = name === 'session' || name === 'verification' ? 0 : Number(row?.n);
+      const expected =
+        name === 'session' || name === 'verification' || name === 'used_sign_ins'
+          ? 0
+          : Number(row?.n);
       expect(count(restored, name), name).toBe(expected);
     }
     expect(count(restored, 'programs')).toBeGreaterThan(0);

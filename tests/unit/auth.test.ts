@@ -3,10 +3,11 @@
  * bot token to sign Telegram data, and fake Google keys (only the redirect to
  * Google is checked; the real round trip is in the manual steps for Eziz).
  */
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { isAPIError } from 'better-auth/api';
 import { createAuth, type Auth } from '../../src/lib/auth/auth.ts';
 import { safeNextPath } from '../../src/lib/auth/next.ts';
+import { markUsedInD1 } from '../../src/lib/auth/replay.ts';
 import {
   isPlaceholderEmail,
   newTelegramState,
@@ -33,7 +34,7 @@ const BOT_TOKEN = '123456:test-only-fake-token';
 let t: TestDb;
 let auth: Auth;
 const outbox: Mail[] = [];
-const usedTelegramData = new Set<string>();
+let markUsedError: Error | null = null;
 
 /** Signed Telegram data plus the one-time state the Telegram page would have set. */
 function withState(params: URLSearchParams, cookie?: string) {
@@ -45,17 +46,15 @@ function withState(params: URLSearchParams, cookie?: string) {
 
 beforeAll(async () => {
   t = await createTestDb();
+  const realMarkUsed = markUsedInD1(() => t.db);
   auth = createAuth({
     db: t.db,
     siteUrl: SITE,
     secret: 'test-secret-test-secret-test-secret-0123',
     mailer: { send: (mail) => Promise.resolve(void outbox.push(mail)) },
     telegramBotToken: BOT_TOKEN,
-    telegramMarkUsed: (key) => {
-      if (usedTelegramData.has(key)) return Promise.resolve(false);
-      usedTelegramData.add(key);
-      return Promise.resolve(true);
-    },
+    telegramMarkUsed: (key, ttlSeconds) =>
+      markUsedError ? Promise.reject(markUsedError) : realMarkUsed(key, ttlSeconds),
     google: { clientId: 'fake-google-client-id', clientSecret: 'fake-google-secret' },
   });
 }, 60_000);
@@ -275,6 +274,28 @@ describe('Telegram Login Widget', () => {
     const replay = await get(`/telegram/callback?${second.query}`, second.cookie);
     expect(replay.headers.get('Location')).toBe('/en/sign-in?error=telegram-expired');
     expect(sessionCookies(replay)).toEqual([]);
+  });
+
+  test('when marking used data fails, sign-in is refused without a session', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const sessionsBefore = await t.d1
+      .prepare('select count(*) n from session')
+      .first<{ n: number }>();
+    markUsedError = new Error('D1 down');
+    try {
+      const response = await callback({ id: '700315', auth_date: now() });
+      expect(response.headers.get('Location')).toBe('/en/sign-in?error=telegram-failed');
+      expect(sessionCookies(response)).toEqual([]);
+      expect(errorSpy).toHaveBeenCalled();
+    } finally {
+      markUsedError = null;
+      errorSpy.mockRestore();
+    }
+    const sessionsAfter = await t.d1
+      .prepare('select count(*) n from session')
+      .first<{ n: number }>();
+    expect(sessionsAfter?.n).toBe(sessionsBefore?.n);
+    expect(await countRows('user', 'email', placeholderEmail('700315'))).toBe(0);
   });
 
   test('a link built elsewhere (no matching state) neither links nor signs in', async () => {

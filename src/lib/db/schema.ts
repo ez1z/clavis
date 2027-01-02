@@ -689,6 +689,19 @@ export const verification = sqliteTable(
   (t) => [index('verification_identifier_idx').on(t.identifier)],
 );
 
+/**
+ * Telegram Login Widget data already used, so it cannot be replayed. Holds no
+ * user id; rows are removed by the 23:00 cron once expired.
+ */
+export const usedSignIns = sqliteTable(
+  'used_sign_ins',
+  {
+    key: text('key').primaryKey(),
+    expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('used_sign_ins_expires_idx').on(t.expiresAt)],
+);
+
 // ---------------------------------------------------------------------------
 // Accounts and tracker
 // ---------------------------------------------------------------------------

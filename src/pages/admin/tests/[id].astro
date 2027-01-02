@@ -60,8 +60,10 @@ if (Astro.request.method === 'POST') {
       } else {
         const removed = await removeTestCentre(db, adminId, id);
         if (removed.ok) {
-          await afterAdminWrite(db, env.KV, { catalogue: false });
-          return Astro.redirect('/admin/tests?deleted=1', 303);
+          return Astro.redirect(
+            await afterAdminWrite(db, env.KV, { catalogue: false, done: '/admin/tests?deleted=1' }),
+            303,
+          );
         }
         deleteError = t(removed.error);
       }
@@ -72,8 +74,13 @@ if (Astro.request.method === 'POST') {
       if (Object.keys(errors).length === 0) {
         const result = await parsed.save(db, adminId, id, stored);
         if (result.ok) {
-          await afterAdminWrite(db, env.KV, { catalogue: false });
-          return Astro.redirect(`/admin/tests/${result.id}?saved=1`, 303);
+          return Astro.redirect(
+            await afterAdminWrite(db, env.KV, {
+              catalogue: false,
+              done: `/admin/tests/${result.id}?saved=1`,
+            }),
+            303,
+          );
         }
         errors = result.errors;
       }

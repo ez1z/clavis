@@ -24,8 +24,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
     // Imported here, not at the top: prerendering runs this module outside workerd.
     const { env } = await import('cloudflare:workers');
     const cf = context.locals.cfContext;
+    const edgeCache = (caches as CacheStorage & { default: Cache }).default;
     cacheContext = {
-      store: isolateStore(env.KV),
+      store: isolateStore(edgeCache, context.url.origin),
       kv: env.KV,
       waitUntil: (promise) => cf.waitUntil(promise),
     };

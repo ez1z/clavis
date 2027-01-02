@@ -3,8 +3,8 @@
  * /admin/<type>/<id> (or /new): the edit form for one record, all three
  * languages side by side. Saving checks the publish rule (a source is
  * needed), sets Last checked to today unless it was changed by hand, writes
- * an audit row, and bumps data_version so public pages show the change on
- * their next view.
+ * an audit row, and bumps data_version so public pages show the change
+ * within about two minutes (lib/admin/after-save.ts).
  */
 import { env } from 'cloudflare:workers';
 import AdminFields from '../../../components/admin/AdminFields.astro';
@@ -57,8 +57,13 @@ if (Astro.request.method === 'POST') {
       } else {
         const removed = await record.remove(db, adminId, id);
         if (removed.ok) {
-          await afterAdminWrite(db, env.KV, { catalogue: record.searchable });
-          return Astro.redirect(`/admin/${type}?deleted=1`, 303);
+          return Astro.redirect(
+            await afterAdminWrite(db, env.KV, {
+              catalogue: record.searchable,
+              done: `/admin/${type}?deleted=1`,
+            }),
+            303,
+          );
         }
         deleteError = t(removed.error);
       }
@@ -69,8 +74,13 @@ if (Astro.request.method === 'POST') {
       if (Object.keys(errors).length === 0) {
         const result = await parsed.save(db, adminId, id, stored);
         if (result.ok) {
-          await afterAdminWrite(db, env.KV, { catalogue: record.searchable });
-          return Astro.redirect(`/admin/${type}/${result.id}?saved=1`, 303);
+          return Astro.redirect(
+            await afterAdminWrite(db, env.KV, {
+              catalogue: record.searchable,
+              done: `/admin/${type}/${result.id}?saved=1`,
+            }),
+            303,
+          );
         }
         errors = result.errors;
       }

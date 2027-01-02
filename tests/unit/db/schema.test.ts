@@ -48,6 +48,7 @@ describe('migrations', () => {
         'scholarship_programs',
         'scholarship_universities',
         'translations',
+        'used_sign_ins',
         'user',
         'session',
         'account',

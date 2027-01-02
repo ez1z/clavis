@@ -1,15 +1,17 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   BROWSER_CACHE_CONTROL,
   bumpDataVersion,
   CACHE_STATUS_HEADER,
+  cacheApiStore,
   cacheKey,
   cachePolicy,
+  DATA_VERSION_KEY,
   getDataVersion,
-  kvStore,
   layeredStore,
   memoryResponseCache,
   memoryStore,
+  pageCacheUrl,
   resetDataVersionMemo,
   STALE_KEEP_SECONDS,
   TTL,
@@ -158,7 +160,7 @@ describe('cacheKey', () => {
   const url = new URL('/en/search?level=bachelor', ORIGIN);
   const p = { ttl: 60, query: 'level=bachelor' };
 
-  test('is the path and canonical query; long keys are hashed to fit KV', async () => {
+  test('is the path and canonical query; long keys are hashed to keep memory small', async () => {
     expect(await cacheKey(url, p)).toBe('page:/en/search?level=bachelor');
     expect(await cacheKey(new URL('/tk', ORIGIN), { ttl: 60, query: '' })).toBe('page:/tk');
     const long = await cacheKey(url, { ttl: 60, query: 'q=' + 'a'.repeat(600) });
@@ -166,43 +168,76 @@ describe('cacheKey', () => {
   });
 });
 
-/** In-memory stand-ins for KV (with metadata) and the request's waitUntil. */
+interface FakeCacheEntry {
+  body: string;
+  headers: [string, string][];
+}
+
+/** In-memory stand-in for the Workers Cache API, keyed by URL string. */
+function fakeCache() {
+  const entries = new Map<string, FakeCacheEntry>();
+  const keyOf = (request: RequestInfo | URL) =>
+    typeof request === 'string' ? request : request instanceof URL ? request.href : request.url;
+  const cache = {
+    match(request: RequestInfo | URL) {
+      const entry = entries.get(keyOf(request));
+      if (!entry) return Promise.resolve(undefined);
+      return Promise.resolve(new Response(entry.body, { headers: entry.headers }));
+    },
+    async put(request: RequestInfo | URL, response: Response) {
+      entries.set(keyOf(request), {
+        body: await response.text(),
+        headers: [...response.headers],
+      });
+    },
+  } as unknown as Cache;
+  return { cache, entries };
+}
+
+/** In-memory stand-ins for Cache API, KV (counting puts) and waitUntil. */
 function fakeContext(start = Date.UTC(2026, 11, 24, 6)) {
-  const kv = new Map<string, { value: string; metadata: unknown; ttl: number | undefined }>();
+  const kv = new Map<string, string>();
+  let kvPuts = 0;
+  let kvGets = 0;
   const pending: Promise<unknown>[] = [];
   let now = start;
   let day = '2026-12-24';
   const kvNamespace = {
-    get: (key: string) => Promise.resolve(kv.get(key)?.value ?? null),
-    getWithMetadata: (key: string) => {
-      const entry = kv.get(key);
-      return Promise.resolve({ value: entry?.value ?? null, metadata: entry?.metadata ?? null });
+    get: (key: string) => {
+      kvGets += 1;
+      return Promise.resolve(kv.get(key) ?? null);
     },
-    put: (key: string, value: string, options?: { metadata?: unknown; expirationTtl?: number }) => {
-      kv.set(key, { value, metadata: options?.metadata, ttl: options?.expirationTtl });
+    put: (key: string, value: string) => {
+      kvPuts += 1;
+      kv.set(key, value);
       return Promise.resolve();
     },
   } as unknown as KVNamespace;
+  const { cache, entries } = fakeCache();
   const memory = memoryStore();
   const ctx: CacheContext = {
-    store: layeredStore(memory, kvStore(kvNamespace)),
+    store: layeredStore(memory, cacheApiStore(cache, ORIGIN)),
     kv: kvNamespace,
     waitUntil: (promise) => pending.push(promise),
     now: () => now,
     today: () => day,
   };
-  const pages = () => [...kv.keys()].filter((key) => key.startsWith('page:'));
   return {
     ctx,
     kv,
-    pages,
+    kvNamespace,
+    kvPuts: () => kvPuts,
+    kvGets: () => kvGets,
+    cache,
+    entries,
+    pages: () => [...entries.keys()],
     settle: () => Promise.all(pending),
     advance: (seconds: number) => (now += seconds * 1000),
     setDay: (value: string) => (day = value),
-    /** A fresh isolate: same KV, empty memory. */
+    /** A fresh isolate: same Cache API, empty memory. */
     otherIsolate: (): CacheContext => ({
       ...ctx,
-      store: layeredStore(memoryStore(), kvStore(kvNamespace)),
+      store: layeredStore(memoryStore(), cacheApiStore(cache, ORIGIN)),
     }),
   };
 }
@@ -236,12 +271,12 @@ describe('withPageCache', () => {
   });
 
   test('a new data version renders again', async () => {
-    const { ctx, settle } = fakeContext();
+    const { ctx, kvNamespace, settle } = fakeContext();
     let renders = 0;
     const render = () => Promise.resolve(html(`page ${++renders}`));
     await withPageCache(new Request(`${ORIGIN}/tk`), render, ctx);
     await settle();
-    await bumpDataVersion(ctx.kv);
+    await bumpDataVersion(kvNamespace);
     const after = await withPageCache(new Request(`${ORIGIN}/tk`), render, ctx);
     expect(after.headers.get(CACHE_STATUS_HEADER)).toBe('miss');
     expect(renders).toBe(2);
@@ -290,19 +325,45 @@ describe('withPageCache', () => {
     const anonymous = await withPageCache(new Request(url), render, ctx);
     expect(anonymous.headers.get(CACHE_STATUS_HEADER)).toBe('hit');
     expect(await anonymous.text()).toBe('thread 2');
-    // Threads change often and are cheap to render: memory only, never KV.
+    // Threads change often and are cheap to render: memory only, never Cache API.
     expect(pages()).toEqual([]);
   });
 
-  test('a copy in KV serves other isolates; it expires after its TTL', async () => {
-    const { ctx, settle, advance, otherIsolate, kv } = fakeContext();
+  test('memoryOnly pages stay in isolate memory and never reach the Cache API', async () => {
+    const { ctx, otherIsolate, pages, settle } = fakeContext();
+    let renders = 0;
+    const mdUrl = `${ORIGIN}/en/universities/demo-university-1.md`;
+    const render = () =>
+      Promise.resolve(
+        new Response(`# uni ${++renders}`, {
+          headers: { 'Content-Type': 'text/markdown; charset=utf-8' },
+        }),
+      );
+
+    const first = await withPageCache(new Request(mdUrl), render, ctx);
+    await settle();
+    expect(first.headers.get(CACHE_STATUS_HEADER)).toBe('miss');
+    expect(pages()).toEqual([]);
+
+    const second = await withPageCache(new Request(mdUrl), render, ctx);
+    expect(second.headers.get(CACHE_STATUS_HEADER)).toBe('hit');
+    expect(await second.text()).toBe('# uni 1');
+
+    // Another isolate does not see it because it never went to the Cache API.
+    const elsewhere = await withPageCache(new Request(mdUrl), render, otherIsolate());
+    expect(elsewhere.headers.get(CACHE_STATUS_HEADER)).toBe('miss');
+    expect(await elsewhere.text()).toBe('# uni 2');
+    expect(pages()).toEqual([]);
+  });
+
+  test('Cache API serves other isolates (with 1200-char CSP) and expires after TTL', async () => {
+    const { ctx, settle, advance, otherIsolate, entries } = fakeContext();
     let renders = 0;
     const render = () =>
       Promise.resolve(
         html(`home ${++renders}`, {
           headers: {
             'Content-Language': 'tk',
-            // Astro's CSP can be longer than KV's 1 KB metadata.
             'Content-Security-Policy': CSP,
             'Cache-Control': 'private',
           },
@@ -310,7 +371,13 @@ describe('withPageCache', () => {
       );
     await withPageCache(new Request(`${ORIGIN}/tk`), render, ctx);
     await settle();
-    expect(kv.get('page:/tk')?.ttl).toBe(STALE_KEEP_SECONDS);
+
+    const storedUrl = await pageCacheUrl(ORIGIN, 'page:/tk');
+    const storedEntry = entries.get(storedUrl);
+    expect(storedEntry).toBeDefined();
+    const storedHeaders = new Headers(storedEntry?.headers);
+    expect(storedHeaders.get('Cache-Control')).toBe(`public, max-age=${STALE_KEEP_SECONDS}`);
+    expect(storedHeaders.has('Set-Cookie')).toBe(false);
 
     const elsewhere = await withPageCache(new Request(`${ORIGIN}/tk`), render, otherIsolate());
     expect(elsewhere.headers.get(CACHE_STATUS_HEADER)).toBe('hit');
@@ -326,6 +393,29 @@ describe('withPageCache', () => {
     expect(await later.text()).toBe('home 2');
   });
 
+  test('Cache API key is /__cache/pages/<64-hex>, hides visitor text, has null policy', async () => {
+    const { ctx, pages, entries, settle } = fakeContext();
+    const secret = 'secret-visitor-query-99';
+    await withPageCache(
+      new Request(`${ORIGIN}/en/check?q=${secret}`),
+      () => Promise.resolve(html('check result')),
+      ctx,
+    );
+    await settle();
+
+    const keys = pages();
+    expect(keys).toHaveLength(1);
+    const storedUrl = keys[0] ?? '';
+    expect(storedUrl).toMatch(/^https:\/\/clavis\.example\/__cache\/pages\/[0-9a-f]{64}$/);
+    expect(storedUrl).not.toContain(secret);
+    expect(storedUrl).not.toContain('check');
+    expect(cachePolicy(new URL(storedUrl))).toBeNull();
+
+    const storedHeaders = new Headers(entries.get(storedUrl)?.headers);
+    expect(storedHeaders.get('Cache-Control')).toBe(`public, max-age=${STALE_KEEP_SECONDS}`);
+    expect(storedHeaders.has('Set-Cookie')).toBe(false);
+  });
+
   test('a new day renders again', async () => {
     const { ctx, settle, setDay } = fakeContext();
     let renders = 0;
@@ -338,29 +428,40 @@ describe('withPageCache', () => {
     expect(renders).toBe(2);
   });
 
-  test('when a render fails, the last good copy is served, even an old one', async () => {
-    const { ctx, settle, advance } = fakeContext();
+  test('stale copy is served on failure, including from Cache API in another isolate', async () => {
+    const { ctx, kvNamespace, settle, advance, otherIsolate } = fakeContext();
     const url = `${ORIGIN}/en/search?level=bachelor`;
     await withPageCache(new Request(url), () => Promise.resolve(html('good')), ctx);
     await settle();
     advance(TTL.search * 10);
-    await bumpDataVersion(ctx.kv);
+    await bumpDataVersion(kvNamespace);
 
-    const failed = await withPageCache(
+    const failedSame = await withPageCache(
       new Request(url),
       () => Promise.resolve(html('Something went wrong', { status: 500 })),
       ctx,
     );
-    expect(failed.status).toBe(200);
-    expect(failed.headers.get(CACHE_STATUS_HEADER)).toBe('stale');
-    expect(await failed.text()).toBe('good');
+    expect(failedSame.status).toBe(200);
+    expect(failedSame.headers.get(CACHE_STATUS_HEADER)).toBe('stale');
+    expect(await failedSame.text()).toBe('good');
 
-    const thrown = await withPageCache(
+    const failedOther = await withPageCache(
+      new Request(url),
+      () => Promise.resolve(html('Something went wrong', { status: 500 })),
+      otherIsolate(),
+    );
+    expect(failedOther.status).toBe(200);
+    expect(failedOther.headers.get(CACHE_STATUS_HEADER)).toBe('stale');
+    expect(await failedOther.text()).toBe('good');
+
+    const thrownOther = await withPageCache(
       new Request(url),
       () => Promise.reject(new Error('D1_ERROR: no reads left')),
-      ctx,
+      otherIsolate(),
     );
-    expect(await thrown.text()).toBe('good');
+    expect(thrownOther.status).toBe(200);
+    expect(thrownOther.headers.get(CACHE_STATUS_HEADER)).toBe('stale');
+    expect(await thrownOther.text()).toBe('good');
   });
 
   test('with no copy, a failed render goes through as it is', async () => {
@@ -376,27 +477,160 @@ describe('withPageCache', () => {
     ).rejects.toThrow('down');
   });
 
-  test('KV failures never break a page', async () => {
-    const { ctx } = fakeContext();
-    const broken = {
-      get: () => Promise.reject(new Error('kv down')),
-      getWithMetadata: () => Promise.reject(new Error('kv down')),
-      put: () => Promise.reject(new Error('KV put() limit exceeded for the day.')),
-    } as unknown as KVNamespace;
-    const pending: Promise<unknown>[] = [];
-    const response = await withPageCache(
-      new Request(`${ORIGIN}/en/scholarships`),
-      () => Promise.resolve(html('fine')),
-      {
+  test('match rejecting, put rejecting and garbage JSON each count as a miss', async () => {
+    const { ctx, kvNamespace } = fakeContext();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      // match rejecting
+      const pendingMatch: Promise<unknown>[] = [];
+      const brokenMatch = {
+        match: () => Promise.reject(new Error('cache match failed')),
+        put: () => Promise.resolve(),
+      } as unknown as Cache;
+      const r1 = await withPageCache(
+        new Request(`${ORIGIN}/en/scholarships`),
+        () => Promise.resolve(html('after match fail')),
+        {
+          ...ctx,
+          kv: kvNamespace,
+          store: layeredStore(memoryStore(), cacheApiStore(brokenMatch, ORIGIN)),
+          waitUntil: (p) => pendingMatch.push(p),
+        },
+      );
+      await Promise.all(pendingMatch);
+      expect(r1.status).toBe(200);
+      expect(r1.headers.get(CACHE_STATUS_HEADER)).toBe('miss');
+      expect(await r1.text()).toBe('after match fail');
+
+      // put rejecting (memory copy is still kept for the next request in this isolate)
+      const pendingPut: Promise<unknown>[] = [];
+      const brokenPut = {
+        match: () => Promise.resolve(undefined),
+        put: () => Promise.reject(new Error('cache put failed')),
+      } as unknown as Cache;
+      const putStore = layeredStore(memoryStore(), cacheApiStore(brokenPut, ORIGIN));
+      const putCtx: CacheContext = {
         ...ctx,
-        kv: broken,
-        store: layeredStore(memoryStore(), kvStore(broken)),
-        waitUntil: (p) => pending.push(p),
-      },
-    );
-    await Promise.all(pending);
-    expect(response.status).toBe(200);
-    expect(await response.text()).toBe('fine');
+        kv: kvNamespace,
+        store: putStore,
+        waitUntil: (p) => pendingPut.push(p),
+      };
+      const r2 = await withPageCache(
+        new Request(`${ORIGIN}/en/scholarships`),
+        () => Promise.resolve(html('after put fail')),
+        putCtx,
+      );
+      await Promise.all(pendingPut);
+      expect(r2.status).toBe(200);
+      expect(r2.headers.get(CACHE_STATUS_HEADER)).toBe('miss');
+      expect(await r2.text()).toBe('after put fail');
+
+      const r2Hit = await withPageCache(
+        new Request(`${ORIGIN}/en/scholarships`),
+        () => Promise.resolve(html('should not render')),
+        putCtx,
+      );
+      expect(r2Hit.headers.get(CACHE_STATUS_HEADER)).toBe('hit');
+      expect(await r2Hit.text()).toBe('after put fail');
+
+      // garbage JSON (both invalid syntax and malformed shape)
+      for (const badBody of ['{not json', JSON.stringify({ body: 123, headers: 'nope' })]) {
+        const { cache: badCache, entries: badEntries } = fakeCache();
+        const url = new URL('/en/scholarships', ORIGIN);
+        const key = await cacheKey(url, { ttl: TTL.search, query: '' });
+        badEntries.set(await pageCacheUrl(ORIGIN, key), {
+          body: badBody,
+          headers: [['Content-Type', 'application/json']],
+        });
+        const pendingBad: Promise<unknown>[] = [];
+        const r3 = await withPageCache(
+          new Request(url),
+          () => Promise.resolve(html('after garbage')),
+          {
+            ...ctx,
+            kv: kvNamespace,
+            store: layeredStore(memoryStore(), cacheApiStore(badCache, ORIGIN)),
+            waitUntil: (p) => pendingBad.push(p),
+          },
+        );
+        await Promise.all(pendingBad);
+        expect(r3.status).toBe(200);
+        expect(r3.headers.get(CACHE_STATUS_HEADER)).toBe('miss');
+        expect(await r3.text()).toBe('after garbage');
+      }
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test('KV read failure never breaks a page', async () => {
+    const { ctx, cache } = fakeContext();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const brokenKv = {
+        get: () => Promise.reject(new Error('kv down')),
+      } as unknown as KVNamespace;
+      const pending: Promise<unknown>[] = [];
+      const response = await withPageCache(
+        new Request(`${ORIGIN}/en/scholarships`),
+        () => Promise.resolve(html('fine')),
+        {
+          ...ctx,
+          kv: brokenKv,
+          store: layeredStore(memoryStore(), cacheApiStore(cache, ORIGIN)),
+          waitUntil: (p) => pending.push(p),
+        },
+      );
+      await Promise.all(pending);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe('fine');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test('every cached kind, version change and new day make zero KV puts', async () => {
+    const { ctx, kv, kvPuts, settle, setDay } = fakeContext();
+    const routes: [string, string][] = [
+      ['/tk', 'text/html; charset=utf-8'],
+      ['/en/search?level=bachelor', 'text/html; charset=utf-8'],
+      ['/en/programs/demo-u1-medicine', 'text/html; charset=utf-8'],
+      ['/en/scholarships', 'text/html; charset=utf-8'],
+      ['/en/check?q=oxford', 'text/html; charset=utf-8'],
+      ['/en/tests/ielts', 'text/html; charset=utf-8'],
+      ['/en/discussions/tests', 'text/html; charset=utf-8'],
+      ['/en/discussions/tests/12', 'text/html; charset=utf-8'],
+      ['/sitemap.xml', 'application/xml; charset=utf-8'],
+      ['/llms.txt', 'text/markdown; charset=utf-8'],
+      ['/en/universities/demo-university-1.md', 'text/markdown; charset=utf-8'],
+      ['/api/search/count?kind=programs&lang=en', 'application/json; charset=utf-8'],
+    ];
+
+    const renderAll = async (expectedStatus: 'miss' | 'hit') => {
+      for (const [path, contentType] of routes) {
+        const res = await withPageCache(
+          new Request(`${ORIGIN}${path}`),
+          () => Promise.resolve(new Response('ok', { headers: { 'Content-Type': contentType } })),
+          ctx,
+        );
+        expect(res.headers.get(CACHE_STATUS_HEADER), path).toBe(expectedStatus);
+      }
+      await settle();
+    };
+
+    await renderAll('miss');
+    await renderAll('hit');
+
+    // Version change
+    kv.set(DATA_VERSION_KEY, '2');
+    resetDataVersionMemo();
+    await renderAll('miss');
+
+    // New day
+    setDay('2026-12-25');
+    await renderAll('miss');
+
+    expect(kvPuts()).toBe(0);
   });
 
   test('without a cache (dev) cached routes are marked bypass', async () => {
@@ -444,21 +678,98 @@ describe('memoryStore', () => {
 describe('data version', () => {
   beforeEach(() => resetDataVersionMemo());
 
-  test('is 0 until bumped, then memoised for a few seconds', async () => {
-    const { ctx } = fakeContext();
-    expect(await getDataVersion(ctx.kv, 1000)).toBe(0);
-    await ctx.kv.put('data_version', '7');
-    // Still memoised…
-    expect(await getDataVersion(ctx.kv, 2000)).toBe(0);
-    // …and re-read after the memo expires.
-    expect(await getDataVersion(ctx.kv, 1000 + 6000)).toBe(7);
-    expect(await bumpDataVersion(ctx.kv)).toBe(8);
+  test('is 0 until set, and memo lasts 30 s (29 s old, 31 s new)', async () => {
+    const { kvNamespace } = fakeContext();
+    expect(await getDataVersion(kvNamespace, 1_000)).toBe(0);
+    await kvNamespace.put(DATA_VERSION_KEY, '7');
+    expect(await getDataVersion(kvNamespace, 1_000 + 29_000)).toBe(0);
+    expect(await getDataVersion(kvNamespace, 1_000 + 31_000)).toBe(7);
   });
 
   test('a garbage value counts as 0', async () => {
-    const { ctx } = fakeContext();
-    await ctx.kv.put('data_version', 'abc');
-    expect(await getDataVersion(ctx.kv, 0)).toBe(0);
+    const { kvNamespace } = fakeContext();
+    await kvNamespace.put(DATA_VERSION_KEY, 'abc');
+    expect(await getDataVersion(kvNamespace, 0)).toBe(0);
+  });
+
+  test('a failed read keeps the last known version for another 30 s', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      let fail = false;
+      let stored = '5';
+      let reads = 0;
+      const kv = {
+        get: () => {
+          reads += 1;
+          if (fail) return Promise.reject(new Error('kv down'));
+          return Promise.resolve(stored);
+        },
+      } as unknown as Pick<KVNamespace, 'get'>;
+
+      expect(await getDataVersion(kv, 1_000)).toBe(5);
+      expect(reads).toBe(1);
+
+      fail = true;
+      expect(await getDataVersion(kv, 1_000 + 31_000)).toBe(5);
+      expect(reads).toBe(2);
+      expect(warn).toHaveBeenCalledTimes(1);
+
+      // Still memoised for another 30 s without hitting KV again.
+      expect(await getDataVersion(kv, 1_000 + 31_000 + 20_000)).toBe(5);
+      expect(reads).toBe(2);
+
+      // Recovers once the 30 s extension expires and KV is back.
+      fail = false;
+      stored = '9';
+      expect(await getDataVersion(kv, 1_000 + 31_000 + 31_000)).toBe(9);
+      expect(reads).toBe(3);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test('a failed first read rejects', async () => {
+    const kv = {
+      get: () => Promise.reject(new Error('kv unavailable')),
+    } as unknown as Pick<KVNamespace, 'get'>;
+    await expect(getDataVersion(kv, 1_000)).rejects.toThrow('kv unavailable');
+  });
+
+  test('bumpDataVersion rejects on read or put failure even with a memo', async () => {
+    const { kvNamespace } = fakeContext();
+    await kvNamespace.put(DATA_VERSION_KEY, '4');
+    const t0 = Date.now();
+    expect(await getDataVersion(kvNamespace, t0)).toBe(4);
+
+    const failRead = {
+      get: () => Promise.reject(new Error('read failed')),
+      put: () => Promise.resolve(),
+    } as unknown as Pick<KVNamespace, 'get' | 'put'>;
+    await expect(bumpDataVersion(failRead)).rejects.toThrow('read failed');
+    expect(await getDataVersion(kvNamespace, t0 + 1_000)).toBe(4);
+
+    const failPut = {
+      get: () => Promise.resolve('4'),
+      put: () => Promise.reject(new Error('put failed')),
+    } as unknown as Pick<KVNamespace, 'get' | 'put'>;
+    await expect(bumpDataVersion(failPut)).rejects.toThrow('put failed');
+    expect(await getDataVersion(kvNamespace, t0 + 2_000)).toBe(4);
+  });
+
+  test('after a bump, KV is read fresh and the new version is used at once', async () => {
+    const { kv, kvNamespace, kvGets } = fakeContext();
+    expect(await getDataVersion(kvNamespace)).toBe(0);
+    // Even with 0 memoised, bumpDataVersion reads KV itself.
+    kv.set(DATA_VERSION_KEY, '3');
+    const getsBeforeBump = kvGets();
+
+    expect(await bumpDataVersion(kvNamespace)).toBe(4);
+    const getsAfterBump = kvGets();
+    expect(getsAfterBump).toBe(getsBeforeBump + 1);
+
+    // Served straight from the updated memo with no extra KV read.
+    expect(await getDataVersion(kvNamespace)).toBe(4);
+    expect(kvGets()).toBe(getsAfterBump);
   });
 });
 

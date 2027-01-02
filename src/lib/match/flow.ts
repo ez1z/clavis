@@ -46,12 +46,18 @@ export async function savedAnswers(
 
 /**
  * Where candidates are cached (this isolate's memory), keyed by build and data
- * version so an admin edit shows at once. Off in `astro dev`, like the page cache.
+ * version so an admin edit shows within about two minutes. Off in `astro dev`, like the page cache.
  */
 export async function candidateCache(url: URL): Promise<{ cache?: Cache; cacheKeyBase?: string }> {
   if (import.meta.env.DEV) return {};
   const { env } = await import('cloudflare:workers');
-  const version = await getDataVersion(env.KV);
+  let version: number;
+  try {
+    version = await getDataVersion(env.KV);
+  } catch (error) {
+    console.warn('candidate cache: reading data_version failed', error);
+    return {};
+  }
   return {
     cache: isolateResponseCache(),
     cacheKeyBase: `${url.origin}/__cache/${BUILD_ID}/v${version}`,

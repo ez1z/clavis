@@ -30,7 +30,7 @@ One Astro project deployed as one Cloudflare Worker. Use the current stable vers
 | Styling | Plain CSS with CSS custom properties from `tokens.css` | No Tailwind; tokens come from the design system |
 | Database | Cloudflare D1 + Drizzle ORM + drizzle-kit migrations | SQLite rules; index every filter column |
 | Files | Cloudflare R2 | Logos, photos, PDFs, nightly D1 backups |
-| Cache | Workers Cache API + KV for hot lists | Refresh on admin save |
+| Cache | Isolate memory + Workers Cache API; `data_version` in KV | Refresh on admin save |
 | Auth | Better Auth with the Drizzle adapter on D1 | Telegram login, email one-time code, Google |
 | Email | Cloudflare Email or Resend (open decision) | Sign-in codes and deadline reminders only |
 | Scheduled jobs | Worker Cron Triggers | Reminders, official exchange rates, backups, later Google Drive sync |
@@ -212,7 +212,7 @@ Browsing never needs an account. Sign-in appears only when a student saves, trac
 **Sign-in (Better Auth)**
 
 - Order of buttons: Continue with Telegram, Continue with email (6-digit code, 10-minute expiry), Continue with Google.
-- Telegram: on the website use the Telegram Login Widget; inside the Mini App, verify `initData` on the server with the bot token (HMAC check, reject data older than 24 hours) and sign in silently.
+- Telegram: on the website use the Telegram Login Widget; inside the Mini App, verify `initData` on the server with the bot token (HMAC check, reject data older than 24 hours) and sign in silently. Login Widget data signs in once only: its hash goes into the D1 table `used_sign_ins` (unique key, expired rows removed nightly), and if that can't be written the sign-in is refused.
 - One user can link all three methods. Sessions last 30 days, in httpOnly secure cookies.
 - Roles: `student` (default), `admin`. Admin is set by hand in the database.
 
@@ -257,7 +257,7 @@ Browsing never needs an account. Sign-in appears only when a student saves, trac
 
 ## Admin, data import and caching
 
-Admins edit everything in `/admin`, and changes show on the site within seconds, with no rebuild. Which real data goes in first is **not decided yet**, so the build ships with demo data and importers that can be run later.
+Admins edit everything in `/admin`, and changes show on the site within about two minutes, with no rebuild. Which real data goes in first is **not decided yet**, so the build ships with demo data and importers that can be run later.
 
 **Admin screens**
 
@@ -277,9 +277,9 @@ Admins edit everything in `/admin`, and changes show on the site within seconds,
 
 **Caching**
 
-- Public server pages are cached in the isolate's memory and in KV (the Workers Cache API does nothing on a workers.dev address) with a key that includes route, language and query string; each copy keeps the `data_version` number from KV, the build and the day it was made.
-- Every admin save increments `data_version`, so all cached pages refresh on their next view. No manual purging. A new day refreshes them too.
-- Copies last 30 minutes (Home, search, scholarships), an hour (detail pages) or a minute (discussions, memory only, signed-out visitors only), which keeps KV writes under the free plan's daily limit. Account pages, share pages and admin are never cached.
+- Public server pages are cached in the isolate's memory, then in the Workers Cache API (per data center; it needs the custom domain and does nothing on a workers.dev address) with a key that includes route, language and query string; each copy keeps the `data_version` number from KV, the build and the day it was made.
+- Every admin save increments `data_version`, so all cached pages refresh on their next view after that. Each isolate re-reads the number every 30 seconds and KV can take a minute to reach every data center, so an edit shows within about two minutes. If the number can't be raised (for example, KV's daily writes are used up), the admin page says the change is saved but public pages may be old for up to an hour. No manual purging. A new day refreshes them too.
+- Copies last 30 minutes (Home, search, scholarships), an hour (detail pages) or a minute (discussions, memory only, signed-out visitors only). Public pages never write to KV (1,000 writes a day on the free plan): one crawl of the sitemap would use them all. Account pages, share pages and admin are never cached.
 - When a page fails to render (for example, D1 is out of reads), the last good copy from the same build is served instead.
 - Keep D1 use well under the free plan's daily limits: indexed queries only, cached pages, and no per-request counting queries on public pages.
 
@@ -304,7 +304,7 @@ These rules apply to every milestone; a milestone isn't done if it breaks one.
 - Record pages carry a meta description built from their facts, Open Graph tags and schema.org JSON-LD at the end of the body (`CollegeOrUniversity`, `MonetaryGrant`, `BreadcrumbList`; Home has `Organization` and `WebSite`). Only confirmed facts go in; an unknown one is left out (`src/lib/seo.ts`). Program pages carry only `BreadcrumbList`: they are the heaviest page, and a program block took them past the first 14 KB round trip (Lighthouse first paint over 2 s); their facts are in the Markdown view.
 - University, program and scholarship pages also come as Markdown at the same address plus `.md`, with every tab in one view, the source, Last checked and a `Link: rel=canonical` header naming the HTML page (`src/lib/markdown.ts`).
 - `/llms.txt` explains how to read Clavis facts and links every published university and scholarship to its Markdown view (`src/lib/llms.ts`).
-- `robots.txt` names the main AI crawlers in the same group as `*`, and keeps filter-query URLs (`/search?`, `/scholarships?`, `/check?`) and forms out of crawls. The sitemap, `llms.txt` and Markdown views are cached like detail pages; Markdown views in memory only, so crawls don't use KV writes.
+- `robots.txt` names the main AI crawlers in the same group as `*`, and keeps filter-query URLs (`/search?`, `/scholarships?`, `/check?`) and forms out of crawls. The sitemap, `llms.txt` and Markdown views are cached like detail pages; Markdown views in memory only, because crawlers mostly read each one once.
 
 **Accessibility**
 

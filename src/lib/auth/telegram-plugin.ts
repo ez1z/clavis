@@ -132,10 +132,17 @@ export const telegramPlugin = ({
             throw ctx.redirect(withError(failTo, 'telegram-expired'));
           }
           // Signed data left in browser history must not sign in a second time.
-          const fresh = await markUsed(
-            `tg-used:${signed.get('hash')?.toLowerCase() ?? ''}`,
-            TELEGRAM_WIDGET_MAX_AGE_SECONDS + 5 * 60,
-          );
+          // No proof it is unused means no sign-in.
+          let fresh: boolean;
+          try {
+            fresh = await markUsed(
+              `tg-used:${signed.get('hash')?.toLowerCase() ?? ''}`,
+              TELEGRAM_WIDGET_MAX_AGE_SECONDS + 5 * 60,
+            );
+          } catch (error) {
+            console.error('[clavis auth] failed to record used Telegram sign-in', error);
+            throw ctx.redirect(withError(failTo, 'telegram-failed'));
+          }
           if (!fresh) throw ctx.redirect(withError(failTo, 'telegram-expired'));
 
           const adapter = ctx.context.internalAdapter;

@@ -104,6 +104,16 @@ test('a record needs a source before it can be published', async ({ page }, info
   );
 });
 
+test('a save whose pages could not be refreshed says so, without the usual Saved', async ({
+  page,
+}, info) => {
+  await signInAsAdmin(page, uniqueEmail(info, 'admin'));
+  // Where afterAdminWrite sends the admin when data_version can't be raised.
+  await page.goto('/admin/settings?unrefreshed=1');
+  await expect(page.getByRole('alert')).toHaveText(msg('en', 'admin.unrefreshed'));
+  await expect(page.getByText(msg('en', 'admin.saved'))).toHaveCount(0);
+});
+
 test('admin saves city facts; the university page shows them with their source', async ({
   page,
 }, info) => {

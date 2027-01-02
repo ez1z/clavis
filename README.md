@@ -44,7 +44,7 @@ Russian and English.
 | Framework         | Astro 7 with `@astrojs/cloudflare`, one Cloudflare Worker                |
 | Interactive parts | Islands written as React components, run with Preact (`preact/compat`)   |
 | Database          | Cloudflare D1 (SQLite) with Drizzle ORM and drizzle-kit migrations       |
-| Cache             | Workers Cache API, with a `data_version` key in KV                       |
+| Cache             | Isolate memory + Workers Cache API; `data_version` in KV                 |
 | Files             | Cloudflare R2 (logos, photos, nightly backups); off in production        |
 | Auth              | Better Auth: Telegram, Google, email code                                |
 | Styling           | Plain CSS with design tokens in `src/styles/tokens.css`, font Onest      |
@@ -169,9 +169,10 @@ in `/admin/settings`.
 
 ## Caching
 
-Public data pages render on the server and are cached in the Workers Cache API. The cache key
-includes a `data_version` number in KV, and every admin save bumps it, so changes show within
-seconds without a rebuild. Account, share and admin pages are never cached.
+Public data pages render on the server and are cached in the isolate's memory, then in the
+Workers Cache API. Each copy remembers the `data_version` number in KV, and every admin save
+bumps it, so changes show within about two minutes without a rebuild. Public pages never write
+to KV (1,000 writes a day on the free plan). Account, share and admin pages are never cached.
 
 ## Tests and checks
 

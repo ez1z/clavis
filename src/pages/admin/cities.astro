@@ -109,10 +109,12 @@ if (form && text(form, 'form') === 'facts') {
         ),
       }),
     ]);
-    await afterAdminWrite(db, env.KV, { catalogue: false });
     const anchor = anchorOf(country, city);
     return Astro.redirect(
-      `/admin/cities?saved=${encodeURIComponent(anchor)}-facts#${anchor}-facts`,
+      await afterAdminWrite(db, env.KV, {
+        catalogue: false,
+        done: `/admin/cities?saved=${encodeURIComponent(anchor)}-facts#${anchor}-facts`,
+      }),
       303,
     );
   }
@@ -177,9 +179,14 @@ if (form && text(form, 'form') !== 'facts') {
         },
       }),
     ]);
-    await afterAdminWrite(db, env.KV, { catalogue: false });
     const anchor = anchorOf(country, city);
-    return Astro.redirect(`/admin/cities?saved=${encodeURIComponent(anchor)}#${anchor}`, 303);
+    return Astro.redirect(
+      await afterAdminWrite(db, env.KV, {
+        catalogue: false,
+        done: `/admin/cities?saved=${encodeURIComponent(anchor)}#${anchor}`,
+      }),
+      303,
+    );
   }
 }
 

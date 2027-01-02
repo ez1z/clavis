@@ -43,11 +43,17 @@ export async function handleAi(
     owner: signedIn ? await ownerTag(signedIn.user.id) : '',
     userId: signedIn?.user.id ?? null,
   };
+  let dataVersion = -1;
+  try {
+    dataVersion = await getDataVersion(env.KV);
+  } catch (error) {
+    console.warn('ai context: reading data_version failed', error);
+  }
   const ctx: AiContext = {
     env: env as unknown as AiContext['env'],
     db,
     today: today(),
-    dataVersion: await getDataVersion(env.KV),
+    dataVersion,
     ip,
     userId: signedIn?.user.id ?? null,
     serverAnswers: () => savedAnswers(request, db, lang, who),

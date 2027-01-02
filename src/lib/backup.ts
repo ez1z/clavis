@@ -20,8 +20,8 @@ export const BACKUPS_KEPT = 30;
 export const BACKUP_CRON = '0 23 * * *';
 
 /** Tables whose rows are never written to a backup. */
-// AI answers and counts are short-lived and rebuilt on demand.
-const SKIP_ROWS = new Set(['session', 'verification', 'ai_answers', 'ai_usage']);
+// Sessions, sign-in codes, used Telegram sign-in hashes, and AI answers/counts are short-lived.
+const SKIP_ROWS = new Set(['session', 'verification', 'used_sign_ins', 'ai_answers', 'ai_usage']);
 const FTS_SHADOW = /_(data|idx|content|docsize|config)$/;
 
 interface MasterRow {

@@ -33,7 +33,7 @@ export interface AuthConfig {
   secret: string;
   mailer: Mailer;
   telegramBotToken?: string | undefined;
-  /** Remembers used Telegram login data (KV in the Worker), so it can't be replayed. */
+  /** Remembers used Telegram login data (D1 in the Worker), so it can't be replayed. */
   telegramMarkUsed: MarkUsed;
   google?: { clientId: string; clientSecret: string } | undefined;
 }
