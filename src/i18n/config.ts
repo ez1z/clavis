@@ -45,3 +45,23 @@ export function splitLangPath(pathname: string): { lang: Lang | null; rest: stri
 export function localizePath(pathname: string, lang: Lang): string {
   return `/${lang}${splitLangPath(pathname).rest}`;
 }
+
+/** First path segments that never get a language prefix (assets, API, files, admin). */
+const UNPREFIXED = new Set(['api', 'admin', 'files', '_astro', '_image', '_server-islands']);
+
+/**
+ * Where a page address without a language goes: `/scholarships?q=1` -> `/ru/scholarships?q=1`
+ * for a visitor who saved Russian, else Turkmen. Null when the address already has a
+ * language, is a missing file, or belongs to assets, the API, files or admin; those
+ * stay a plain 404.
+ */
+export function langRedirectPath(url: URL, saved: string | undefined | null): string | null {
+  const { lang, rest } = splitLangPath(url.pathname);
+  if (lang !== null || rest === '') return null;
+  const parts = rest.split('/');
+  if (UNPREFIXED.has(parts[1] ?? '')) return null;
+  // A missing file (/images/x.png) stays a 404; Markdown views (.md) have a language.
+  const last = parts.at(-1) ?? '';
+  if (last.includes('.') && !last.endsWith('.md')) return null;
+  return `/${resolveLang(saved)}${rest}${url.search}`;
+}

@@ -232,6 +232,31 @@ test.describe('Language routing', () => {
     await expect(page).toHaveURL(/\/tk$/);
   });
 
+  test('a link without a language opens in the saved language', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await context.addCookies([{ name: 'clavis_lang', value: 'ru', url: baseURL as string }]);
+    const response = await page.goto('/scholarships?page=1');
+    expect(response?.status()).toBe(200);
+    await expect(page).toHaveURL(/\/ru\/scholarships\?page=1$/);
+  });
+
+  test('a link without a language opens Turkmen on a first visit', async ({ request }) => {
+    const response = await request.get('/search', { maxRedirects: 0 });
+    expect(response.status()).toBe(302);
+    expect(response.headers()['location']).toBe('/tk/search');
+    expect(response.headers()['cache-control']).toContain('no-store');
+  });
+
+  test('assets and the API are not sent to a language', async ({ request }) => {
+    expect((await request.get('/api/no-such-thing', { maxRedirects: 0 })).status()).toBe(404);
+    expect((await request.get('/_astro/no-such-file.js', { maxRedirects: 0 })).status()).toBe(404);
+    expect((await request.get('/llms.txt', { maxRedirects: 0 })).status()).toBe(200);
+    expect((await request.get('/sitemap.xml', { maxRedirects: 0 })).status()).toBe(200);
+  });
+
   test('the language switch opens the same page and remembers the choice', async ({ page }) => {
     await page.goto('/tk');
     await page
