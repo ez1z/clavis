@@ -1,5 +1,5 @@
 ---
-import { LANGS, LANG_NAMES, getTranslations, localizePath, type Lang } from '../i18n';
+import { LANGS, LANG_NAMES, getTranslations, localizePath, pagePath, type Lang } from '../i18n';
 
 /**
  * Plain links to the same page in each language, so it works without JavaScript.
@@ -11,7 +11,7 @@ interface Props {
 }
 const { lang } = Astro.props;
 const t = getTranslations(lang);
-const { pathname } = Astro.url;
+const pathname = pagePath(Astro.url.pathname);
 const canonicalQuery = Astro.locals.canonicalQuery;
 const search =
   canonicalQuery === undefined ? Astro.url.search : canonicalQuery ? `?${canonicalQuery}` : '';
