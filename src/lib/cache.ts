@@ -6,10 +6,11 @@
  * their next view with no purging. Account, share, admin, Compare and form pages
  * are never cached.
  *
- * The store is this isolate's memory first, then KV. (The Workers Cache API is not
- * used: it does nothing on a workers.dev address, where the site ran until 2027.)
- * When a page fails to render (a 5xx, for example when D1 has no reads left), the
- * last good copy is served instead, marked `stale`.
+ * The store is this isolate's memory first, then the Workers Cache API (per data
+ * center). Page copies are not written to KV, whose free plan allows only 1,000
+ * writes a day; KV holds only `data_version`. When a page fails to render (a 5xx,
+ * for example when D1 has no reads left), the last good copy is served instead,
+ * marked `stale`.
  */
 import { isLang, splitLangPath } from '../i18n/config.ts';
 import { parseCheckQuery, serializeCheckQuery } from './check-query.ts';
@@ -29,7 +30,6 @@ export const DATA_VERSION_KEY = 'data_version';
  * How long a cached copy may be served, in seconds, per page kind. Admin saves
  * refresh every page at once (data_version) and a new day refreshes them too, so
  * these only bound how late a change made outside the admin (the data job) shows.
- * They are long enough to keep KV writes (1,000 a day on the free plan) low.
  */
 export const TTL = {
   home: 1800,
@@ -42,7 +42,10 @@ export interface CachePolicy {
   ttl: number;
   /** The query string the page actually reads, in a fixed order; part of the key. */
   query: string;
-  /** Kept in this isolate's memory only, never written to KV (cheap pages that change often). */
+  /**
+   * Kept in this isolate's memory only, never written to the Cache API (cheap
+   * pages that change often or crawler-only views).
+   */
   memoryOnly?: boolean;
   /**
    * Shared only between signed-out visitors. A signed-in request is rendered
@@ -140,8 +143,8 @@ export function cachePolicy(url: URL): CachePolicy | null {
   }
   // Where to take a test: sittings move with the date, so a detail page's time.
   if (TEST_PAGE.test(rest)) return { ttl: TTL.detail, query: '' };
-  // Read mostly by crawlers, often once each: memory only, so a crawl can't use up
-  // the day's KV writes (1,000 on the free plan) that the HTML pages need.
+  // Read mostly by crawlers, often once each: memory only, so a crawl doesn't
+  // churn the Cache API with single-use copies.
   if (MARKDOWN.test(rest)) return { ttl: TTL.detail, query: '', memoryOnly: true };
   const detail = DETAIL.exec(rest);
   if (detail) {
@@ -188,42 +191,74 @@ function countPolicy(params: URLSearchParams): CachePolicy | null {
 /** This build's id (astro.config.mjs); 'dev' outside a build. */
 export const BUILD_ID: string = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'dev';
 
-/** KV keys are at most 512 bytes; longer page keys are hashed. */
+/** Long page keys are hashed to keep the in-memory store's keys small. */
 const MAX_KEY_LENGTH = 400;
 
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /**
- * Store key: the path and canonical query. The data version, build and day are
- * kept with the copy instead, so an older copy can still stand in when a page fails.
+ * Store key: the path and canonical query (hashed when long to keep memory small).
+ * The data version, build and day are kept with the copy instead, so an older copy
+ * can still stand in when a page fails.
  */
 export async function cacheKey(url: URL, policy: CachePolicy): Promise<string> {
   const key = `page:${url.pathname}${policy.query ? `?${policy.query}` : ''}`;
   if (key.length <= MAX_KEY_LENGTH) return key;
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
-  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-  return `page:#${hex}`;
+  return `page:#${await sha256Hex(key)}`;
+}
+
+/**
+ * Synthetic URL under this origin used as the Workers Cache API key for a stored
+ * page. Always hashed, so no visitor-controlled text is in the URL. Visitor
+ * requests to `/__cache/pages/...` are an ordinary 404 from the Worker and are
+ * never looked up in the cache.
+ */
+export async function pageCacheUrl(origin: string, key: string): Promise<string> {
+  return `${origin}/__cache/pages/${await sha256Hex(key)}`;
 }
 
 // ---------------------------------------------------------------------------
 // data_version
 // ---------------------------------------------------------------------------
 
-/** Each isolate re-reads data_version at most this often, so admin edits show within seconds. */
-const VERSION_MEMO_MS = 5_000;
+/**
+ * Each isolate re-reads data_version at most this often. An admin edit shows
+ * within about two minutes: this 30 s memo plus up to 60 s for KV to reach
+ * every data center.
+ */
+const VERSION_MEMO_MS = 30_000;
 let memo: { value: number; at: number } | null = null;
 
-export async function getDataVersion(kv: KVNamespace, now = Date.now()): Promise<number> {
-  if (memo && now - memo.at < VERSION_MEMO_MS) return memo.value;
+async function readDataVersion(kv: Pick<KVNamespace, 'get'>): Promise<number> {
   const raw = await kv.get(DATA_VERSION_KEY);
-  const value = raw !== null && /^\d+$/.test(raw) ? Number(raw) : 0;
-  memo = { value, at: now };
-  return value;
+  return raw !== null && /^\d+$/.test(raw) ? Number(raw) : 0;
+}
+
+export async function getDataVersion(
+  kv: Pick<KVNamespace, 'get'>,
+  now = Date.now(),
+): Promise<number> {
+  if (memo && now - memo.at < VERSION_MEMO_MS) return memo.value;
+  try {
+    const value = await readDataVersion(kv);
+    memo = { value, at: now };
+    return value;
+  } catch (error) {
+    if (!memo) throw error;
+    console.warn('page cache: reading data_version failed; keeping memoised value', error);
+    memo = { value: memo.value, at: now };
+    return memo.value;
+  }
 }
 
 /** Called after every admin save (M7) and by the seed: all cached pages go stale. */
-export async function bumpDataVersion(kv: KVNamespace): Promise<number> {
-  const next = (await getDataVersion(kv, Number.POSITIVE_INFINITY)) + 1;
+export async function bumpDataVersion(kv: Pick<KVNamespace, 'get' | 'put'>): Promise<number> {
+  const next = (await readDataVersion(kv)) + 1;
   await kv.put(DATA_VERSION_KEY, String(next));
-  memo = null;
+  memo = { value: next, at: Date.now() };
   return next;
 }
 
@@ -261,14 +296,14 @@ export interface PageStore {
 
 export interface CacheContext {
   store: PageStore;
-  kv: KVNamespace;
+  kv: Pick<KVNamespace, 'get'>;
   waitUntil: (promise: Promise<unknown>) => void;
   /** For tests. */
   now?: () => number;
   today?: () => string;
 }
 
-/** Old copies stay in KV this long, to stand in when a page fails to render. */
+/** Old copies stay in the Cache API this long, to stand in when a page fails to render. */
 export const STALE_KEEP_SECONDS = 3 * 24 * 3600;
 
 /** A small least-recently-used page store in this isolate's memory. */
@@ -304,40 +339,54 @@ export function memoryStore(maxEntries = 300, maxBytes = 16 * 1024 * 1024): Page
   };
 }
 
-/** Metadata is capped at 1 KB, and Astro's CSP header alone can pass that, so headers go in the value. */
-interface KvPageMeta {
-  v: number;
-  b: string;
-  d: string;
-  t: number;
+function isStoredPage(value: unknown): value is StoredPage {
+  if (typeof value !== 'object' || value === null) return false;
+  const page = value as Partial<Record<keyof StoredPage, unknown>>;
+  return (
+    typeof page.body === 'string' &&
+    Array.isArray(page.headers) &&
+    page.headers.every(
+      (pair): pair is [string, string] =>
+        Array.isArray(pair) &&
+        pair.length === 2 &&
+        typeof pair[0] === 'string' &&
+        typeof pair[1] === 'string',
+    ) &&
+    typeof page.version === 'number' &&
+    typeof page.build === 'string' &&
+    typeof page.day === 'string' &&
+    typeof page.storedAt === 'number'
+  );
 }
 
-/** Pages in KV: headers and body as the JSON value; freshness facts in its metadata. */
-export function kvStore(kv: KVNamespace): PageStore {
+/**
+ * Pages in the Workers Cache API (per data center), keyed by a synthetic URL so
+ * no visitor headers or path text reach the cache. The page's own headers stay
+ * inside the JSON body so the edge cache never acts on them; freshness is still
+ * decided by `isFresh`, never by the edge cache.
+ */
+export function cacheApiStore(cache: Cache, origin: string): PageStore {
   return {
     async get(key) {
-      const { value, metadata } = await kv.getWithMetadata<KvPageMeta>(key, 'text');
-      if (value === null || !metadata) return null;
-      const { h, b } = JSON.parse(value) as { h: [string, string][]; b: string };
-      return {
-        body: b,
-        headers: h,
-        version: metadata.v,
-        build: metadata.b,
-        day: metadata.d,
-        storedAt: metadata.t,
-      };
+      const response = await cache.match(await pageCacheUrl(origin, key));
+      if (!response) return null;
+      let parsed: unknown;
+      try {
+        parsed = await response.json();
+      } catch {
+        return null;
+      }
+      return isStoredPage(parsed) ? parsed : null;
     },
     async put(key, page, { memoryOnly }) {
       if (memoryOnly) return;
-      const metadata: KvPageMeta = {
-        v: page.version,
-        b: page.build,
-        d: page.day,
-        t: page.storedAt,
-      };
-      const value = JSON.stringify({ h: page.headers, b: page.body });
-      await kv.put(key, value, { metadata, expirationTtl: STALE_KEEP_SECONDS });
+      const response = new Response(JSON.stringify(page), {
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': `public, max-age=${STALE_KEEP_SECONDS}`,
+        },
+      });
+      await cache.put(await pageCacheUrl(origin, key), response);
     },
   };
 }
@@ -361,9 +410,9 @@ export function layeredStore(memory: PageStore, next: PageStore): PageStore {
 
 /** One memory store per isolate, shared by every request it serves. */
 let isolateMemory: PageStore | null = null;
-export function isolateStore(kv: KVNamespace): PageStore {
+export function isolateStore(cache: Cache, origin: string): PageStore {
   isolateMemory ??= memoryStore();
-  return layeredStore(isolateMemory, kvStore(kv));
+  return layeredStore(isolateMemory, cacheApiStore(cache, origin));
 }
 
 function isFresh(page: StoredPage, policy: CachePolicy, now: number, version: number, day: string) {
@@ -504,7 +553,7 @@ function markBypass(response: Response): Response {
 }
 
 // ---------------------------------------------------------------------------
-// A Cache API stand-in for data (match candidates)
+// Per-isolate response cache for small shared data (match candidates)
 // ---------------------------------------------------------------------------
 
 interface MemoryEntry {
@@ -514,9 +563,10 @@ interface MemoryEntry {
 }
 
 /**
- * Just `match` and `put` of the Workers Cache API, kept in this isolate's memory
- * (the real Cache API does nothing on a workers.dev address). A copy is kept for
- * its `Cache-Control: max-age`, at most `maxEntries` copies, oldest dropped first.
+ * Just `match` and `put` of the Cache interface, kept in this isolate's memory:
+ * the data it holds is small and cheap to rebuild, so per-isolate storage is
+ * enough. A copy is kept for its `Cache-Control: max-age`, at most `maxEntries`
+ * copies, oldest dropped first.
  */
 export function memoryResponseCache(maxEntries = 100, now: () => number = Date.now): Cache {
   const entries = new Map<string, MemoryEntry>();

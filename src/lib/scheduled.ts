@@ -6,9 +6,10 @@
  *   Telegram bot (or email, when set up), then the Telegram digest of changes to saved and
  *   tracked records (lib/bot/alerts.ts).
  * - 04:30 (09:30 Ashgabat): official exchange rates from the Central Bank of Turkmenistan.
- * - 23:00 (04:00 Ashgabat, the quietest hour): old AI answers and counts cleared, then the
- *   D1 backup to R2, when R2 is set up.
+ * - 23:00 (04:00 Ashgabat, the quietest hour): old AI answers and counts and expired
+ *   Telegram sign-in records cleared, then the D1 backup to R2, when R2 is set up.
  */
+import { cleanupUsedSignIns } from './auth/replay.ts';
 import { emailEnabled, getMailer, getTelegramSender, siteUrl } from './auth/server.ts';
 import { cleanupAi } from './ai/store.ts';
 import { runWatchDigest } from './bot/alerts.ts';
@@ -60,9 +61,12 @@ export async function runScheduled(cron: string, env: Env): Promise<void> {
       ? `[clavis rates] ${run.date}: updated ${run.updated.join(', ') || 'none'}; kept ${kept}`
       : `[clavis rates] not updated: ${run.error}`;
     (run.ok ? console.info : console.warn)(line);
+    if (run.unrefreshed) {
+      console.warn('[clavis rates] saved, but public pages were not refreshed');
+    }
   }
   if (cron === BACKUP_CRON) {
-    // A failed cleanup must not skip the backup.
+    // A failed cleanup must not skip the other cleanup or the backup.
     try {
       const cleared = await cleanupAi(createDb(env.DB), today());
       console.info(
@@ -70,6 +74,12 @@ export async function runScheduled(cron: string, env: Env): Promise<void> {
       );
     } catch (error) {
       console.warn('[clavis ai] cleanup failed', error);
+    }
+    try {
+      const removed = await cleanupUsedSignIns(createDb(env.DB));
+      console.info(`[clavis auth] removed ${removed} expired used sign-ins`);
+    } catch (error) {
+      console.warn('[clavis auth] used sign-in cleanup failed', error);
     }
     // No R2 bucket in production for now (server.ts filesBucket): D1 Time Travel only.
     const files = (env as { FILES?: R2Bucket }).FILES;

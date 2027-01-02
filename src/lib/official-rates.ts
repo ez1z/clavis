@@ -112,6 +112,8 @@ export interface RatesRun {
   updated: string[];
   /** Codes kept as they were, with the reason. */
   kept: { code: string; reason: string }[];
+  /** Rates were written, but public pages could not be refreshed (data_version). */
+  unrefreshed?: true;
 }
 
 function tooFar(next: number, before: number | null | undefined): boolean {
@@ -209,7 +211,12 @@ export async function applyOfficialTable(
   const [first, ...rest] = statements;
   if (first) {
     await db.batch([first, ...rest]);
-    await bumpDataVersion(kv);
+    try {
+      await bumpDataVersion(kv);
+    } catch (error) {
+      console.error('[clavis official-rates] saved, but data_version was not bumped', error);
+      return { ok: true, date, updated, kept, unrefreshed: true };
+    }
   }
   return { ok: true, date, updated, kept };
 }

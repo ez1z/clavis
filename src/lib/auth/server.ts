@@ -18,7 +18,8 @@ import {
 } from '../email.ts';
 import { clientIp, getDb } from '../server.ts';
 import { CODE_LENGTH, createAuth, LANG_HEADER, type Auth } from './auth.ts';
-import { isPlaceholderEmail, type MarkUsed } from './telegram-plugin.ts';
+import { markUsedInD1 } from './replay.ts';
+import { isPlaceholderEmail } from './telegram-plugin.ts';
 import { verifyInitData, type TelegramCheck } from './telegram.ts';
 import {
   botApi,
@@ -102,13 +103,6 @@ export function telegramBotUsername(): string | null {
   return vars['TELEGRAM_BOT_USERNAME'] || null;
 }
 
-/** KV is eventually consistent, so this stops replays from history, not a race of two tabs. */
-const markUsedInKv: MarkUsed = async (key, ttlSeconds) => {
-  if ((await env.KV.get(key)) !== null) return false;
-  await env.KV.put(key, '1', { expirationTtl: Math.max(60, ttlSeconds) });
-  return true;
-};
-
 let auth: Auth | null = null;
 
 export function getAuth(): Auth {
@@ -121,7 +115,7 @@ export function getAuth(): Auth {
     secret,
     mailer: getMailer(),
     telegramBotToken: vars['TELEGRAM_BOT_TOKEN'],
-    telegramMarkUsed: markUsedInKv,
+    telegramMarkUsed: markUsedInD1(getDb),
     google: googleEnabled()
       ? {
           clientId: vars['GOOGLE_CLIENT_ID'] ?? '',

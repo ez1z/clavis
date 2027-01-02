@@ -35,9 +35,11 @@ if (Astro.request.method === 'POST') {
     DECISIONS.includes(decision) &&
     (await decidePost(db, adminId, target, id, decision))
   ) {
-    // Cached discussion pages pick up the change at once.
-    await afterAdminWrite(db, env.KV, { catalogue: false });
-    return Astro.redirect('/admin/reports?done=1', 303);
+    // Cached discussion pages refresh too (lib/admin/after-save.ts).
+    return Astro.redirect(
+      await afterAdminWrite(db, env.KV, { catalogue: false, done: '/admin/reports?done=1' }),
+      303,
+    );
   }
   error = true;
 }

@@ -18,6 +18,8 @@ interface Props {
 
 const { lang, title, section } = Astro.props;
 const t = getTranslations(lang);
+const unrefreshed =
+  Astro.url.searchParams.get('unrefreshed') === '1' && Astro.request.method === 'GET';
 
 const groups: { label: MessageKey; items: { href: string; label: MessageKey }[] }[] = [
   {
@@ -85,6 +87,11 @@ const groups: { label: MessageKey; items: { href: string; label: MessageKey }[] 
       ))}
     </nav>
     <main id="main" class="admin-main" tabindex="-1">
+      {unrefreshed && (
+        <p class="form-error" role="alert">
+          {t('admin.unrefreshed')}
+        </p>
+      )}
       <slot />
     </main>
   </div>

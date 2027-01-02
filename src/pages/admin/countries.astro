@@ -65,8 +65,13 @@ if (Astro.request.method === 'POST') {
         },
       }),
     ]);
-    await afterAdminWrite(db, env.KV, { catalogue: false });
-    return Astro.redirect(`/admin/countries?saved=${encodeURIComponent(code)}#${code}`, 303);
+    return Astro.redirect(
+      await afterAdminWrite(db, env.KV, {
+        catalogue: false,
+        done: `/admin/countries?saved=${encodeURIComponent(code)}#${code}`,
+      }),
+      303,
+    );
   }
 }
 

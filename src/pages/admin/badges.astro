@@ -35,8 +35,10 @@ if (Astro.request.method === 'POST') {
       ? await grantTeamBadge(db, adminId, email)
       : 'noUser';
     if (result === 'ok') {
-      await afterAdminWrite(db, env.KV, { catalogue: false });
-      return Astro.redirect('/admin/badges?done=1', 303);
+      return Astro.redirect(
+        await afterAdminWrite(db, env.KV, { catalogue: false, done: '/admin/badges?done=1' }),
+        303,
+      );
     }
     message = {
       key: result === 'already' ? 'admin.badge.already' : 'admin.badge.noUser',
@@ -49,8 +51,10 @@ if (Astro.request.method === 'POST') {
       (decision === 'approve' || decision === 'reject' || decision === 'revoke') &&
       (await decideBadge(db, adminId, id, decision))
     ) {
-      await afterAdminWrite(db, env.KV, { catalogue: false });
-      return Astro.redirect('/admin/badges?done=1', 303);
+      return Astro.redirect(
+        await afterAdminWrite(db, env.KV, { catalogue: false, done: '/admin/badges?done=1' }),
+        303,
+      );
     }
     message = { key: 'admin.error.action', ok: false };
   }

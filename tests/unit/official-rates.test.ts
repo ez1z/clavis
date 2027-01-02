@@ -4,7 +4,8 @@
  * Seed facts: manat 3.51 per USD, GBP 0.8 per USD, programs 701 and 702 priced in GBP.
  */
 import { eq, inArray } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { resetDataVersionMemo } from '../../src/lib/cache.ts';
 import {
   applyOfficialTable,
   parseOfficialTable,
@@ -181,5 +182,25 @@ describe('applyOfficialTable', () => {
       throw new Error('offline');
     }) as unknown as typeof fetch;
     expect((await updateOfficialRates(t.db, t.kv, TODAY, offline)).ok).toBe(false);
+  });
+
+  it('reports ok and unrefreshed when kv.put rejects after writing rates', async () => {
+    resetDataVersionMemo();
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const failingKv = {
+      get: async () => '1',
+      put: async () => {
+        throw new Error('KV put limit');
+      },
+    } as unknown as KVNamespace;
+    try {
+      const run = await applyOfficialTable(t.db, failingKv, parseOfficialTable(BANK), TODAY);
+      expect(run.ok).toBe(true);
+      expect(run.updated.length).toBeGreaterThan(0);
+      expect(run.unrefreshed).toBe(true);
+      expect(err).toHaveBeenCalledOnce();
+    } finally {
+      err.mockRestore();
+    }
   });
 });

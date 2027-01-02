@@ -93,8 +93,10 @@ if (Astro.request.method === 'POST') {
           diff,
         }),
       ]);
-      await afterAdminWrite(db, env.KV, { catalogue: false });
-      return Astro.redirect('/admin/settings?saved=1', 303);
+      return Astro.redirect(
+        await afterAdminWrite(db, env.KV, { catalogue: false, done: '/admin/settings?saved=1' }),
+        303,
+      );
     }
   } else if (action === 'rate') {
     const code = text(form, 'code').toUpperCase();
@@ -124,8 +126,10 @@ if (Astro.request.method === 'POST') {
         }),
       ]);
       // Program USD amounts changed: refresh cached pages (the search text is unchanged).
-      await afterAdminWrite(db, env.KV, { catalogue: false });
-      return Astro.redirect('/admin/settings?saved=1', 303);
+      return Astro.redirect(
+        await afterAdminWrite(db, env.KV, { catalogue: false, done: '/admin/settings?saved=1' }),
+        303,
+      );
     }
   } else if (action === 'official') {
     errorsFor = 'official';
@@ -164,8 +168,10 @@ if (Astro.request.method === 'POST') {
           },
         }),
       ]);
-      await afterAdminWrite(db, env.KV, { catalogue: false });
-      return Astro.redirect('/admin/settings?saved=1', 303);
+      return Astro.redirect(
+        await afterAdminWrite(db, env.KV, { catalogue: false, done: '/admin/settings?saved=1' }),
+        303,
+      );
     }
   }
 }
@@ -269,6 +275,11 @@ const newErrors = errorsOf('new');
           </p>
         )}
       </div>
+    )}
+    {official?.unrefreshed && (
+      <p class="form-error" role="alert">
+        {t('admin.unrefreshed')}
+      </p>
     )}
     <form method="post">
       <input type="hidden" name="action" value="official" />
