@@ -18,6 +18,7 @@ import {
   withPageCache,
   type CacheContext,
 } from '../../src/lib/cache.ts';
+import { OUT_OF_READS_HEADER } from '../../src/lib/db/limits.ts';
 
 const ORIGIN = 'https://clavis.example';
 const CSP = `script-src 'self' 'sha256-${'a'.repeat(1200)}'`;
@@ -462,6 +463,62 @@ describe('withPageCache', () => {
     expect(thrownOther.status).toBe(200);
     expect(thrownOther.headers.get(CACHE_STATUS_HEADER)).toBe('stale');
     expect(await thrownOther.text()).toBe('good');
+  });
+
+  test('a copy from an older build stands in only when D1 is out of reads', async () => {
+    const { ctx } = fakeContext();
+    const url = `${ORIGIN}/en/search?level=bachelor`;
+    const key = await cacheKey(new URL(url), policy(url) ?? { ttl: 0, query: '' });
+    // Rendered by the deploy before this one, at the same data version and day.
+    await ctx.store.put(
+      key,
+      {
+        body: 'old build',
+        headers: [['Content-Type', 'text/html']],
+        version: await getDataVersion(ctx.kv),
+        build: 'an-older-build',
+        day: '2026-12-24',
+        storedAt: Date.UTC(2026, 11, 24, 5),
+      },
+      { memoryOnly: false },
+    );
+
+    const otherError = await withPageCache(
+      new Request(url),
+      () => Promise.resolve(html('Something went wrong', { status: 500 })),
+      ctx,
+    );
+    expect(otherError.status).toBe(500);
+    await expect(
+      withPageCache(new Request(url), () => Promise.reject(new Error('D1_ERROR: busy')), ctx),
+    ).rejects.toThrow('busy');
+
+    const outOfReads = await withPageCache(
+      new Request(url),
+      () =>
+        Promise.resolve(
+          html('No reads left', { status: 503, headers: { [OUT_OF_READS_HEADER]: '1' } }),
+        ),
+      ctx,
+    );
+    expect(outOfReads.status).toBe(200);
+    expect(outOfReads.headers.get(CACHE_STATUS_HEADER)).toBe('stale');
+    expect(await outOfReads.text()).toBe('old build');
+
+    const thrown = await withPageCache(
+      new Request(url),
+      () =>
+        Promise.reject(
+          new Error('Failed query: select 1', {
+            cause: new Error(
+              "D1_ERROR: Your account has exceeded D1's free tier daily row read limit.",
+            ),
+          }),
+        ),
+      ctx,
+    );
+    expect(thrown.headers.get(CACHE_STATUS_HEADER)).toBe('stale');
+    expect(await thrown.text()).toBe('old build');
   });
 
   test('with no copy, a failed render goes through as it is', async () => {

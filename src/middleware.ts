@@ -1,6 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { LANG_COOKIE, langRedirectPath } from './i18n/config';
 import { cachePolicy, isolateStore, withPageCache, type CacheContext } from './lib/cache';
+import { OUT_OF_READS_HEADER } from './lib/db/limits';
 import { applySecurityHeaders } from './lib/security';
 import { hintCookie } from './lib/signed-in-hint';
 
@@ -44,6 +45,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
         headers: { Location: target, 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
       });
     }
+  }
+  // D1 out of reads for the day (pages/500.astro): 503 with Retry-After, so crawlers
+  // come back after midnight UTC instead of taking the page as gone.
+  if (response.status === 500 && response.headers.has(OUT_OF_READS_HEADER)) {
+    response = new Response(response.body, { status: 503, headers: response.headers });
   }
   try {
     response.headers.set('X-Clavis-Probe', '1');

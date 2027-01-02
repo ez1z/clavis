@@ -2,9 +2,11 @@
 import EmptyState from '../components/EmptyState.astro';
 import { getTranslations, LANG_COOKIE, resolveLang, splitLangPath } from '../i18n';
 import AppShell from '../layouts/AppShell.astro';
+import { isOutOfReads, OUT_OF_READS_HEADER, secondsUntilReadsReset } from '../lib/db/limits';
 
 // Shown when a page fails on the server. It never shows the error itself:
-// details go to the Worker log only.
+// details go to the Worker log only. When D1 has no reads left for today, it
+// says when pages come back instead (lib/db/limits.ts).
 export const prerender = false;
 
 interface Props {
@@ -14,21 +16,39 @@ interface Props {
 const lang =
   splitLangPath(Astro.url.pathname).lang ?? resolveLang(Astro.cookies.get(LANG_COOKIE)?.value);
 const t = getTranslations(lang);
-console.error('page error', Astro.url.pathname, Astro.props.error);
+const outOfReads = isOutOfReads(Astro.props.error);
+console.error(
+  outOfReads ? 'page error: D1 is out of reads for today' : 'page error',
+  Astro.url.pathname,
+  Astro.props.error,
+);
 Astro.response.headers.set('Cache-Control', 'private, no-store');
+if (outOfReads) {
+  Astro.response.status = 503;
+  Astro.response.headers.set('Retry-After', String(secondsUntilReadsReset()));
+  Astro.response.headers.set(OUT_OF_READS_HEADER, '1');
+}
+const title = outOfReads ? t('serverError.outOfReads.title') : t('serverError.title');
 ---
 
-<AppShell lang={lang} title={`${t('serverError.title')} – Clavis`} noindex>
-  <h1 class="page-title">{t('serverError.title')}</h1>
+<AppShell lang={lang} title={`${title} – Clavis`} noindex>
+  <h1 class="page-title">{title}</h1>
   <div class="body">
-    <EmptyState
-      title={t('serverError.body')}
-      action={{ href: `/${lang}`, label: t('serverError.home') }}
-      secondary={{
-        href: `/${lang}/request?${new URLSearchParams({ kind: 'broken', page: Astro.url.pathname })}`,
-        label: t('requests.cta.broken'),
-      }}
-    />
+    {outOfReads ? (
+      <EmptyState
+        title={t('serverError.outOfReads.body')}
+        action={{ href: `/${lang}`, label: t('serverError.home') }}
+      />
+    ) : (
+      <EmptyState
+        title={t('serverError.body')}
+        action={{ href: `/${lang}`, label: t('serverError.home') }}
+        secondary={{
+          href: `/${lang}/request?${new URLSearchParams({ kind: 'broken', page: Astro.url.pathname })}`,
+          label: t('requests.cta.broken'),
+        }}
+      />
+    )}
   </div>
 </AppShell>
 

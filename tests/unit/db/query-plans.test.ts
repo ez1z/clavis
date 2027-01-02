@@ -5,8 +5,13 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import {
   programCountQuery,
+  programScholarshipsQuery,
   programSearchQuery,
+  scholarshipProgramsQuery,
+  scholarshipUniversityProgramsQuery,
   translationsQuery,
+  universityProgramScholarshipsQuery,
+  universityScholarshipsQuery,
   universitySearchQuery,
 } from '../../../src/lib/db/queries.ts';
 import {
@@ -242,6 +247,44 @@ describe('query plans use indexes', () => {
     );
     expect(query).not.toBeNull();
     if (query) expect(await fullScans(query)).toEqual([]);
+  });
+
+  test('record pages start from their own links, not from every published record', async () => {
+    // Without table statistics SQLite may start from the published index of the
+    // other table and walk all of it: one D1 row read per published scholarship
+    // or bachelor's program on every university, program and scholarship page.
+    const starts = async (query: { toSQL(): { sql: string; params: unknown[] } }) => {
+      const { sql, params } = query.toSQL();
+      const plan = await t.d1
+        .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+        .bind(...params)
+        .all<{ detail: string }>();
+      return plan.results[0]?.detail ?? '';
+    };
+    expect(await starts(universityScholarshipsQuery(t.db, 1))).toMatch(
+      /^SEARCH scholarship_universities USING INDEX scholarship_universities_university_idx/,
+    );
+    expect(await starts(programScholarshipsQuery(t.db, 701))).toMatch(
+      /^SEARCH scholarship_programs USING INDEX scholarship_programs_program_idx/,
+    );
+    expect(await starts(universityProgramScholarshipsQuery(t.db, 1))).toMatch(
+      /^SEARCH programs USING INDEX programs_university_idx/,
+    );
+    expect(await starts(scholarshipProgramsQuery(t.db, 3))).toMatch(
+      /^SEARCH scholarship_programs USING COVERING INDEX/,
+    );
+    expect(await starts(scholarshipUniversityProgramsQuery(t.db, 1))).toMatch(
+      /^SEARCH scholarship_universities USING COVERING INDEX/,
+    );
+    for (const query of [
+      universityScholarshipsQuery(t.db, 1),
+      programScholarshipsQuery(t.db, 701),
+      universityProgramScholarshipsQuery(t.db, 1),
+      scholarshipProgramsQuery(t.db, 3),
+      scholarshipUniversityProgramsQuery(t.db, 1),
+    ]) {
+      expect(await fullScans(query)).toEqual([]);
+    }
   });
 
   test('test pages and the requirement lines on program pages', async () => {

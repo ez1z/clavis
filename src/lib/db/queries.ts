@@ -1029,6 +1029,84 @@ export const scholarshipSummaryKeys = [
   'openToTurkmen',
 ] as const;
 
+/**
+ * `published = 1` for a scholarship reached through a link table, with the column
+ * behind a unary `+` so SQLite can't start from the published-scholarships index.
+ * Without table statistics (D1 keeps none) SQLite otherwise walks every published
+ * scholarship and looks each one up in the link table: one row read per
+ * scholarship on every university and program page, instead of the few links.
+ */
+const scholarshipLive = sql`+${scholarships.published} = 1`;
+
+/** Published scholarships linked to a university itself (valid for its bachelor's programs). */
+export function universityScholarshipsQuery(db: Db, universityId: number, extra?: SQL) {
+  return db
+    .select(pick(scholarships, scholarshipSummaryKeys))
+    .from(scholarshipUniversities)
+    .innerJoin(scholarships, eq(scholarships.id, scholarshipUniversities.scholarshipId))
+    .where(all(eq(scholarshipUniversities.universityId, universityId), scholarshipLive, extra));
+}
+
+/** Published scholarships linked to one program. */
+export function programScholarshipsQuery(db: Db, programId: number) {
+  return db
+    .select(pick(scholarships, scholarshipSummaryKeys))
+    .from(scholarshipPrograms)
+    .innerJoin(scholarships, eq(scholarships.id, scholarshipPrograms.scholarshipId))
+    .where(all(eq(scholarshipPrograms.programId, programId), scholarshipLive));
+}
+
+/** Published scholarships linked to any of a university's published programs. */
+export function universityProgramScholarshipsQuery(db: Db, universityId: number) {
+  return db
+    .selectDistinct(pick(scholarships, scholarshipSummaryKeys))
+    .from(programs)
+    .innerJoin(scholarshipPrograms, eq(scholarshipPrograms.programId, programs.id))
+    .innerJoin(scholarships, eq(scholarships.id, scholarshipPrograms.scholarshipId))
+    .where(
+      all(eq(programs.universityId, universityId), eq(programs.published, true), scholarshipLive),
+    );
+}
+
+const scholarshipProgramColumns = {
+  program: pick(programs, PROGRAM_KEYS),
+  university: pick(universities, UNIVERSITY_KEYS),
+  college: pick(pathwayColleges, COLLEGE_KEYS),
+};
+
+/** Visible programs a scholarship names one by one. */
+export function scholarshipProgramsQuery(db: Db, scholarshipId: number) {
+  return db
+    .select(scholarshipProgramColumns)
+    .from(scholarshipPrograms)
+    .innerJoin(programs, eq(programs.id, scholarshipPrograms.programId))
+    .leftJoin(universities, eq(universities.id, programs.universityId))
+    .leftJoin(pathwayColleges, eq(pathwayColleges.id, programs.collegeId))
+    .where(all(eq(scholarshipPrograms.scholarshipId, scholarshipId), mainVisible));
+}
+
+/**
+ * Visible bachelor's programs at the universities a scholarship is linked to. The
+ * program's `published` and `level` are behind a unary `+` so SQLite starts from the
+ * scholarship's links, not from every published bachelor's program.
+ */
+export function scholarshipUniversityProgramsQuery(db: Db, scholarshipId: number) {
+  return db
+    .select(scholarshipProgramColumns)
+    .from(scholarshipUniversities)
+    .innerJoin(programs, eq(programs.universityId, scholarshipUniversities.universityId))
+    .leftJoin(universities, eq(universities.id, programs.universityId))
+    .leftJoin(pathwayColleges, eq(pathwayColleges.id, programs.collegeId))
+    .where(
+      all(
+        eq(scholarshipUniversities.scholarshipId, scholarshipId),
+        sql`+${programs.level} = 'bachelor'`,
+        sql`+${programs.published} = 1`,
+        sql`coalesce(${universities.published}, ${pathwayColleges.published}) = 1`,
+      ),
+    );
+}
+
 export function getProgramWithPathways(
   db: Db,
   slug: string,
@@ -1097,22 +1175,8 @@ async function loadProgramPage(
       .leftJoin(bachC, eq(bachC.id, bach.collegeId))
       .where(all(eq(pw.fromProgramId, program.id), bachVisible, bachelor ? sql`0` : undefined))
       .orderBy(asc(bach.durationYears), asc(bach.id)),
-    db
-      .select(pick(scholarships, scholarshipSummaryKeys))
-      .from(scholarshipPrograms)
-      .innerJoin(scholarships, eq(scholarships.id, scholarshipPrograms.scholarshipId))
-      .where(all(eq(scholarshipPrograms.programId, program.id), eq(scholarships.published, true))),
-    db
-      .select(pick(scholarships, scholarshipSummaryKeys))
-      .from(scholarshipUniversities)
-      .innerJoin(scholarships, eq(scholarships.id, scholarshipUniversities.scholarshipId))
-      .where(
-        all(
-          eq(scholarshipUniversities.universityId, program.universityId ?? -1),
-          eq(scholarships.published, true),
-          bachelor ? undefined : sql`0`,
-        ),
-      ),
+    programScholarshipsQuery(db, program.id),
+    universityScholarshipsQuery(db, program.universityId ?? -1, bachelor ? undefined : sql`0`),
   ]);
 
   const linked = [...into, ...outOf];
@@ -1213,11 +1277,6 @@ export async function getScholarshipWithPrograms(
     .limit(1);
   if (!s) return null;
 
-  const programColumns = {
-    program: pick(programs, PROGRAM_KEYS),
-    university: pick(universities, UNIVERSITY_KEYS),
-    college: pick(pathwayColleges, COLLEGE_KEYS),
-  };
   const [unis, direct, viaUniversity] = await Promise.all([
     db
       .select(pick(universities, UNIVERSITY_KEYS))
@@ -1225,26 +1284,8 @@ export async function getScholarshipWithPrograms(
       .innerJoin(universities, eq(universities.id, scholarshipUniversities.universityId))
       .where(all(eq(scholarshipUniversities.scholarshipId, s.id), eq(universities.published, true)))
       .orderBy(asc(universities.name)),
-    db
-      .select(programColumns)
-      .from(scholarshipPrograms)
-      .innerJoin(programs, eq(programs.id, scholarshipPrograms.programId))
-      .leftJoin(universities, eq(universities.id, programs.universityId))
-      .leftJoin(pathwayColleges, eq(pathwayColleges.id, programs.collegeId))
-      .where(all(eq(scholarshipPrograms.scholarshipId, s.id), mainVisible)),
-    db
-      .select(programColumns)
-      .from(scholarshipUniversities)
-      .innerJoin(programs, eq(programs.universityId, scholarshipUniversities.universityId))
-      .leftJoin(universities, eq(universities.id, programs.universityId))
-      .leftJoin(pathwayColleges, eq(pathwayColleges.id, programs.collegeId))
-      .where(
-        all(
-          eq(scholarshipUniversities.scholarshipId, s.id),
-          eq(programs.level, 'bachelor'),
-          mainVisible,
-        ),
-      ),
+    scholarshipProgramsQuery(db, s.id),
+    scholarshipUniversityProgramsQuery(db, s.id),
   ]);
 
   const texts = await loadTexts(
