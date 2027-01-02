@@ -31,3 +31,11 @@ export const HOME_MATCHES = 3;
 export const CANDIDATE_CAP = 500;
 /** At most this many reason chips on a card. */
 export const MAX_REASONS = 3;
+/** At most this many suggested majors, so a tie isn't cut by list order. */
+export const MAX_MAJORS = 5;
+
+/**
+ * Self-rated English level ceilings as IELTS bands. Our own judgment, used
+ * only to warn when a student has no test score yet; never ranks or excludes.
+ */
+export const ENGLISH_CEILING = { beginner: 3.5, basic: 4.5, good: 6.5, fluent: 9 } as const;

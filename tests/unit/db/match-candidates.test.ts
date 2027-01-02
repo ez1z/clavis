@@ -58,20 +58,24 @@ describe('match candidates', () => {
     expect(business?.city.size?.value).toBe('big'); // Istanbul
     expect(business?.competitiveness?.level).toBe('open'); // its university's
     expect(business?.firstYearUsd).toBeGreaterThanOrEqual(6000);
+    expect(business?.livingConfirmed).toBe(true); // Demo University 1 publishes living costs
     expect(business?.requirements.ieltsMin).toBe(6);
     expect(business?.scholarships).toContainEqual({ coverage: 'full', openToTurkmen: 'yes' });
 
     const medicine = byId.get(103);
     expect(medicine?.competitiveness?.level).toBe('competitive'); // its own
     expect(medicine?.firstYearUsd).toBeNull(); // tuition not confirmed
+    expect(medicine?.livingConfirmed).toBe(true);
     expect(medicine?.pathways).toEqual([
       { programId: 104, level: 'language', years: 1, ieltsMin: null },
     ]);
     expect(byId.get(701)?.competitiveness?.level).toBe('very_competitive');
+    expect(byId.get(701)?.livingConfirmed).toBe(false); // Manchester has no living cost
     expect(byId.get(701)?.scholarships).toContainEqual({
       coverage: 'partial',
       openToTurkmen: 'unknown',
     });
+    expect(byId.get(601)?.livingConfirmed).toBe(true); // Budapest city estimate (EUR)
     expect(
       byId
         .get(601)
@@ -79,8 +83,9 @@ describe('match candidates', () => {
         .sort((a, b) => a - b),
     ).toEqual([602, 1201]);
     expect(byId.get(601)?.pathways.find((p) => p.programId === 602)?.ieltsMin).toBe(5);
-    // Kazan has no facts: all of them not confirmed.
+    // Kazan has no facts or living cost: all of them not confirmed.
     expect(byId.get(502)?.city.safety).toBeNull();
+    expect(byId.get(502)?.livingConfirmed).toBe(false);
   });
 
   test('filters by countries, fields and languages', async () => {
@@ -92,7 +97,7 @@ describe('match candidates', () => {
     expect(ids).toEqual([101, 102]);
     // Not sure what to study: the suggested majors' fields.
     const unsure = coarseFilters(answers({ knowsMajor: false, countries: ['TR'] }), [
-      { field: 'medicine', points: 6, because: ['biology'] },
+      { field: 'medicine', points: 6, because: ['biology'], tied: false },
     ]);
     expect((await load(unsure)).map((c) => c.program.id)).toEqual([103]);
   });

@@ -191,7 +191,7 @@ async function record(ctx: AiContext, req: AiRequest): Promise<Built> {
     if (candidates.length > 0) {
       const majors: SuggestedMajor[] = answers.knowsMajor
         ? []
-        : suggestMajors(answers.subjects, answers.work, await availableFields(ctx.db));
+        : suggestMajors(answers, await availableFields(ctx.db));
       const name =
         loaded.type === 'program' ? loaded.page.program.name : loaded.page.university.name;
       return {

@@ -17,6 +17,7 @@ interface Overrides {
   name?: string;
   tuition?: number | null;
   firstYearUsd?: number | null;
+  livingConfirmed?: boolean;
   durationYears?: number;
   preYearRequired?: 'yes' | 'no' | 'unknown';
   deadline?: string | null;
@@ -91,6 +92,7 @@ function candidate(o: Overrides = {}): MatchCandidate {
     city: { ...NO_CITY_FACTS, ...o.city },
     firstYearUsd:
       o.firstYearUsd === undefined ? (o.tuition === undefined ? 5000 : o.tuition) : o.firstYearUsd,
+    livingConfirmed: o.livingConfirmed ?? true,
     scholarships: o.scholarships ?? [],
     pathways: o.pathways ?? [],
   };
@@ -379,6 +381,82 @@ describe('ranking', () => {
     expect(plain?.reasons).toEqual([]);
   });
 
+  it('budget vs budget_tuition depends on livingConfirmed', () => {
+    const confirmed = candidate({ id: 1, firstYearUsd: 6000, livingConfirmed: true });
+    const tuitionOnly = candidate({ id: 2, firstYearUsd: 6000, livingConfirmed: false });
+    const r = rank([confirmed, tuitionOnly], { budgetUsd: 10000, priorities: ['cost'] });
+    const byId = new Map(r.ranked.map((s) => [s.candidate.program.id, s]));
+    expect(byId.get(1)?.reasons).toContain('budget');
+    expect(byId.get(1)?.reasons).not.toContain('budget_tuition');
+    expect(byId.get(2)?.reasons).toContain('budget_tuition');
+    expect(byId.get(2)?.reasons).not.toContain('budget');
+    expect(byId.get(2)?.reasons[0]).toBe('budget_tuition');
+  });
+
+  it('partial_ok vs no scholarship rank differently and gate the scholarship reason', () => {
+    const funded = candidate({
+      id: 1,
+      ranking: 400,
+      scholarships: [{ coverage: 'full', openToTurkmen: 'yes' }],
+    });
+    const ranked = candidate({ id: 2, ranking: 100 });
+    const noNeed = rank([funded, ranked], { scholarship: 'no' });
+    expect(ids(noNeed)).toEqual([2, 1]);
+    expect(noNeed.ranked.find((s) => s.candidate.program.id === 1)?.reasons).not.toContain(
+      'scholarship',
+    );
+
+    const partial = rank([funded, ranked], { scholarship: 'partial_ok' });
+    expect(ids(partial)).toEqual([1, 2]);
+    expect(partial.ranked.find((s) => s.candidate.program.id === 1)?.reasons).toContain(
+      'scholarship',
+    );
+
+    // Asking for scholarship as a priority also counts even when scholarship is 'no'.
+    const priority = rank([funded, ranked], { scholarship: 'no', priorities: ['scholarship'] });
+    expect(ids(priority)).toEqual([1, 2]);
+    expect(priority.ranked.find((s) => s.candidate.program.id === 1)?.reasons).toContain(
+      'scholarship',
+    );
+  });
+
+  it('english_low warns only for untested direct entry below the published minimum, without changing rank', () => {
+    const ielts6 = candidate({ id: 1, requirements: { ieltsMin: 6 } });
+    const toefl80 = candidate({ id: 2, requirements: { toeflMin: 80 } }); // IELTS 6.5
+    const duolingo120 = candidate({ id: 3, requirements: { duolingoMin: 120 } }); // IELTS 6.5
+    const noMin = candidate({ id: 4 });
+    const pathway = candidate({
+      id: 5,
+      preYearRequired: 'yes',
+      requirements: { ieltsMin: 6 },
+      pathways: [{ programId: 91, level: 'foundation', years: 1, ieltsMin: null }],
+    });
+
+    const beginner = rank([ielts6, toefl80, duolingo120, noMin, pathway], {
+      englishLevel: 'beginner',
+    });
+    const byId = (r: ReturnType<typeof rank>, id: number) =>
+      r.ranked.find((s) => s.candidate.program.id === id);
+
+    expect(byId(beginner, 1)?.warnings).toContainEqual({ code: 'english_low' });
+    expect(byId(beginner, 2)?.warnings).toContainEqual({ code: 'english_low' });
+    expect(byId(beginner, 3)?.warnings).toContainEqual({ code: 'english_low' });
+    expect(byId(beginner, 4)?.warnings).not.toContainEqual({ code: 'english_low' });
+    expect(byId(beginner, 5)?.warnings).not.toContainEqual({ code: 'english_low' });
+
+    const fluent = rank([ielts6, toefl80, duolingo120, noMin], { englishLevel: 'fluent' });
+    for (const s of fluent.ranked) {
+      expect(s.warnings).not.toContainEqual({ code: 'english_low' });
+    }
+    // Never changes score or order.
+    expect(ids(beginner)).toEqual(ids(rank([ielts6, toefl80, duolingo120, noMin, pathway])));
+    expect(byId(beginner, 1)?.score).toBe(byId(fluent, 1)?.score);
+
+    // With an English test score, no english_low warning.
+    const tested = rank([ielts6], { tests: { ielts: 6 }, englishLevel: 'beginner' });
+    expect(tested.ranked[0]?.warnings).not.toContainEqual({ code: 'english_low' });
+  });
+
   it('drop counts add up', () => {
     const cs = [
       candidate({ id: 1, firstYearUsd: 20000 }),
@@ -409,8 +487,8 @@ describe('ranking', () => {
     const r = rankPrograms([law, arts], answers({ knowsMajor: false, fields: [] }), {
       today: TODAY,
       majors: [
-        { field: 'arts', points: 6, because: ['art'] },
-        { field: 'law', points: 3, because: ['history'] },
+        { field: 'arts', points: 6, because: ['art'], tied: false },
+        { field: 'law', points: 3, because: ['history'], tied: false },
       ],
     });
     expect(ids(r)).toEqual([2, 1]);

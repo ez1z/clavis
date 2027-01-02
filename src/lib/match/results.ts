@@ -65,7 +65,9 @@ function relaxationFor(
   const options: Exclude<Relaxation, null>[] = [];
   if (answers.budgetUsd !== null) {
     const budgetUsd = BUDGET_STEPS.find((step) => step > (answers.budgetUsd ?? 0)) ?? null;
-    options.push({ kind: 'budget', budgetUsd, more: count({ ...answers, budgetUsd }) });
+    const relaxed: MatchAnswers = { ...answers, budgetUsd };
+    delete relaxed.budgetMore;
+    options.push({ kind: 'budget', budgetUsd, more: count(relaxed) });
   }
   if (answers.preYear !== 'yes') {
     options.push({ kind: 'pre_year', more: count({ ...answers, preYear: 'yes' }) });
@@ -88,9 +90,7 @@ export async function findMatchResults(
   },
 ): Promise<MatchResults> {
   const { today, page = 1, pageSize = RESULTS_PAGE_SIZE, focusField = null } = opts;
-  const majors = answers.knowsMajor
-    ? []
-    : suggestMajors(answers.subjects, answers.work, await availableFields(db));
+  const majors = answers.knowsMajor ? [] : suggestMajors(answers, await availableFields(db));
   const candidates = await loadCandidates(db, coarseFilters(answers, majors), opts);
   const focus = (ranked: ScoredProgram[]) =>
     focusField ? ranked.filter((s) => s.candidate.program.field === focusField) : ranked;

@@ -28,6 +28,29 @@ export const WORK_KINDS = [
   'teach',
   'research',
 ] as const;
+export const ACTIVITIES = [
+  'sell',
+  'program',
+  'machine',
+  'patient',
+  'debate',
+  'experiment',
+  'survey',
+  'draw',
+  'explain',
+  'house',
+  'ledger',
+  'bug',
+  'device',
+  'body',
+  'unfair',
+  'nature',
+  'society',
+  'film',
+  'children',
+  'park',
+] as const;
+export const REPLIES = ['yes', 'maybe', 'no'] as const;
 export const PRIORITIES = [
   'cost',
   'ministry',
@@ -50,7 +73,8 @@ export const STEPS = [
   'know',
   'majors',
   'subjects',
-  'work',
+  'activities_1',
+  'activities_2',
   'countries',
   'place',
   'language',
@@ -64,9 +88,16 @@ export type StepSlug = (typeof STEPS)[number];
 
 export type Subject = (typeof SUBJECTS)[number];
 export type WorkKind = (typeof WORK_KINDS)[number];
+export type Activity = (typeof ACTIVITIES)[number];
+export type Reply = (typeof REPLIES)[number];
 export type Priority = (typeof PRIORITIES)[number];
 export type StudyLang = (typeof STUDY_LANGS)[number];
 export type EnglishLevel = (typeof ENGLISH_LEVELS)[number];
+
+/** The ten activities shown on one of the two activity screens. */
+export function activitiesOn(step: 'activities_1' | 'activities_2'): readonly Activity[] {
+  return step === 'activities_1' ? ACTIVITIES.slice(0, 10) : ACTIVITIES.slice(10);
+}
 
 /** Limits of the multi-selects. */
 export const MAX_PICKS = { fields: 3, subjects: 3, work: 2, priorities: 2, countries: 12 } as const;
@@ -91,8 +122,10 @@ export interface MatchAnswers {
   fields: Field[];
   /** Not-sure path, up to 3. */
   subjects: Subject[];
-  /** Not-sure path, up to 2. */
+  /** Saved answers from before the activity questions replaced it. */
   work: WorkKind[];
+  /** Not-sure path: replies to the 20 activity questions; omitted rows were left empty. */
+  activities?: Partial<Record<Activity, Reply>>;
   countries: string[] | 'any';
   place: (typeof PLACES)[number];
   languages: StudyLang[];
@@ -102,8 +135,10 @@ export interface MatchAnswers {
   /** School grade average, 2.0–5.0. */
   grade5: number | null;
   preYear: (typeof PRE_YEAR)[number];
-  /** null = not sure, or more than the top step. */
+  /** null = not sure, or more than the top step (when budgetMore is true). */
   budgetUsd: number | null;
+  /** True only when the student picked "More than the top step" (budgetUsd is null). */
+  budgetMore?: true;
   scholarship: (typeof SCHOLARSHIP)[number];
   /** Up to 2. */
   priorities: Priority[];
@@ -143,9 +178,10 @@ export function fromV1(v1: QuizAnswersV1): Draft {
 // Steps
 // ---------------------------------------------------------------------------
 
-/** The steps of this draft's path: majors, or subjects and work when not sure. */
+/** The steps of this draft's path: majors, or subjects and activities when not sure. */
 export function stepsFor(draft: Draft): StepSlug[] {
-  const skip: StepSlug[] = draft.knowsMajor === false ? ['majors'] : ['subjects', 'work'];
+  const skip: StepSlug[] =
+    draft.knowsMajor === false ? ['majors'] : ['subjects', 'activities_1', 'activities_2'];
   return STEPS.filter((s) => !skip.includes(s));
 }
 
@@ -167,12 +203,16 @@ export function previousStep(draft: Draft, step: StepSlug): StepSlug | 'start-sc
   return around(draft, step).before.at(-1) ?? 'start-screen';
 }
 
+const answeredActivities = (step: 'activities_1' | 'activities_2') => (d: Draft) =>
+  (d.work?.length ?? 0) > 0 || activitiesOn(step).some((id) => d.activities?.[id] !== undefined);
+
 const answered: Record<StepSlug, (d: Draft) => boolean> = {
   start: (d) => d.start !== undefined,
   know: (d) => d.knowsMajor !== undefined,
   majors: (d) => (d.fields?.length ?? 0) > 0,
   subjects: (d) => (d.subjects?.length ?? 0) > 0,
-  work: (d) => (d.work?.length ?? 0) > 0,
+  activities_1: answeredActivities('activities_1'),
+  activities_2: answeredActivities('activities_2'),
   countries: (d) => d.countries !== undefined,
   place: (d) => d.place !== undefined,
   language: (d) => (d.languages?.length ?? 0) > 0,

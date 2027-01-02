@@ -6,6 +6,7 @@
 import type { MessageKey } from '../../i18n/index.ts';
 import { FIELDS } from '../db/values.ts';
 import {
+  activitiesOn,
   MAX_PICKS,
   PLACES,
   PRE_YEAR,
@@ -14,7 +15,7 @@ import {
   STARTS,
   STUDY_LANGS,
   SUBJECTS,
-  WORK_KINDS,
+  type Activity,
   type Draft,
   type StepSlug,
 } from './draft.ts';
@@ -61,6 +62,7 @@ export type Question =
       /** Checkboxes: most that may be picked. */
       max?: number;
     }
+  | { kind: 'activities'; activities: readonly Activity[] }
   | { kind: 'countries'; name: 'countries' }
   | { kind: 'scores' };
 
@@ -71,7 +73,8 @@ export const SECTION: Record<StepSlug, Section> = {
   know: 'study',
   majors: 'study',
   subjects: 'study',
-  work: 'study',
+  activities_1: 'study',
+  activities_2: 'study',
   countries: 'where',
   place: 'where',
   language: 'where',
@@ -96,16 +99,6 @@ const FIELD_ICONS: Record<(typeof FIELDS)[number], IconName> = {
   arts: 'palette',
   education: 'book',
   architecture: 'building',
-};
-const WORK_ICONS: Record<(typeof WORK_KINDS)[number], IconName> = {
-  build: 'compass',
-  care: 'heart-hand',
-  business: 'briefcase',
-  create: 'palette',
-  computing: 'laptop',
-  rights: 'scales',
-  teach: 'book',
-  research: 'flask',
 };
 const PLACE_ICONS: Record<(typeof PLACES)[number], IconName> = {
   big: 'city',
@@ -172,18 +165,9 @@ export function questionFor(step: StepSlug): Question {
         max: MAX_PICKS.subjects,
         options: SUBJECTS.map((value) => ({ value, label: keyOf(`match.subject.${value}`) })),
       };
-    case 'work':
-      return {
-        kind: 'checkbox',
-        name: 'work',
-        look: 'cards',
-        max: MAX_PICKS.work,
-        options: WORK_KINDS.map((value) => ({
-          value,
-          label: keyOf(`match.work.${value}`),
-          icon: WORK_ICONS[value],
-        })),
-      };
+    case 'activities_1':
+    case 'activities_2':
+      return { kind: 'activities', activities: activitiesOn(step) };
     case 'countries':
       return { kind: 'countries', name: 'countries' };
     case 'place':
@@ -272,8 +256,9 @@ export function pickedValues(step: StepSlug, d: Draft): string[] {
       return d.fields ?? [];
     case 'subjects':
       return d.subjects ?? [];
-    case 'work':
-      return d.work ?? [];
+    case 'activities_1':
+    case 'activities_2':
+      return [];
     case 'countries':
       return d.countries === 'any' ? ['any'] : (d.countries ?? []);
     case 'place':
@@ -284,7 +269,8 @@ export function pickedValues(step: StepSlug, d: Draft): string[] {
       return d.preYear ? [d.preYear] : [];
     case 'budget':
       if (d.budgetUsd === undefined) return [];
-      return [d.budgetUsd === null ? 'unsure' : String(d.budgetUsd)];
+      if (d.budgetUsd === null) return [d.budgetMore ? 'more' : 'unsure'];
+      return [String(d.budgetUsd)];
     case 'scholarship':
       return d.scholarship ? [d.scholarship] : [];
     case 'priorities':

@@ -1,0 +1,46 @@
+---
+/**
+ * One screen of activity questions: a nested fieldset per activity with three
+ * real radios (Yes / Maybe / No). The first radio carries `m-activities-0` so
+ * the error summary can jump straight to it.
+ */
+import { getTranslations, type Lang, type MessageKey } from '../../i18n';
+import { REPLIES, type Activity } from '../../lib/match/draft';
+
+interface Props {
+  lang: Lang;
+  activities: readonly Activity[];
+  /** Activity id → picked reply (`yes`, `maybe`, `no`). */
+  picked: Record<string, string>;
+  describedBy?: string | undefined;
+}
+
+const { lang, activities, picked, describedBy } = Astro.props;
+const t = getTranslations(lang);
+---
+
+<div class="match-activities">
+  {activities.map((activity, row) => (
+    <fieldset class="match-activity">
+      <legend class="match-activity-text">{t(`match.activity.${activity}` as MessageKey)}</legend>
+      <div class="match-activity-replies">
+        {REPLIES.map((reply, col) => {
+          const id = row === 0 && col === 0 ? 'm-activities-0' : `m-a-${activity}-${reply}`;
+          return (
+            <label class="match-activity-reply" for={id}>
+              <input
+                id={id}
+                type="radio"
+                name={`a_${activity}`}
+                value={reply}
+                checked={picked[activity] === reply}
+                aria-describedby={row === 0 ? describedBy : undefined}
+              />
+              <span>{t(`match.reply.${reply}` as MessageKey)}</span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  ))}
+</div>
