@@ -1114,6 +1114,8 @@
   "serverError.title": "Something went wrong",
   "serverError.body": "We couldn't open this page just now. Please try again in a minute.",
   "serverError.home": "Go to the home page",
+  "serverError.outOfReads.title": "Clavis can't load its data right now",
+  "serverError.outOfReads.body": "Clavis has used up today's database allowance. Pages come back by themselves at 05:00, Ashgabat time. Pages you opened earlier may still show.",
   "footer.tagline": "Universities · Scholarships · Your next step",
   "footer.explore": "Explore",
   "footer.clavis": "Clavis",

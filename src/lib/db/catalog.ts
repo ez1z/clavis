@@ -40,6 +40,8 @@ import {
   toCompetitiveness,
   toProvider,
   toSummary,
+  universityProgramScholarshipsQuery,
+  universityScholarshipsQuery,
   type CityFactsView,
   type CompetitivenessView,
   UNIVERSITY_KEYS,
@@ -61,9 +63,7 @@ import {
   mistakeReports,
   pathwayColleges,
   programs,
-  scholarshipPrograms,
   scholarships,
-  scholarshipUniversities,
   settings,
   universities,
   type ProgramRequirements,
@@ -213,23 +213,8 @@ export async function getUniversityPage(
       .leftJoin(bachU, eq(bachU.id, bach.universityId))
       .leftJoin(bachC, eq(bachC.id, bach.collegeId))
       .where(all(eq(pre.universityId, u.id), eq(pre.published, true), bachVisible)),
-    db
-      .select(pick(scholarships, scholarshipSummaryKeys))
-      .from(scholarshipUniversities)
-      .innerJoin(scholarships, eq(scholarships.id, scholarshipUniversities.scholarshipId))
-      .where(and(eq(scholarshipUniversities.universityId, u.id), eq(scholarships.published, true))),
-    db
-      .selectDistinct(pick(scholarships, scholarshipSummaryKeys))
-      .from(programs)
-      .innerJoin(scholarshipPrograms, eq(scholarshipPrograms.programId, programs.id))
-      .innerJoin(scholarships, eq(scholarships.id, scholarshipPrograms.scholarshipId))
-      .where(
-        and(
-          eq(programs.universityId, u.id),
-          eq(programs.published, true),
-          eq(scholarships.published, true),
-        ),
-      ),
+    universityScholarshipsQuery(db, u.id),
+    universityProgramScholarshipsQuery(db, u.id),
     db
       .select()
       .from(cityFacts)

@@ -1114,6 +1114,8 @@
   "serverError.title": "Näsazlyk ýüze çykdy",
   "serverError.body": "Bu sahypany häzir açyp bilmedik. Bir minutdan gaýtadan synanyşyň.",
   "serverError.home": "Baş sahypa geç",
+  "serverError.outOfReads.title": "Clavis häzir maglumatlary açyp bilmeýär",
+  "serverError.outOfReads.body": "Clavis maglumat binýadynyň şu günki çägini doly ulandy. Sahypalar Aşgabat wagty bilen sagat 05:00-da özi gaýtadan işlär. Öň açan sahypalaryňyz häzir hem açylyp biler.",
   "footer.tagline": "Uniwersitetler · Stipendiýalar · Indiki ädimiňiz",
   "footer.explore": "Bölümler",
   "footer.clavis": "Clavis",

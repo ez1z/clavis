@@ -8,13 +8,14 @@
  *
  * The store is this isolate's memory first, then the Workers Cache API (per data
  * center). Page copies are not written to KV, whose free plan allows only 1,000
- * writes a day; KV holds only `data_version`. When a page fails to render (a 5xx,
- * for example when D1 has no reads left), the last good copy is served instead,
- * marked `stale`.
+ * writes a day; KV holds only `data_version`. When a page fails to render (a 5xx),
+ * the last good copy from this build is served instead, marked `stale`; when D1 has
+ * no reads left for the day, a copy from an older build too (`canStandIn`).
  */
 import { isLang, splitLangPath } from '../i18n/config.ts';
 import { parseCheckQuery, serializeCheckQuery } from './check-query.ts';
 import { todayIn } from './dates.ts';
+import { isOutOfReads, OUT_OF_READS_HEADER } from './db/limits.ts';
 import {
   parseProgramFilters,
   parseScholarshipFilters,
@@ -473,13 +474,17 @@ export async function withPageCache(
   try {
     response = await render();
   } catch (error) {
-    if (!stored || stored.build !== BUILD_ID) throw error;
+    if (!stored || !canStandIn(stored, isOutOfReads(error))) throw error;
     console.error('page render failed; serving the last good copy', url.pathname, error);
     return fromStore(stored, 'stale');
   }
-  // Only a copy from this build: an older one may point at script and style files that are gone.
-  if (response.status >= 500 && stored?.build === BUILD_ID) {
+  if (
+    response.status >= 500 &&
+    stored &&
+    canStandIn(stored, response.headers.has(OUT_OF_READS_HEADER))
+  ) {
     console.error('page answered', response.status, '; serving the last good copy', url.pathname);
+    await response.body?.cancel();
     return fromStore(stored, 'stale');
   }
   if (!isStorable(response) || version < 0) return markBypass(response);
@@ -501,6 +506,17 @@ export async function withPageCache(
     ),
   );
   return forBrowser(new Response(body, response), 'miss');
+}
+
+/**
+ * Whether a stored copy may stand in for a page that failed. Normally only a copy
+ * from this build: an older one may point at script files that are gone (styles
+ * are inlined). When D1 is out of reads for the day, every page fails until
+ * midnight UTC, so an older build's copy is still better than the error page:
+ * it reads fine, and the pages work without JavaScript.
+ */
+function canStandIn(stored: StoredPage, outOfReads: boolean): boolean {
+  return stored.build === BUILD_ID || outOfReads;
 }
 
 /** Set again for each response, so never stored with a copy. */
