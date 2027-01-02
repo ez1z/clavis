@@ -2,7 +2,7 @@
  * After every admin write: public pages show the change within about two minutes
  * (SPEC: "changes show on the site within about two minutes, with no rebuild").
  *
- * - `data_version` goes up, so every cached page's key changes (lib/cache.ts).
+ * - `data_version` gets a new value, so every cached page's key changes (lib/cache.ts).
  * - Catalogue writes also rebuild the search index (names in every language).
  * - If bumping `data_version` fails (for example KV's daily write limit), the
  *   save in D1 is already committed, so we log and redirect with `?unrefreshed=1`

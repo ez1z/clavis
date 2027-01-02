@@ -735,41 +735,100 @@ describe('data version', () => {
     await expect(getDataVersion(kv, 1_000)).rejects.toThrow('kv unavailable');
   });
 
-  test('bumpDataVersion rejects on read or put failure even with a memo', async () => {
+  test('two bumps against stale KV differ and invalidate a page rendered between them', async () => {
+    const { ctx, otherIsolate, settle } = fakeContext();
+    let lastPut: string | null = null;
+    let stale = true;
+    const kv = {
+      get: () => Promise.resolve(stale ? '5' : lastPut),
+      put: (_key: string, value: string) => {
+        lastPut = value;
+        return Promise.resolve();
+      },
+    } as unknown as KVNamespace;
+
+    let renders = 0;
+    const render = () => Promise.resolve(html(`render ${++renders}`));
+    const url = `${ORIGIN}/tk`;
+
+    const t1 = Date.now();
+    const v1 = await bumpDataVersion(kv, t1);
+
+    // Page rendered between the two saves and stored in the shared Cache API.
+    const between = await withPageCache(new Request(url), render, { ...ctx, kv });
+    await settle();
+    expect(between.headers.get(CACHE_STATUS_HEADER)).toBe('miss');
+    expect(await between.text()).toBe('render 1');
+
+    // Second save while KV reads still return the stale '5'.
+    const v2 = await bumpDataVersion(kv, t1 + 10);
+    expect(v2).not.toBe(v1);
+
+    // Another isolate shares the Cache API and re-reads KV once the second put is visible.
+    stale = false;
+    resetDataVersionMemo();
+    const after = await withPageCache(new Request(url), render, { ...otherIsolate(), kv });
+    expect(after.headers.get(CACHE_STATUS_HEADER)).toBe('miss');
+    expect(await after.text()).toBe('render 2');
+    expect(renders).toBe(2);
+  });
+
+  test('two bumps with the same now (or a clock moving back) in one isolate differ', async () => {
+    const { kv, kvNamespace } = fakeContext();
+    const t0 = 1_700_000_000_000;
+    const first = await bumpDataVersion(kvNamespace, t0);
+    const second = await bumpDataVersion(kvNamespace, t0);
+    const third = await bumpDataVersion(kvNamespace, t0 - 500);
+
+    expect(first).toBe(t0);
+    expect(second).toBe(t0 + 1);
+    expect(third).toBe(t0 + 2);
+    expect(kv.get(DATA_VERSION_KEY)).toBe(String(third));
+  });
+
+  test('bumpDataVersion succeeds when KV reads fail and makes zero KV gets', async () => {
+    const written = new Map<string, string>();
+    const get = vi.fn(() => Promise.reject(new Error('read failed')));
+    const kv = {
+      get,
+      put: (key: string, value: string) => {
+        written.set(key, value);
+        return Promise.resolve();
+      },
+    } as unknown as KVNamespace;
+
+    const next = await bumpDataVersion(kv, 1_700_000_000_000);
+    expect(next).toBe(1_700_000_000_000);
+    expect(written.get(DATA_VERSION_KEY)).toBe('1700000000000');
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  test('bumpDataVersion rejects on put failure and keeps the memo', async () => {
     const { kvNamespace } = fakeContext();
     await kvNamespace.put(DATA_VERSION_KEY, '4');
-    const t0 = Date.now();
+    const t0 = 1_700_000_000_000;
     expect(await getDataVersion(kvNamespace, t0)).toBe(4);
 
-    const failRead = {
-      get: () => Promise.reject(new Error('read failed')),
-      put: () => Promise.resolve(),
-    } as unknown as Pick<KVNamespace, 'get' | 'put'>;
-    await expect(bumpDataVersion(failRead)).rejects.toThrow('read failed');
-    expect(await getDataVersion(kvNamespace, t0 + 1_000)).toBe(4);
-
     const failPut = {
-      get: () => Promise.resolve('4'),
       put: () => Promise.reject(new Error('put failed')),
-    } as unknown as Pick<KVNamespace, 'get' | 'put'>;
-    await expect(bumpDataVersion(failPut)).rejects.toThrow('put failed');
+    } as unknown as Pick<KVNamespace, 'put'>;
+    await expect(bumpDataVersion(failPut, t0 + 1_000)).rejects.toThrow('put failed');
     expect(await getDataVersion(kvNamespace, t0 + 2_000)).toBe(4);
   });
 
-  test('after a bump, KV is read fresh and the new version is used at once', async () => {
-    const { kv, kvNamespace, kvGets } = fakeContext();
-    expect(await getDataVersion(kvNamespace)).toBe(0);
-    // Even with 0 memoised, bumpDataVersion reads KV itself.
-    kv.set(DATA_VERSION_KEY, '3');
+  test('after a bump, the new version is used at once with no KV read', async () => {
+    const { kvNamespace, kvGets } = fakeContext();
+    const t0 = 1_700_000_000_000;
+    expect(await getDataVersion(kvNamespace, t0)).toBe(0);
     const getsBeforeBump = kvGets();
 
-    expect(await bumpDataVersion(kvNamespace)).toBe(4);
-    const getsAfterBump = kvGets();
-    expect(getsAfterBump).toBe(getsBeforeBump + 1);
+    const next = await bumpDataVersion(kvNamespace, t0 + 1_000);
+    expect(next).toBe(t0 + 1_000);
+    expect(kvGets()).toBe(getsBeforeBump);
 
     // Served straight from the updated memo with no extra KV read.
-    expect(await getDataVersion(kvNamespace)).toBe(4);
-    expect(kvGets()).toBe(getsAfterBump);
+    expect(await getDataVersion(kvNamespace, t0 + 2_000)).toBe(next);
+    expect(kvGets()).toBe(getsBeforeBump);
   });
 });
 
