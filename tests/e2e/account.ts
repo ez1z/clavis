@@ -15,7 +15,9 @@ export function testIp(info: TestInfo): string {
 }
 
 export function uniqueEmail(info: TestInfo, name: string): string {
-  return `${name}-${info.project.name}-${Date.now()}-${info.retry}@mail.test`;
+  // The end of testId is the test's own (the start is its file's): two tests starting in
+  // the same millisecond must not share a mailbox.
+  return `${name}-${info.testId.slice(-8)}-${info.project.name}-${Date.now()}-${info.retry}@mail.test`;
 }
 
 /** Call at the top of a spec: each test gets its own IP for the rate limits. */
