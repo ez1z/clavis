@@ -42,7 +42,9 @@ describe('afterAdminWrite', () => {
     });
 
     expect(next).toBe('/admin/cities?saved=x#x');
-    expect(store.get(DATA_VERSION_KEY)).toBe('5');
+    const version = store.get(DATA_VERSION_KEY);
+    expect(version).toMatch(/^\d+$/);
+    expect(version).not.toBe('4');
   });
 
   it('returns ?unrefreshed=1 without throwing when kv.put rejects', async () => {
@@ -63,13 +65,16 @@ describe('afterAdminWrite', () => {
     expect(err).toHaveBeenCalledOnce();
   });
 
-  it('returns ?unrefreshed=1 without throwing when kv.get rejects', async () => {
+  it('returns done unchanged even when kv.get rejects', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const store = new Map<string, string>();
     const kv = {
       get: vi.fn(async () => {
         throw new Error('KV get failed');
       }),
-      put: vi.fn(() => Promise.resolve()),
+      put: vi.fn(async (key: string, value: string) => {
+        store.set(key, value);
+      }),
     } as unknown as KVNamespace;
 
     const next = await afterAdminWrite(dummyDb, kv, {
@@ -77,7 +82,9 @@ describe('afterAdminWrite', () => {
       done: '/admin/cities?saved=x#x',
     });
 
-    expect(next).toBe('/admin/cities?unrefreshed=1');
-    expect(err).toHaveBeenCalledOnce();
+    expect(next).toBe('/admin/cities?saved=x#x');
+    expect(store.get(DATA_VERSION_KEY)).toMatch(/^\d+$/);
+    expect(kv.get).not.toHaveBeenCalled();
+    expect(err).not.toHaveBeenCalled();
   });
 });

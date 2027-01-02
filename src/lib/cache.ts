@@ -232,18 +232,14 @@ export async function pageCacheUrl(origin: string, key: string): Promise<string>
 const VERSION_MEMO_MS = 30_000;
 let memo: { value: number; at: number } | null = null;
 
-async function readDataVersion(kv: Pick<KVNamespace, 'get'>): Promise<number> {
-  const raw = await kv.get(DATA_VERSION_KEY);
-  return raw !== null && /^\d+$/.test(raw) ? Number(raw) : 0;
-}
-
 export async function getDataVersion(
   kv: Pick<KVNamespace, 'get'>,
   now = Date.now(),
 ): Promise<number> {
   if (memo && now - memo.at < VERSION_MEMO_MS) return memo.value;
   try {
-    const value = await readDataVersion(kv);
+    const raw = await kv.get(DATA_VERSION_KEY);
+    const value = raw !== null && /^\d+$/.test(raw) ? Number(raw) : 0;
     memo = { value, at: now };
     return value;
   } catch (error) {
@@ -254,11 +250,21 @@ export async function getDataVersion(
   }
 }
 
-/** Called after every admin save (M7) and by the seed: all cached pages go stale. */
-export async function bumpDataVersion(kv: Pick<KVNamespace, 'get' | 'put'>): Promise<number> {
-  const next = (await readDataVersion(kv)) + 1;
+/**
+ * Called after every admin save (M7) and by the seed: all cached pages go stale.
+ * Writes the time of the save (epoch ms), not a read-and-increment count: KV reads
+ * are eventually consistent (up to a minute stale), so two quick saves could read
+ * the same old value and write the same next one, leaving pages rendered between
+ * them looking fresh after the second save. `isFresh` only tests equality, so old
+ * small numbers already in KV stay valid.
+ */
+export async function bumpDataVersion(
+  kv: Pick<KVNamespace, 'put'>,
+  now = Date.now(),
+): Promise<number> {
+  const next = memo && memo.value >= now ? memo.value + 1 : now;
   await kv.put(DATA_VERSION_KEY, String(next));
-  memo = { value: next, at: Date.now() };
+  memo = { value: next, at: now };
   return next;
 }
 
