@@ -57,6 +57,8 @@
   // DEV_MAILBOX lets local tests read sign-in codes; it only works on localhost.
   "vars": {
     "SITE_URL": "http://localhost:4321",
+    // Former addresses (host names, comma-separated) that redirect to SITE_URL.
+    "OLD_HOSTS": "",
     "TELEGRAM_BOT_USERNAME": "clavis_dev_bot",
     "EMAIL_FROM": "no-reply@clavis.example",
     "CONTACT_EMAIL": "",
@@ -84,16 +86,18 @@
   "env": {
     "production": {
       "name": "clavis",
-      // No domain yet (2026-11-29): the site runs on the account's workers.dev address.
-      // With a domain, add `"routes": [{ "pattern": "the-domain", "custom_domain": true }]`,
-      // set SITE_URL to it and workers_dev to false (DEPLOY.md, "Moving to a domain").
+      // The domain (bought 2027-01-02). Cloudflare makes its DNS record and certificate on
+      // deploy; the zone must be Active in the same account first.
+      "routes": [{ "pattern": "clavisuni.com", "custom_domain": true }],
+      // The old workers.dev address stays on, only to redirect (OLD_HOSTS, src/lib/old-address.ts).
       // Preview URLs for uploaded versions (`wrangler versions upload`), before they go live.
       "preview_urls": true,
       "workers_dev": true,
       // Worker logs in the Cloudflare dashboard (no third-party service).
       "observability": { "enabled": true },
       "vars": {
-        "SITE_URL": "https://clavis.clavis-548.workers.dev",
+        "SITE_URL": "https://clavisuni.com",
+        "OLD_HOSTS": "clavis.clavis-548.workers.dev",
         "TELEGRAM_BOT_USERNAME": "myclavisbot",
         // Email is off in production (Eziz, 2026-11-28): sign-in with Telegram or Google,
         // reminders by Telegram. To turn it on, set an address here and add the
