@@ -10,7 +10,7 @@ import { getTranslations } from '../../i18n/index.ts';
 import type { UniversityPage, ProgramListItem } from '../db/catalog.ts';
 import type { CityFactsView, PathOption, ProgramPage, ScholarshipSummary } from '../db/queries.ts';
 import type { ProgramRequirements } from '../db/schema.ts';
-import type { MatchAnswers } from '../match/draft.ts';
+import { ACTIVITIES, type MatchAnswers } from '../match/draft.ts';
 import type { SuggestedMajor } from '../match/interests.ts';
 import {
   rankPrograms,
@@ -37,6 +37,9 @@ export const factsJson = (facts: Facts): string => JSON.stringify(facts);
 // ---------------------------------------------------------------------------
 
 export function answersFacts(a: MatchAnswers) {
+  const en = getTranslations('en');
+  const activityTexts = (reply: 'yes' | 'no') =>
+    ACTIVITIES.filter((id) => a.activities?.[id] === reply).map((id) => en(`match.activity.${id}`));
   return {
     role: a.role,
     start: a.start,
@@ -44,6 +47,8 @@ export function answersFacts(a: MatchAnswers) {
     fields: a.fields,
     subjects: a.subjects,
     work: a.work,
+    would_enjoy: activityTexts('yes'),
+    would_not_enjoy: activityTexts('no'),
     countries: a.countries,
     place: a.place,
     study_languages: a.languages,

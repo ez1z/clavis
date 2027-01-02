@@ -6,6 +6,7 @@
  * (Post/Redirect/Get, so a refresh never resends). Works with JavaScript off.
  */
 import NotFound from '../../../components/NotFound.astro';
+import ActivityRows from '../../../components/match/ActivityRows.astro';
 import OptionCards, { type OptionView } from '../../../components/match/OptionCards.astro';
 import ScoresFields from '../../../components/match/ScoresFields.astro';
 import MatchMemory from '../../../islands/MatchMemory';
@@ -99,7 +100,7 @@ const picked = (name: string): string[] =>
       : [];
 
 let options: OptionView[] = [];
-if (question && question.kind !== 'scores') {
+if (question && question.kind !== 'scores' && question.kind !== 'activities') {
   if (question.kind === 'countries') {
     const db = getDb();
     const [countries, withPrograms] = await Promise.all([
@@ -152,12 +153,35 @@ if (step === 'scores' && draft) {
   }
 }
 
-const fieldName = question && question.kind !== 'scores' ? question.name : '';
+/** Activities step: replies as just posted after an error, or as saved. */
+const pickedActivities: Record<string, string> = {};
+if (question?.kind === 'activities') {
+  if (posted) {
+    for (const id of question.activities) {
+      const value = posted.get(`a_${id}`);
+      if (typeof value === 'string' && value) pickedActivities[id] = value;
+    }
+  } else if (draft?.activities) {
+    for (const id of question.activities) {
+      const value = draft.activities[id];
+      if (value) pickedActivities[id] = value;
+    }
+  }
+}
+
+const fieldName =
+  !question || question.kind === 'scores'
+    ? ''
+    : question.kind === 'activities'
+      ? 'activities'
+      : question.name;
 const max = question && question.kind === 'checkbox' ? question.max : undefined;
 const hintKey: MessageKey | undefined = max
   ? undefined
   : ((
       {
+        activities_1: 'match.hint.activities',
+        activities_2: 'match.hint.activities',
         countries: 'match.hint.countries',
         language: 'match.hint.language',
         scores: 'match.hint.scores',
@@ -213,6 +237,13 @@ const progress = t('match.progress', { n: String(n), total: String(path.length) 
     >
       {question.kind === 'scores' ? (
         <ScoresFields lang={lang} raw={raw} errors={scoreErrors} />
+      ) : question.kind === 'activities' ? (
+        <ActivityRows
+          lang={lang}
+          activities={question.activities}
+          picked={pickedActivities}
+          describedBy={describedBy || undefined}
+        />
       ) : (
         <OptionCards
           kind={question.kind === 'countries' ? 'checkbox' : question.kind}

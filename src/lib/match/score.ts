@@ -14,6 +14,7 @@ import {
   BAND_SOLID,
   BAND_STRONG,
   DEADLINE_SOON_DAYS,
+  ENGLISH_CEILING,
   LONGEST_YEARS,
   MAX_REASONS,
   PRIORITY_WEIGHT,
@@ -29,6 +30,8 @@ export interface MatchCandidate {
   city: CityFactsView;
   /** Confirmed first-year cost in USD; null when tuition is unknown. */
   firstYearUsd: number | null;
+  /** True when the university's living cost or its city's estimate is confirmed in USD. */
+  livingConfirmed: boolean;
   /** Open scholarships linked by program, university or country. */
   scholarships: { coverage: Coverage; openToTurkmen: TriState }[];
   /** Pre-year programs that lead to this bachelor's. */
@@ -53,6 +56,7 @@ export const DROP_REASONS = [
 export type DropReason = (typeof DROP_REASONS)[number];
 export const REASON_CODES = [
   'budget',
+  'budget_tuition',
   'direct',
   'language',
   'scholarship',
@@ -66,6 +70,7 @@ export const REASON_CODES = [
 export type ReasonCode = (typeof REASON_CODES)[number];
 export type Warning =
   | { code: 'cost_unknown' }
+  | { code: 'english_low' }
   | { code: 'chance_unknown' }
   | { code: 'needs_pre_year' }
   | { code: 'deadline_soon'; days: number };
@@ -155,6 +160,16 @@ function englishCheck(
   return met ? 'met' : 'missed';
 }
 
+/** Lowest published English minimum as an IELTS band, for the self-rated level warning. */
+function lowestEnglishIelts(r: ProgramRequirements): number | null {
+  const bands = [
+    r.ieltsMin,
+    r.toeflMin === null ? null : ieltsEquivalent('toefl', r.toeflMin),
+    r.duolingoMin === null ? null : ieltsEquivalent('duolingo', r.duolingoMin),
+  ].filter((b): b is number => b !== null);
+  return bands.length > 0 ? Math.min(...bands) : null;
+}
+
 /** A minimum the student's given score is below; a score they didn't give is never a miss. */
 function missesAcademicMinimum(r: ProgramRequirements, a: MatchAnswers): boolean {
   return (
@@ -188,6 +203,7 @@ const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 /** Reason chips in their usual order; a priority's own chips move to the front. */
 const REASON_ORDER: ReasonCode[] = [
   'budget',
+  'budget_tuition',
   'direct',
   'language',
   'scholarship',
@@ -199,7 +215,7 @@ const REASON_ORDER: ReasonCode[] = [
   'short',
 ];
 const PRIORITY_REASONS: Partial<Record<Priority, ReasonCode[]>> = {
-  cost: ['budget'],
+  cost: ['budget', 'budget_tuition'],
   short: ['short', 'direct'],
   scholarship: ['scholarship'],
   safety: ['safety'],
@@ -272,6 +288,12 @@ function judge(
   if (chance === 'excluded') return 'competitive';
   if (chance === 'unknown') warnings.push({ code: 'chance_unknown' });
   if (c.firstYearUsd === null) warnings.push({ code: 'cost_unknown' });
+  if (english === 'untested' && path.kind === 'direct' && a.englishLevel !== null) {
+    const minBand = lowestEnglishIelts(c.requirements);
+    if (minBand !== null && minBand > ENGLISH_CEILING[a.englishLevel]) {
+      warnings.push({ code: 'english_low' });
+    }
+  }
   const laterTier = a.preYear === 'if_needed' && warnings.some((w) => w.code === 'needs_pre_year');
   return { candidate: c, chance, path, laterTier, english, warnings };
 }
@@ -279,15 +301,18 @@ function judge(
 function reasonsFor(k: Kept, a: MatchAnswers): ReasonCode[] {
   const c = k.candidate;
   const p = c.program;
+  const wantsGrant = a.scholarship !== 'no' || a.priorities.includes('scholarship');
   const confirmed = new Set<ReasonCode>();
   if (a.budgetUsd !== null && c.firstYearUsd !== null && c.firstYearUsd <= a.budgetUsd) {
-    confirmed.add('budget');
+    confirmed.add(c.livingConfirmed ? 'budget' : 'budget_tuition');
   }
   if (k.path.kind === 'direct' && p.preYearRequired === 'no') confirmed.add('direct');
   if (!a.languages.includes('any') && (a.languages as string[]).includes(p.languageOfStudy)) {
     confirmed.add('language');
   }
-  if (c.scholarships.some((s) => s.openToTurkmen === 'yes')) confirmed.add('scholarship');
+  if (wantsGrant && c.scholarships.some((s) => s.openToTurkmen === 'yes')) {
+    confirmed.add('scholarship');
+  }
   if (k.english === 'met') confirmed.add('english');
   const size = c.city.size?.value;
   if (a.place === 'big' && size === 'big') confirmed.add('big_city');
@@ -318,9 +343,12 @@ function factors(
       : 0;
   const ranking =
     p.provider.ranking !== null ? clamp01(1 - (p.provider.ranking - 1) / RANKING_SCALE) : 0;
-  const best = c.scholarships
-    .filter((s) => s.openToTurkmen === 'yes')
-    .reduce((n, s) => Math.max(n, s.coverage === 'full' ? 1 : 0.5), 0);
+  const wantsGrant = a.scholarship !== 'no' || a.priorities.includes('scholarship');
+  const best = wantsGrant
+    ? c.scholarships
+        .filter((s) => s.openToTurkmen === 'yes')
+        .reduce((n, s) => Math.max(n, s.coverage === 'full' ? 1 : 0.5), 0)
+    : 0;
   const safety = { lower_concern: 1, medium: 0.5, higher_concern: 0 }[
     c.city.safety?.value ?? 'higher_concern'
   ];

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  activitiesOn,
   applyStep,
   draftFromDevice,
   firstMissingStep,
@@ -11,6 +12,7 @@ import {
   stepsFor,
   type Draft,
 } from '../../../src/lib/match/answers.ts';
+import { pickedValues, questionFor } from '../../../src/lib/match/questions.ts';
 
 function form(fields: Record<string, string | string[]>): FormData {
   const data = new FormData();
@@ -57,14 +59,18 @@ function complete(): Draft {
 }
 
 describe('match answers', () => {
-  it('known-major path is 11 steps, not-sure path is 12', () => {
+  it('known-major path is 11 steps, not-sure path is 13', () => {
     const known = step(fresh, 'know', { knowsMajor: 'yes' });
     const unsure = step(fresh, 'know', { knowsMajor: 'no' });
     expect(stepsFor(known)).toHaveLength(11);
     expect(stepsFor(known)).toContain('majors');
     expect(stepsFor(known)).not.toContain('subjects');
-    expect(stepsFor(unsure)).toHaveLength(12);
-    expect(stepsFor(unsure)).toEqual(expect.arrayContaining(['subjects', 'work']));
+    expect(stepsFor(known)).not.toContain('activities_1');
+    expect(stepsFor(known)).not.toContain('activities_2');
+    expect(stepsFor(unsure)).toHaveLength(13);
+    expect(stepsFor(unsure)).toEqual(
+      expect.arrayContaining(['subjects', 'activities_1', 'activities_2']),
+    );
     expect(stepsFor(unsure)).not.toContain('majors');
   });
 
@@ -116,9 +122,6 @@ describe('match answers', () => {
     expect(
       errorsOf(fresh, 'subjects', { subjects: ['maths', 'physics', 'art', 'history'] }),
     ).toEqual({ subjects: 'match.error.tooMany' });
-    expect(errorsOf(fresh, 'work', { work: ['build', 'care', 'teach'] })).toEqual({
-      work: 'match.error.tooMany',
-    });
     expect(errorsOf(fresh, 'priorities', { priorities: ['cost', 'ministry', 'short'] })).toEqual({
       priorities: 'match.error.tooMany',
     });
@@ -130,13 +133,48 @@ describe('match answers', () => {
     expect(step(fresh, 'priorities', {}).priorities).toEqual([]);
   });
 
+  it('activities steps save per page, remove emptied rows, clear old work, and reject bad input', () => {
+    expect(questionFor('activities_1')).toEqual({
+      kind: 'activities',
+      activities: activitiesOn('activities_1'),
+    });
+    expect(questionFor('activities_2')).toEqual({
+      kind: 'activities',
+      activities: activitiesOn('activities_2'),
+    });
+    expect(pickedValues('activities_1', fresh)).toEqual([]);
+    expect(pickedValues('activities_2', fresh)).toEqual([]);
+
+    expect(errorsOf(fresh, 'activities_1', {})).toEqual({ activities: 'match.error.pickOne' });
+    expect(errorsOf(fresh, 'activities_1', { a_sell: 'sure' })).toEqual({
+      activities: 'match.error.choice',
+    });
+    expect(errorsOf(fresh, 'activities_1', { a_sell: 'yes', a_program: 'nope' })).toEqual({
+      activities: 'match.error.choice',
+    });
+
+    const withOldWork: Draft = { ...fresh, work: ['care'] };
+    const p1 = step(withOldWork, 'activities_1', { a_sell: 'yes', a_program: 'no' });
+    expect(p1.activities).toEqual({ sell: 'yes', program: 'no' });
+    expect(p1.work).toEqual([]);
+
+    const p2 = step(p1, 'activities_2', { a_ledger: 'maybe', a_bug: 'yes' });
+    expect(p2.activities).toEqual({ sell: 'yes', program: 'no', ledger: 'maybe', bug: 'yes' });
+
+    // Updating page 1 keeps page 2's replies and removes an emptied row.
+    const edited = step(p2, 'activities_1', { a_program: 'yes' });
+    expect(edited.activities).toEqual({ program: 'yes', ledger: 'maybe', bug: 'yes' });
+    expect('sell' in (edited.activities ?? {})).toBe(false);
+  });
+
   it('switching knowsMajor clears the other branch', () => {
     const unsure = step(step(fresh, 'know', { knowsMajor: 'no' }), 'subjects', {
       subjects: ['maths'],
     });
-    const withWork = step(unsure, 'work', { work: ['build'] });
-    const known = step(withWork, 'know', { knowsMajor: 'yes' });
+    const withActivities = step(unsure, 'activities_1', { a_program: 'yes' });
+    const known = step({ ...withActivities, work: ['build'] }, 'know', { knowsMajor: 'yes' });
     expect(known).toMatchObject({ knowsMajor: true, subjects: [], work: [] });
+    expect('activities' in known).toBe(false);
     const withFields = step(known, 'majors', { fields: ['law'] });
     expect(step(withFields, 'know', { knowsMajor: 'no' })).toMatchObject({
       knowsMajor: false,
@@ -151,10 +189,30 @@ describe('match answers', () => {
     expect(step(fresh, 'language', { languages: ['en', 'any'] }).languages).toEqual(['any']);
   });
 
-  it('budget steps; more or not sure mean no limit', () => {
-    expect(step(fresh, 'budget', { budget: '15000' }).budgetUsd).toBe(15000);
-    expect(step(fresh, 'budget', { budget: 'more' }).budgetUsd).toBeNull();
-    expect(step(fresh, 'budget', { budget: 'unsure' }).budgetUsd).toBeNull();
+  it('budget steps; more remembers budgetMore and round-trips through storage and pickedValues', () => {
+    const fixed = step(fresh, 'budget', { budget: '15000' });
+    expect(fixed.budgetUsd).toBe(15000);
+    expect('budgetMore' in fixed).toBe(false);
+    expect(pickedValues('budget', fixed)).toEqual(['15000']);
+
+    const more = step(fixed, 'budget', { budget: 'more' });
+    expect(more.budgetUsd).toBeNull();
+    expect(more.budgetMore).toBe(true);
+    expect(pickedValues('budget', more)).toEqual(['more']);
+    const stored = readStored(more);
+    expect(stored?.budgetUsd).toBeNull();
+    expect(stored?.budgetMore).toBe(true);
+    expect(stored ? pickedValues('budget', stored) : []).toEqual(['more']);
+
+    const unsure = step(more, 'budget', { budget: 'unsure' });
+    expect(unsure.budgetUsd).toBeNull();
+    expect('budgetMore' in unsure).toBe(false);
+    expect(pickedValues('budget', unsure)).toEqual(['unsure']);
+
+    const backToFixed = step(more, 'budget', { budget: '10000' });
+    expect(backToFixed.budgetUsd).toBe(10000);
+    expect('budgetMore' in backToFixed).toBe(false);
+
     expect(errorsOf(fresh, 'budget', { budget: '12345' })).toEqual({
       budget: 'match.error.choice',
     });
@@ -201,6 +259,13 @@ describe('match answers', () => {
     expect(readStored({ version: 2, role: 'teacher' })).toBeNull();
     expect(readStored({ version: 3, role: 'student' })).toBeNull();
     expect(readStored({ version: 2, role: 'student', grade5: 9 })).toBeNull();
+    // Unknown activity id or reply is refused.
+    expect(readStored({ version: 2, role: 'student', activities: { bogus: 'yes' } })).toBeNull();
+    expect(readStored({ version: 2, role: 'student', activities: { sell: 'sure' } })).toBeNull();
+    expect(readStored({ version: 2, role: 'student', budgetMore: false })).toBeNull();
+    expect(readStored({ version: 2, role: 'student', activities: { sell: 'yes' } })).toMatchObject({
+      activities: { sell: 'yes' },
+    });
   });
 
   it('answers on a device are read by shape, without Zod', () => {
@@ -226,16 +291,18 @@ describe('match answers', () => {
     const unsure = step(fresh, 'know', { knowsMajor: 'no' });
     expect(nextStep(known, 'know')).toBe('majors');
     expect(nextStep(unsure, 'know')).toBe('subjects');
-    expect(nextStep(unsure, 'work')).toBe('countries');
+    expect(nextStep(unsure, 'subjects')).toBe('activities_1');
+    expect(nextStep(unsure, 'activities_1')).toBe('activities_2');
+    expect(nextStep(unsure, 'activities_2')).toBe('countries');
     expect(nextStep(known, 'priorities')).toBe('results');
     expect(previousStep(known, 'countries')).toBe('majors');
-    expect(previousStep(unsure, 'countries')).toBe('work');
+    expect(previousStep(unsure, 'countries')).toBe('activities_2');
     expect(previousStep(known, 'start')).toBe('start-screen');
     // A step off the path (an old link): the next one on it.
     expect(nextStep(known, 'subjects')).toBe('countries');
   });
 
-  it('firstMissingStep finds the first unanswered required step', () => {
+  it('firstMissingStep finds the first unanswered required step, and accepts old work answers', () => {
     expect(firstMissingStep(fresh)).toBe('start');
     const d = complete();
     expect(firstMissingStep(d)).toBeNull();
@@ -248,5 +315,19 @@ describe('match answers', () => {
     expect(isComplete(noPlace)).toBe(false);
     const unsure = step(d, 'know', { knowsMajor: 'no' });
     expect(firstMissingStep(unsure)).toBe('subjects');
+
+    // Answering only page 1 leaves page 2 missing.
+    const sub = step(unsure, 'subjects', { subjects: ['biology'] });
+    expect(firstMissingStep(sub)).toBe('activities_1');
+    const p1 = step(sub, 'activities_1', { a_patient: 'yes' });
+    expect(firstMissingStep(p1)).toBe('activities_2');
+    const p2 = step(p1, 'activities_2', { a_body: 'yes' });
+    expect(firstMissingStep(p2)).toBeNull();
+    expect(isComplete(p2)).toBe(true);
+
+    // Saved answers from before this change (work without activities) stay complete.
+    const legacy: Draft = { ...sub, work: ['care'] };
+    expect(firstMissingStep(legacy)).toBeNull();
+    expect(isComplete(legacy)).toBe(true);
   });
 });

@@ -72,7 +72,26 @@ describe('match_review facts', () => {
       reasons: results.programs[0]!.reasons,
       total_years: results.programs[0]!.path.totalYears,
     });
-    expect(facts['answers']).toMatchObject({ grade_5: 4.5, tests: { ielts: 6.5, sat: null } });
+    expect(facts['answers']).toMatchObject({
+      grade_5: 4.5,
+      tests: { ielts: 6.5, sat: null },
+      would_enjoy: [],
+      would_not_enjoy: [],
+    });
+    expect(facts['answers']).not.toHaveProperty('activities');
+    const withActivities = matchReviewFacts({
+      lang: 'en',
+      dataVersion: 3,
+      answers: answers({
+        activities: { ledger: 'yes', sell: 'yes', program: 'maybe', house: 'no' },
+      }),
+      ranked: results.programs,
+    });
+    // English activity texts in ACTIVITIES order; "maybe" is omitted.
+    expect(withActivities['answers']).toMatchObject({
+      would_enjoy: ['Plan how to sell a new product', 'Keep track of what a shop earns and spends'],
+      would_not_enjoy: ['Draw the plan of a house'],
+    });
   });
 
   it('writes unknowns as null, never as a guess', async () => {

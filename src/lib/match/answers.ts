@@ -7,6 +7,8 @@ import { z } from 'zod';
 import type { MessageKey } from '../../i18n/index.ts';
 import { FIELDS } from '../db/values.ts';
 import {
+  ACTIVITIES,
+  activitiesOn,
   EMPTY,
   ENGLISH_LEVELS,
   fromV1,
@@ -17,6 +19,7 @@ import {
   PLACES,
   PRE_YEAR,
   PRIORITIES,
+  REPLIES,
   ROLES,
   SCHOLARSHIP,
   SCORE_RANGES,
@@ -26,9 +29,11 @@ import {
   TESTS,
   WORK_KINDS,
   firstMissingStep,
+  type Activity,
   type Draft,
   type EnglishLevel,
   type MatchAnswers,
+  type Reply,
   type StepSlug,
   type TestName,
 } from './draft.ts';
@@ -41,6 +46,12 @@ const score = (name: TestName) =>
 const grade = z.number().min(GRADE_RANGE[0]).max(GRADE_RANGE[1]);
 const country = z.string().regex(/^[A-Z]{2}$/);
 
+const reply = z.enum(REPLIES).optional();
+const activitiesSchema = z
+  .object(Object.fromEntries(ACTIVITIES.map((a) => [a, reply])) as Record<Activity, typeof reply>)
+  .strict()
+  .optional();
+
 const shape = {
   version: z.literal(2),
   role: z.enum(ROLES),
@@ -49,6 +60,7 @@ const shape = {
   fields: z.array(z.enum(FIELDS)).max(MAX_PICKS.fields),
   subjects: z.array(z.enum(SUBJECTS)).max(MAX_PICKS.subjects),
   work: z.array(z.enum(WORK_KINDS)).max(MAX_PICKS.work),
+  activities: activitiesSchema,
   countries: z.union([z.literal('any'), z.array(country).min(1).max(MAX_PICKS.countries)]),
   place: z.enum(PLACES),
   languages: z.array(z.enum(STUDY_LANGS)).min(1).max(STUDY_LANGS.length),
@@ -64,6 +76,7 @@ const shape = {
   grade5: grade.nullable(),
   preYear: z.enum(PRE_YEAR),
   budgetUsd: z.number().int().min(0).max(1_000_000).nullable(),
+  budgetMore: z.literal(true).optional(),
   scholarship: z.enum(SCHOLARSHIP),
   priorities: z.array(z.enum(PRIORITIES)).max(MAX_PICKS.priorities),
 };
@@ -186,6 +199,7 @@ export function applyStep(draft: Draft, step: StepSlug, form: FormData): StepRes
         if (next.knowsMajor) {
           next.subjects = [];
           next.work = [];
+          delete next.activities;
         } else next.fields = [];
       }
       break;
@@ -202,9 +216,33 @@ export function applyStep(draft: Draft, step: StepSlug, form: FormData): StepRes
         errors,
       );
       break;
-    case 'work':
-      next.work = picks(form, 'work', WORK_KINDS, { min: 1, max: MAX_PICKS.work }, errors);
+    case 'activities_1':
+    case 'activities_2': {
+      // Rebuild from the other page's replies so emptied rows disappear without a dynamic delete.
+      const other = step === 'activities_1' ? 'activities_2' : 'activities_1';
+      const updated: Partial<Record<Activity, Reply>> = {};
+      for (const id of activitiesOn(other)) {
+        const kept = next.activities?.[id];
+        if (kept !== undefined) updated[id] = kept;
+      }
+      let picked = 0;
+      for (const id of activitiesOn(step)) {
+        const value = textOf(form, `a_${id}`);
+        if (value === '') continue;
+        if (!(REPLIES as readonly string[]).includes(value)) {
+          errors['activities'] = 'match.error.choice';
+        } else {
+          updated[id] = value as Reply;
+          picked += 1;
+        }
+      }
+      if (!errors['activities'] && picked === 0) errors['activities'] = 'match.error.pickOne';
+      if (!errors['activities']) {
+        next.activities = updated;
+        next.work = [];
+      }
       break;
+    }
     case 'countries': {
       const list = listOf(form, 'countries').map((c) => c.toUpperCase());
       if (list.includes('ANY')) next.countries = 'any';
@@ -274,8 +312,11 @@ export function applyStep(draft: Draft, step: StepSlug, form: FormData): StepRes
         [...BUDGET_STEPS.map(String), 'more', 'unsure'] as const,
         errors,
       );
-      if (value !== undefined)
+      if (value !== undefined) {
         next.budgetUsd = value === 'more' || value === 'unsure' ? null : Number(value);
+        if (value === 'more') next.budgetMore = true;
+        else delete next.budgetMore;
+      }
       break;
     }
     case 'scholarship':

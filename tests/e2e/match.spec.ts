@@ -251,12 +251,76 @@ const known = (
     ['priorities', { priorities: 'cost' }],
   ] as [string, Fields][];
 
+test('not-sure activities steps work with JavaScript off, validate and keep picks', async ({
+  page,
+}) => {
+  await start(page);
+  await pick(page, 'match.opt.start.next_year');
+  await next(page);
+  await expect(page).toHaveURL(/\/match\/know$/);
+  await pick(page, 'match.opt.know.no');
+  await next(page);
+  await expect(page).toHaveURL(/\/match\/subjects$/);
+  await pick(page, 'match.subject.computers');
+  await next(page);
+  await expect(page).toHaveURL(/\/match\/activities_1$/);
+
+  // Next with nothing chosen gives 422 and links to the first radio.
+  const [response] = await Promise.all([
+    page.waitForResponse((r) => r.request().method() === 'POST'),
+    next(page),
+  ]);
+  expect(response.status()).toBe(422);
+  const summary = page.getByRole('alert');
+  await expect(summary).toContainText(msg('en', 'match.errorTitle'));
+  await expect(
+    summary.getByRole('link', { name: msg('en', 'match.error.pickOne') }),
+  ).toHaveAttribute('href', '#m-activities-0');
+
+  // Pick a couple of activities by role within their named groups.
+  await page
+    .getByRole('group', { name: msg('en', 'match.activity.program') })
+    .getByRole('radio', { name: msg('en', 'match.reply.yes') })
+    .check();
+  await page
+    .getByRole('group', { name: msg('en', 'match.activity.draw') })
+    .getByRole('radio', { name: msg('en', 'match.reply.no') })
+    .check();
+  await next(page);
+  await expect(page).toHaveURL(/\/match\/activities_2$/);
+
+  // Back from activities_2 shows the picks still checked.
+  await page.getByRole('link', { name: msg('en', 'match.back') }).click();
+  await expect(page).toHaveURL(/\/match\/activities_1$/);
+  await expect(
+    page
+      .getByRole('group', { name: msg('en', 'match.activity.program') })
+      .getByRole('radio', { name: msg('en', 'match.reply.yes') }),
+  ).toBeChecked();
+  await expect(
+    page
+      .getByRole('group', { name: msg('en', 'match.activity.draw') })
+      .getByRole('radio', { name: msg('en', 'match.reply.no') }),
+  ).toBeChecked();
+
+  // Forward again and pick on activities_2 to reach countries.
+  await next(page);
+  await expect(page).toHaveURL(/\/match\/activities_2$/);
+  await page
+    .getByRole('group', { name: msg('en', 'match.activity.bug') })
+    .getByRole('radio', { name: msg('en', 'match.reply.maybe') })
+    .check();
+  await next(page);
+  await expect(page).toHaveURL(/\/match\/countries$/);
+});
+
 test('not-sure path shows Majors for you and ranked programs with reasons', async ({ page }) => {
   await answerAll(page, [
     ['start', { start: 'next_year' }],
     ['know', { knowsMajor: 'no' }],
     ['subjects', { subjects: ['maths', 'computers'] }],
-    ['work', { work: 'computing' }],
+    ['activities_1', { a_program: 'yes' }],
+    ['activities_2', { a_bug: 'yes' }],
     ['countries', { countries: 'any' }],
     ...COMMON,
     ['scores', { intent: 'skip' }],
@@ -320,7 +384,8 @@ test('major focus works without JavaScript', async ({ page }) => {
     ['start', { start: 'next_year' }],
     ['know', { knowsMajor: 'no' }],
     ['subjects', { subjects: ['biology', 'economics'] }],
-    ['work', { work: 'care' }],
+    ['activities_1', { a_patient: 'yes' }],
+    ['activities_2', { a_body: 'yes' }],
     ['countries', { countries: 'any' }],
     ...COMMON,
     ['scores', { intent: 'skip' }],
@@ -380,6 +445,21 @@ test.describe('with JavaScript on', () => {
       .analyze();
     expect(
       step.violations
+        .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+        .map((v) => v.id),
+    ).toEqual([]);
+    // The activities step too (on the not-sure path).
+    await answerAll(page, [
+      ['start', { start: 'next_year' }],
+      ['know', { knowsMajor: 'no' }],
+      ['subjects', { subjects: ['computers'] }],
+    ]);
+    await page.goto('/en/match/activities_1');
+    const activities = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze();
+    expect(
+      activities.violations
         .filter((v) => v.impact === 'serious' || v.impact === 'critical')
         .map((v) => v.id),
     ).toEqual([]);

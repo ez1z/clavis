@@ -96,6 +96,15 @@ function inUsd(amount: SQL, currency: SQL): SQL {
   return sql`(case when ${currency} = 'USD' then ${amount} else ${amount} / (select ${currencyRates.perUsd} from ${currencyRates} where ${currencyRates.code} = ${currency}) end)`;
 }
 
+/** Confirmed yearly living cost in USD: the university's own figure, else its city's estimate. */
+function livingKnownUsd(): SQL {
+  const country = sql`coalesce(${universities.countryCode}, ${pathwayColleges.countryCode})`;
+  const city = sql`coalesce(${universities.city}, ${pathwayColleges.city})`;
+  const ownLiving = sql`(case when ${universities.livingCostMonthMin} is not null and ${universities.livingCostLastChecked} is not null and ${universities.livingCostSourceUrl} is not null then ${inUsd(sql`${universities.livingCostMonthMin} * 12.0`, sql`${universities.livingCostCurrency}`)} end)`;
+  const cityLiving = sql`(select ${inUsd(sql`${cityCosts.livingCostMonthMin} * 12.0`, sql`${cityCosts.currency}`)} from ${cityCosts} where ${cityCosts.countryCode} = ${country} and ${cityCosts.city} = ${city})`;
+  return sql`coalesce(${ownLiving}, ${cityLiving})`;
+}
+
 /**
  * The confirmed part of a program's first-year cost in USD: tuition, plus
  * living costs (the university's own figure, else its city's estimate, low
@@ -105,11 +114,8 @@ function inUsd(amount: SQL, currency: SQL): SQL {
  */
 export function firstYearKnownUsd(): SQL {
   const country = sql`coalesce(${universities.countryCode}, ${pathwayColleges.countryCode})`;
-  const city = sql`coalesce(${universities.city}, ${pathwayColleges.city})`;
-  const ownLiving = sql`(case when ${universities.livingCostMonthMin} is not null and ${universities.livingCostLastChecked} is not null and ${universities.livingCostSourceUrl} is not null then ${inUsd(sql`${universities.livingCostMonthMin} * 12.0`, sql`${universities.livingCostCurrency}`)} end)`;
-  const cityLiving = sql`(select ${inUsd(sql`${cityCosts.livingCostMonthMin} * 12.0`, sql`${cityCosts.currency}`)} from ${cityCosts} where ${cityCosts.countryCode} = ${country} and ${cityCosts.city} = ${city})`;
   const visa = sql`(select ${inUsd(sql`${countries.visaFeeAmount} * 1.0`, sql`${countries.visaFeeCurrency}`)} from ${countries} where ${countries.code} = ${country} and ${countries.visaFeeLastChecked} is not null and ${countries.visaFeeSourceUrl} is not null)`;
-  return sql`(${programs.tuitionPerYearUsd} + coalesce(${ownLiving}, ${cityLiving}, 0) + coalesce(${visa}, 0))`;
+  return sql`(${programs.tuitionPerYearUsd} + coalesce(${livingKnownUsd()}, 0) + coalesce(${visa}, 0))`;
 }
 
 /** Visible bachelor's programs passing the coarse filters, Ministry-approved first. */
@@ -151,6 +157,7 @@ export function matchCandidatesQuery(db: Db, f: CoarseFilters, only?: SQL) {
       },
       college: pick(pathwayColleges, COLLEGE_KEYS),
       firstYearUsd: sql<number | null>`${firstYearKnownUsd()}`,
+      livingConfirmed: sql<number>`(${livingKnownUsd()} is not null)`,
     })
     .from(programs)
     .leftJoin(universities, eq(universities.id, programs.universityId))
@@ -297,6 +304,7 @@ async function queryCandidates(
           )),
       city: rowToCityFacts(facts.get(`${countryOf(r)}/${cityOf(r)}`)),
       firstYearUsd: r.firstYearUsd === null ? null : Math.round(r.firstYearUsd),
+      livingConfirmed: Boolean(r.livingConfirmed),
       scholarships: [...grants.values()].map((g) => ({
         coverage: g.coverage,
         openToTurkmen: g.openToTurkmen,

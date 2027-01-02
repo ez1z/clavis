@@ -7,7 +7,8 @@
 import Icon from '../Icon.astro';
 import { getTranslations, type Lang, type MessageKey } from '../../i18n';
 import type { Field } from '../../lib/db/values';
-import type { SuggestedMajor } from '../../lib/match/interests';
+import { ACTIVITIES, SUBJECTS, WORK_KINDS } from '../../lib/match/draft';
+import type { Interest, SuggestedMajor } from '../../lib/match/interests';
 import { questionFor, type IconName } from '../../lib/match/questions';
 
 interface Props {
@@ -24,8 +25,16 @@ const iconOf = (field: Field): IconName | undefined =>
   majorsQuestion.kind === 'checkbox'
     ? majorsQuestion.options.find((o) => o.value === field)?.icon
     : undefined;
+const interestLabel = (id: Interest): string => {
+  if ((SUBJECTS as readonly string[]).includes(id)) return t(`match.subject.${id}` as MessageKey);
+  if ((WORK_KINDS as readonly string[]).includes(id)) return t(`match.work.${id}` as MessageKey);
+  if ((ACTIVITIES as readonly string[]).includes(id)) {
+    return t(`match.activity.${id}` as MessageKey);
+  }
+  return '';
+};
 const because = (m: SuggestedMajor) => {
-  const [a, b] = m.because.map((x) => t(`match.because.${x}` as MessageKey));
+  const [a, b] = m.because.map(interestLabel);
   return b ? t('match.majorReason', { a: a ?? '', b }) : t('match.majorReasonOne', { a: a ?? '' });
 };
 ---
@@ -47,6 +56,7 @@ const because = (m: SuggestedMajor) => {
           {icon && <Icon name={icon} />}
           <span class="match-major-name">{t(`field.${m.field}`)}</span>
           <span class="match-major-why">{because(m)}</span>
+          {m.tied && <span class="match-major-tied">{t('match.majorTied')}</span>}
           <span class="match-major-go">
             <Icon name="arrow" />
           </span>

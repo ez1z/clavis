@@ -40,8 +40,12 @@ const find = (
 const ids = (r: Awaited<ReturnType<typeof find>>) => r.programs.map((s) => s.candidate.program.id);
 
 describe('match results', () => {
-  test('not-sure path suggests majors that have programs', async () => {
-    const r = await find({ knowsMajor: false, subjects: ['biology'], work: ['care'] });
+  test('not-sure path suggests majors that have programs (activities and old work)', async () => {
+    const r = await find({
+      knowsMajor: false,
+      subjects: ['biology'],
+      activities: { patient: 'yes', body: 'yes' },
+    });
     const available = await availableFields(t.db);
     expect(r.majors[0]?.field).toBe('medicine');
     expect(r.majors.length).toBeGreaterThan(0);
@@ -50,6 +54,9 @@ describe('match results', () => {
     const fields = new Set(r.majors.map((m) => m.field));
     for (const s of r.programs)
       expect(fields.has(s.candidate.program.field ?? 'business')).toBe(true);
+    // Old work answers still suggest majors.
+    const legacy = await find({ knowsMajor: false, subjects: ['biology'], work: ['care'] });
+    expect(legacy.majors[0]?.field).toBe('medicine');
     expect((await find({ fields: ['law'] })).majors).toEqual([]);
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Draft } from '../../../src/lib/match/answers.ts';
+import { ACTIVITIES, type Draft } from '../../../src/lib/match/answers.ts';
 import {
   clearMatchCookieHeader,
   draftFor,
@@ -68,5 +68,32 @@ describe('match cookie', () => {
       expect(header).not.toMatch(/Max-Age|Expires/);
     }
     expect(clearMatchCookieHeader()).toMatch(/^clavis_match=; .*Max-Age=0/);
+  });
+
+  it('fits under 4000 bytes even with all 20 replies, 12 countries, 3 subjects and all four tests', () => {
+    const full: Draft = {
+      version: 2,
+      role: 'parent',
+      start: 'next_year',
+      knowsMajor: false,
+      fields: [],
+      subjects: ['maths', 'physics', 'computers'],
+      work: [],
+      activities: Object.fromEntries(ACTIVITIES.map((a) => [a, 'maybe'])),
+      countries: ['TR', 'HU', 'RU', 'GB', 'MY', 'CN', 'KR', 'DE', 'FR', 'IT', 'PL', 'CZ'],
+      place: 'small',
+      languages: ['en', 'ru', 'tr', 'other_after_year'],
+      tests: { ielts: 6.5, toefl: 95, duolingo: 120, sat: 1350 },
+      englishLevel: null,
+      grade5: 4.75,
+      preYear: 'if_needed',
+      budgetUsd: null,
+      budgetMore: true,
+      scholarship: 'partial_ok',
+      priorities: ['scholarship', 'ministry'],
+    };
+    const header = matchCookieHeader(full, { secure: true, owner: 'owner-abcdef0123456789' });
+    expect(Buffer.byteLength(header, 'utf8')).toBeLessThan(4000);
+    expect(readMatchCookie(requestWith(header))?.draft).toEqual(full);
   });
 });
