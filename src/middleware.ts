@@ -1,4 +1,5 @@
 import { defineMiddleware } from 'astro:middleware';
+import { LANG_COOKIE, langRedirectPath } from './i18n/config';
 import { cachePolicy, isolateStore, withPageCache, type CacheContext } from './lib/cache';
 import { applySecurityHeaders } from './lib/security';
 import { hintCookie } from './lib/signed-in-hint';
@@ -30,6 +31,19 @@ export const onRequest = defineMiddleware(async (context, next) => {
     };
   }
   let response = await withPageCache(context.request, () => next(), cacheContext);
+  // A shared link without a language (/scholarships) opens in the saved language. Only
+  // after a 404, so /llms.txt, /tg and other pages outside a language keep working.
+  const method = context.request.method;
+  if (response.status === 404 && (method === 'GET' || method === 'HEAD')) {
+    const target = langRedirectPath(context.url, context.cookies.get(LANG_COOKIE)?.value);
+    if (target) {
+      await response.body?.cancel();
+      response = new Response(null, {
+        status: 302,
+        headers: { Location: target, 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
+      });
+    }
+  }
   try {
     response.headers.set('X-Clavis-Probe', '1');
     response.headers.delete('X-Clavis-Probe');

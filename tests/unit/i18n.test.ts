@@ -8,6 +8,7 @@ import {
   formatMessage,
   getTranslations,
   isLang,
+  langRedirectPath,
   type MessageKey,
   localizePath,
   resolveLang,
@@ -65,6 +66,27 @@ describe('language helpers', () => {
     expect(localizePath('/ru/universities/demo-1', 'tk')).toBe('/tk/universities/demo-1');
     expect(localizePath('/en', 'ru')).toBe('/ru');
     expect(localizePath('/', 'en')).toBe('/en');
+  });
+
+  it('sends a page address without a language to the saved language', () => {
+    const at = (path: string) => new URL(path, 'https://clavis.example');
+    expect(langRedirectPath(at('/scholarships'), 'ru')).toBe('/ru/scholarships');
+    expect(langRedirectPath(at('/search?q=law&page=2'), 'en')).toBe('/en/search?q=law&page=2');
+    expect(langRedirectPath(at('/universities/demo-1.md'), undefined)).toBe(
+      '/tk/universities/demo-1.md',
+    );
+    expect(langRedirectPath(at('/no-such-page'), 'de')).toBe('/tk/no-such-page');
+  });
+
+  it('leaves addresses with a language, missing files, the API and admin alone', () => {
+    const at = (path: string) => new URL(path, 'https://clavis.example');
+    expect(langRedirectPath(at('/ru/no-such-page'), 'en')).toBeNull();
+    expect(langRedirectPath(at('/'), 'en')).toBeNull();
+    expect(langRedirectPath(at('/api/nope'), 'en')).toBeNull();
+    expect(langRedirectPath(at('/_astro/missing.js'), 'en')).toBeNull();
+    expect(langRedirectPath(at('/files/missing.pdf'), 'en')).toBeNull();
+    expect(langRedirectPath(at('/admin/nope'), 'en')).toBeNull();
+    expect(langRedirectPath(at('/images/missing.png'), 'en')).toBeNull();
   });
 
   it('translates through the page language', () => {

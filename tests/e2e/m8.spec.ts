@@ -186,6 +186,7 @@ test.describe('Not found', () => {
     await context.addCookies([{ name: 'clavis_lang', value: 'en', url: 'http://localhost:4321' }]);
     const response = await page.goto('/no-such-page');
     expect(response?.status()).toBe(404);
+    await expect(page).toHaveURL(/\/en\/no-such-page$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(msg('en', 'notFound.title'));
   });
 });
