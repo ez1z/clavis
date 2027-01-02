@@ -162,6 +162,13 @@ test.describe('Security headers', () => {
     expect(await frameSrc('/en/search')).not.toContain('frame-src');
   });
 
+  test('prerendered pages link to addresses without .html', async ({ page }) => {
+    await page.goto('/tk/about');
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/tk\/about$/);
+    await expect(page.locator('link[hreflang="ru"]')).toHaveAttribute('href', /\/ru\/about$/);
+    await expect(page.locator('a[data-set-lang="en"]')).toHaveAttribute('href', '/en/about');
+  });
+
   test('prerendered pages carry the policy as a meta tag', async ({ page }) => {
     await page.goto('/en/about');
     const meta = page.locator('meta[http-equiv="content-security-policy"]');

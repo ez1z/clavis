@@ -2,7 +2,7 @@
 import '../styles/fonts.css';
 import '../styles/tokens.css';
 import '../styles/base.css';
-import { LANGS, DEFAULT_LANG, getTranslations, localizePath, type Lang } from '../i18n';
+import { LANGS, DEFAULT_LANG, getTranslations, localizePath, pagePath, type Lang } from '../i18n';
 import TelegramApp from '../components/TelegramApp.astro';
 import { THEME_COOKIE, THEME_SCRIPT, themeFromCookie } from '../lib/theme';
 import { jsonLdText, SITE_NAME } from '../lib/seo';
@@ -21,7 +21,8 @@ interface Props {
 
 const { lang, title, description, noindex = false, jsonLd = [], markdownHref } = Astro.props;
 const t = getTranslations(lang);
-const { pathname, origin } = Astro.url;
+const { origin } = Astro.url;
+const pathname = pagePath(Astro.url.pathname);
 // Cached pages use the canonical query (lib/cache.ts), never the first visitor's raw one.
 const canonicalQuery = Astro.locals.canonicalQuery;
 const search =

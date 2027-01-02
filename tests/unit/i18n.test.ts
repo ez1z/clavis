@@ -11,6 +11,7 @@ import {
   langRedirectPath,
   type MessageKey,
   localizePath,
+  pagePath,
   resolveLang,
   splitLangPath,
 } from '../../src/i18n';
@@ -66,6 +67,13 @@ describe('language helpers', () => {
     expect(localizePath('/ru/universities/demo-1', 'tk')).toBe('/tk/universities/demo-1');
     expect(localizePath('/en', 'ru')).toBe('/ru');
     expect(localizePath('/', 'en')).toBe('/en');
+  });
+
+  it('links a prerendered page without its .html file name', () => {
+    expect(pagePath('/tk/about.html')).toBe('/tk/about');
+    expect(pagePath('/ru/community-rules.html')).toBe('/ru/community-rules');
+    expect(pagePath('/en/search')).toBe('/en/search');
+    expect(pagePath('/en/universities/demo-1.md')).toBe('/en/universities/demo-1.md');
   });
 
   it('sends a page address without a language to the saved language', () => {

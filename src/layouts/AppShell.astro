@@ -5,7 +5,7 @@ import LanguageSwitch from '../components/LanguageSwitch.astro';
 import Logo from '../components/Logo.astro';
 import MinistryExplainers from '../components/MinistryExplainers.astro';
 import type { MinistryStatus } from '../lib/db/values';
-import { getTranslations, type Lang } from '../i18n';
+import { getTranslations, pagePath, type Lang } from '../i18n';
 import { activeSection, navItems } from '../lib/nav';
 import { telegramBotLink } from '../lib/site';
 import BaseLayout from './BaseLayout.astro';
@@ -54,7 +54,7 @@ const items = navItems(lang);
 // On desktop, My Clav is the button on the right ("Sign in" until signed in),
 // so the header menu leaves it out; the phone bottom bar keeps all six.
 const headerItems = items.filter((item) => item.section !== 'my');
-const current = activeSection(Astro.url.pathname);
+const current = activeSection(pagePath(Astro.url.pathname));
 const ariaCurrent = (section: string) => (section === current ? 'page' : undefined);
 const botLink = telegramBotLink();
 const year = new Date().getFullYear();

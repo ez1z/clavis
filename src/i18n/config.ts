@@ -41,6 +41,15 @@ export function splitLangPath(pathname: string): { lang: Lang | null; rest: stri
   return { lang: null, rest: pathname === '/' ? '' : pathname };
 }
 
+/**
+ * The address a page is linked at. Prerendered pages are built as files
+ * (astro.config.mjs `build.format: 'file'`), so while they render their pathname is
+ * `/en/about.html`; they are served and linked at `/en/about`.
+ */
+export function pagePath(pathname: string): string {
+  return pathname.endsWith('.html') ? pathname.slice(0, -'.html'.length) : pathname;
+}
+
 /** The same page in another language: `/ru/search` -> `/tk/search`. */
 export function localizePath(pathname: string, lang: Lang): string {
   return `/${lang}${splitLangPath(pathname).rest}`;
