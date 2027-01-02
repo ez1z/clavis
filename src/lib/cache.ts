@@ -6,8 +6,8 @@
  * their next view with no purging. Account, share, admin, Compare and form pages
  * are never cached.
  *
- * The store is this isolate's memory first, then KV. (The Workers Cache API does
- * nothing on a workers.dev address, where the live site runs, so it is not used.)
+ * The store is this isolate's memory first, then KV. (The Workers Cache API is not
+ * used: it does nothing on a workers.dev address, where the site ran until 2027.)
  * When a page fails to render (a 5xx, for example when D1 has no reads left), the
  * last good copy is served instead, marked `stale`.
  */

@@ -10,6 +10,7 @@ interface __BaseEnv_Env {
 	WRITE_LIMITER: RateLimit;
 	AI_LIMITER: RateLimit;
 	SITE_URL: "http://localhost:4321";
+	OLD_HOSTS: string;
 	TELEGRAM_BOT_USERNAME: "clavis_dev_bot";
 	EMAIL_FROM: "no-reply@clavis.example";
 	DEV_MAILBOX: "1";

@@ -5,7 +5,7 @@ bachelor's programs, foundation and language years, and bachelor's scholarships 
 their applications. It is one site that also runs as a Telegram Mini App, in Turkmen (default),
 Russian and English.
 
-- Live: <https://clavis.clavis-548.workers.dev/>
+- Live: <https://clavisuni.com/>
 - Status: testing with testers from 4 December 2026, launch planned for 1 January 2027.
 - Clavis replaces the old UniPath site. It is a new codebase on Cloudflare; nothing runs on
   Supabase, Vercel or Netlify any more.
@@ -195,8 +195,8 @@ migrations-match-schema check, migrate and seed, then Playwright and Lighthouse.
 ## Deployment
 
 The live site is the `production` environment in `wrangler.jsonc`: D1 database
-`clavis-production`, its own KV namespace and rate limiters, on the `workers.dev` address until a
-domain is chosen. Email and R2 are off in production for now.
+`clavis-production`, its own KV namespace and rate limiters, on `clavisuni.com`. The first
+`workers.dev` address redirects there (`src/lib/old-address.ts`). Email and R2 are off in production for now.
 
 - Cloudflare Workers Builds builds the live Worker from this GitHub repository. On a Workers
   Builds machine `astro.config.mjs` always uses `env.production`.
